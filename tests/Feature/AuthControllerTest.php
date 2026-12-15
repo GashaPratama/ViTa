@@ -16,13 +16,20 @@ class AuthControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_landing_page_offers_login_as_its_primary_call_to_action(): void
+    public function test_landing_page_offers_login_and_registration_without_demo_entry_points(): void
     {
         $this->get(route('home'))
             ->assertOk()
-            ->assertSee('Masuk ke VITA')
+            ->assertSee('Masuk ke Workspace VITA')
             ->assertSee(route('login'), false)
+            ->assertSee(route('register'), false)
+            ->assertSee('href="#cara-kerja"', false)
+            ->assertSee('id="cara-kerja"', false)
             ->assertDontSee('Masuk Instan (Akun Demo)');
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('home'))
+            ->assertRedirect(route('dashboard'));
     }
 
     public function test_login_page_has_credentials_and_registration_link_without_demo_entry_points(): void

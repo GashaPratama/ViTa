@@ -24,11 +24,17 @@ class GymApprovalControllerTest extends TestCase
             'ai_reasoning' => 'Tugas prioritas tinggi dijadwalkan sebelum tenggat.',
             'status' => 'pending',
         ]);
+        $user->gymRecommendations()->create([
+            'day_of_week' => 'Wednesday', 'start_time' => '10:00', 'duration_minutes' => 30,
+            'workout_type' => 'Draf lama', 'ai_reasoning' => null, 'status' => 'pending',
+        ]);
 
         $this->actingAs($user)->get(route('gym.index'))
             ->assertOk()
             ->assertSee('Blok Fokus Pekerjaan')
             ->assertSee('Jadwal Olahraga & Pemulihan')
+            ->assertSee('Alasan Keputusan VITA')
+            ->assertSee('Alasan belum tersedia.')
             ->assertSee($gym->ai_reasoning)
             ->assertSee('Tugas prioritas tinggi dijadwalkan sebelum tenggat.');
     }

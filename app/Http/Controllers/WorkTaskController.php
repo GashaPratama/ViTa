@@ -15,6 +15,7 @@ class WorkTaskController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'estimated_hours' => ['required', 'numeric', 'decimal:0,1', 'between:0.1,999.9'],
             'priority' => ['required', 'in:low,medium,high'],
+            'deadline_date' => ['nullable', 'date'],
             'deadline_time' => ['nullable', 'date_format:H:i'],
         ]);
 

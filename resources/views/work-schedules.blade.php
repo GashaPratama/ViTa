@@ -18,7 +18,7 @@
         <div class="col-md-4"><div class="vita-card p-4 h-100">
             <div class="small text-secondary fw-semibold">Beban Fokus Digital</div>
             <div class="h4 fw-bold mt-2 mb-1">{{ number_format($todayFocusMinutes / 60, 1, ',', '.') }} / 6,0 jam</div>
-            <div class="small text-secondary">Blok disetujui hari ini; 6 jam adalah target perencanaan, bukan batas aman. Tugas belum memiliki tanggal.</div>
+            <div class="small text-secondary">Blok disetujui hari ini; 6 jam adalah target perencanaan, bukan batas aman.</div>
         </div></div>
         <div class="col-md-4"><div class="vita-card p-4 h-100">
             <div class="small text-secondary fw-semibold">Blok Deep Work Terlindungi</div>
@@ -38,7 +38,7 @@
                 <strong>Periksa beban dan waktu pemulihan</strong>
                 <div class="small text-secondary">Jika dipilih, konteks tugas dan kesehatan akan dikirim ke penyedia AI.</div>
             </div>
-            <button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Analisis tugas yang baru saya tambahkan dengan ID {{ session('offer_workload_analysis') }}. Gunakan get_pending_work_tasks dan get_all_user_schedules untuk meninjau prioritas, durasi, jam deadline, beban tugas dan jadwal aktif saya, serta informasi kelelahan digital yang tersedia. Jika beban padat, sarankan pemulihan fisik. Jangan membuat jadwal atau draf apa pun hanya dari permintaan analisis ini; tanyakan terlebih dahulu jika saya ingin menyusun draf.">Minta VITA analisis beban dan pemulihan</button>
+            <button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Analisis tugas yang baru saya tambahkan dengan ID {{ session('offer_workload_analysis') }}. Gunakan get_pending_work_tasks dan get_all_user_schedules untuk meninjau prioritas, durasi, tanggal dan jam deadline, beban tugas dan jadwal aktif saya, serta informasi kelelahan digital yang tersedia. Jika beban padat, sarankan pemulihan fisik. Jangan membuat jadwal atau draf apa pun hanya dari permintaan analisis ini; tanyakan terlebih dahulu jika saya ingin menyusun draf.">Minta VITA analisis beban dan pemulihan</button>
         </div>
     @endif
 
@@ -74,11 +74,16 @@
                 @error('priority') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-deadline">Deadline</label>
+                <label class="form-label small fw-semibold" for="task-deadline-date">Tanggal deadline</label>
+                <input class="form-control @error('deadline_date') is-invalid @enderror" id="task-deadline-date" name="deadline_date" type="date" value="{{ old('deadline_date', today()->toDateString()) }}">
+                @error('deadline_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label class="form-label small fw-semibold" for="task-deadline">Jam deadline</label>
                 <input class="form-control @error('deadline_time') is-invalid @enderror" id="task-deadline" name="deadline_time" type="time" value="{{ old('deadline_time') }}">
                 @error('deadline_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
-            <div class="col-12 col-lg-3 offset-lg-3"><button class="btn btn-primary w-100" type="submit">Tambah</button></div>
+            <div class="col-12 col-lg-3"><button class="btn btn-primary w-100" type="submit">Tambah</button></div>
         </form>
 
         <div class="d-grid gap-2">
@@ -92,7 +97,7 @@
                     </form>
                     <div class="flex-grow-1">
                         <div class="fw-semibold {{ $task->status === 'completed' ? 'text-decoration-line-through text-secondary' : '' }}">{{ $task->title }}</div>
-                        <div class="small text-secondary">{{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam @if ($task->deadline_time) · Deadline {{ substr($task->deadline_time, 0, 5) }} @endif</div>
+                        <div class="small text-secondary">{{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam @if ($task->deadlineLabel()) · Deadline {{ $task->deadlineLabel() }} @endif</div>
                     </div>
                     <span class="badge rounded-pill {{ $task->priority === 'high' ? 'text-bg-danger' : ($task->priority === 'medium' ? 'text-bg-warning' : 'text-bg-secondary') }}">{{ ['high' => 'Tinggi', 'medium' => 'Sedang', 'low' => 'Rendah'][$task->priority] }}</span>
                     @if ($task->status === 'scheduled') <span class="badge text-bg-light">Terjadwal</span> @endif

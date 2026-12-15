@@ -20,6 +20,7 @@ class WorkTaskControllerTest extends TestCase
             'title' => 'Integrasi API',
             'estimated_hours' => '3.0',
             'priority' => 'high',
+            'deadline_date' => '2026-12-17',
             'deadline_time' => '16:00',
             'user_id' => $other->id,
             'status' => 'completed',
@@ -31,6 +32,7 @@ class WorkTaskControllerTest extends TestCase
             'economic_value' => 0,
             'status' => 'pending',
         ]);
+        $this->assertSame('2026-12-17', $user->workTasks()->firstOrFail()->deadline_date->toDateString());
     }
 
     public function test_invalid_task_values_are_rejected(): void
@@ -41,9 +43,10 @@ class WorkTaskControllerTest extends TestCase
             'title' => '',
             'estimated_hours' => '1.23',
             'priority' => 'urgent',
+            'deadline_date' => 'bukan tanggal',
             'deadline_time' => '27:00',
         ])->assertRedirect(route('dashboard'))
-            ->assertSessionHasErrors(['title', 'estimated_hours', 'priority', 'deadline_time']);
+            ->assertSessionHasErrors(['title', 'estimated_hours', 'priority', 'deadline_date', 'deadline_time']);
 
         $this->assertDatabaseCount('work_tasks', 0);
     }

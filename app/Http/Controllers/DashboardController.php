@@ -34,8 +34,7 @@ class DashboardController extends Controller
             ->whereIn('status', ['pending', 'scheduled'])
             ->withCount(['recommendations as pending_recommendations_count' => fn ($query) => $query
                 ->where('user_id', $user->id)->where('status', 'pending')])
-            ->orderByRaw('CASE WHEN deadline_time IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('deadline_time')
+            ->orderByDeadline()
             ->orderByDesc('id')
             ->limit(3)->get();
         $activeSchedules = $user->activeSchedules()

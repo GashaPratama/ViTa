@@ -101,8 +101,8 @@
                         </div>
 
                         <div class="alert alert-danger-subtle border-0 mt-3 mb-3">
-                            <div class="small fw-bold text-danger-emphasis mb-1"><i class="bi bi-stars me-1"></i>Alasan Strategis VITA</div>
-                            <div class="small text-body-secondary">{{ $recommendation->ai_reasoning }}</div>
+                            <div class="small fw-bold text-danger-emphasis mb-1"><i class="bi bi-stars me-1"></i>Alasan Keputusan VITA</div>
+                            <div class="small text-body-secondary">{{ $recommendation->ai_reasoning ?? 'Alasan belum tersedia.' }}</div>
                         </div>
 
                         <div class="d-flex flex-wrap gap-2">

@@ -80,7 +80,7 @@
                                 >
                             </div>
                             <button class="btn btn-primary btn-lg w-100" type="submit">
-                                <i class="bi bi-envelope-check-fill me-2"></i>Daftar dan verifikasi email
+                                <i class="bi bi-envelope-check-fill me-2"></i>Create Account
                             </button>
                         </form>
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services;
 
 use App\Models\User;
+use App\Models\WorkTask;
 use App\Services\VitaAgentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -13,6 +14,43 @@ use Tests\TestCase;
 class VitaAgentServiceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_agent_context_includes_only_owners_active_tasks_with_deadline_dates_and_times(): void
+    {
+        Http::preventStrayRequests();
+        config()->set('services.openai.api_key', 'test-api-key');
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => Http::response([
+                'choices' => [['message' => ['role' => 'assistant', 'content' => 'Siap membantu.']]],
+            ]),
+        ]);
+        $user = User::factory()->create();
+        WorkTask::factory()->for($user)->create([
+            'title' => 'Tugas pending', 'status' => 'pending', 'deadline_date' => '2026-12-17', 'deadline_time' => '10:30',
+        ]);
+        WorkTask::factory()->for($user)->create([
+            'title' => 'Tugas terjadwal', 'status' => 'scheduled', 'deadline_date' => '2026-12-18', 'deadline_time' => '11:45',
+        ]);
+        WorkTask::factory()->for($user)->create(['title' => 'Tugas selesai', 'status' => 'completed']);
+        WorkTask::factory()->create(['title' => 'Tugas milik orang lain']);
+
+        app(VitaAgentService::class)->interact($user, 'Analisis tugas saya.');
+
+        Http::assertSent(function (Request $request): bool {
+            $context = $request['messages'][0]['content'];
+            $tools = collect($request['tools']);
+
+            return str_contains($context, '"title":"Tugas pending"')
+                && str_contains($context, '"deadline_date":"2026-12-17"')
+                && str_contains($context, '"deadline_time":"10:30"')
+                && str_contains($context, '"title":"Tugas terjadwal"')
+                && str_contains($context, '"deadline_date":"2026-12-18"')
+                && ! str_contains($context, 'Tugas selesai')
+                && ! str_contains($context, 'Tugas milik orang lain')
+                && $tools->filter(fn (array $tool): bool => in_array($tool['function']['name'], ['draft_work_schedule', 'draft_gym_schedule'])
+                    && in_array('ai_reasoning', $tool['function']['parameters']['required']))->count() === 2;
+        });
+    }
 
     public function test_agent_request_uses_an_openai_compatible_root_tool_schema(): void
     {
@@ -64,6 +102,7 @@ class VitaAgentServiceTest extends TestCase
             'estimated_hours' => 3.0,
             'economic_value' => 450000,
             'priority' => 'high',
+            'deadline_date' => '2026-12-17',
             'deadline_time' => '16:00:00',
             'status' => 'pending',
         ]);
@@ -191,6 +230,8 @@ class VitaAgentServiceTest extends TestCase
                 )
                 && count($workTaskData['tasks'] ?? []) === 1
                 && ($workTaskData['tasks'][0]['title'] ?? null) === 'Integrasi Payment Gateway'
+                && ($workTaskData['tasks'][0]['deadline_date'] ?? null) === '2026-12-17'
+                && ($workTaskData['tasks'][0]['deadline_time'] ?? null) === '16:00'
                 && ($workTaskData['total_pending_tasks'] ?? null) === 1
                 && (float) ($workTaskData['total_estimated_hours'] ?? 0) === 3.0
                 && ! array_key_exists('total_economic_value', $workTaskData)
@@ -480,8 +521,8 @@ class VitaAgentServiceTest extends TestCase
         $result = app(VitaAgentService::class)->interact($user, 'Seimbangkan jadwal saya.');
 
         $this->assertTrue($result['refresh']);
-        $this->assertDatabaseHas('gym_recommendations', ['user_id' => $user->id, 'work_task_id' => $task->id, 'activity_category' => 'deep_work', 'status' => 'pending']);
-        $this->assertDatabaseHas('gym_recommendations', ['user_id' => $user->id, 'activity_category' => 'gym', 'status' => 'pending']);
+        $this->assertDatabaseHas('gym_recommendations', ['user_id' => $user->id, 'work_task_id' => $task->id, 'activity_category' => 'deep_work', 'status' => 'pending', 'ai_reasoning' => 'Prioritas tinggi.']);
+        $this->assertDatabaseHas('gym_recommendations', ['user_id' => $user->id, 'activity_category' => 'gym', 'status' => 'pending', 'ai_reasoning' => 'Prioritas tinggi.']);
         $this->assertDatabaseCount('gym_recommendations', 2);
         $this->assertDatabaseCount('active_schedules', 0);
         $this->assertDatabaseHas('agent_logs', ['user_id' => $user->id, 'execution_status' => 'awaiting_approval']);
@@ -608,6 +649,8 @@ class VitaAgentServiceTest extends TestCase
             $this->toolCall('bad-duration', 'draft_work_schedule', [...$args, 'title' => 'Durasi salah', 'duration_minutes' => 181]),
             $this->toolCall('missing-title', 'draft_work_schedule', $args),
             $this->toolCall('bad-time', 'draft_work_schedule', [...$args, 'title' => 'Jam salah', 'start_time' => '25:30']),
+            $this->toolCall('work-no-reason', 'draft_work_schedule', ['day_of_week' => 'Kamis', 'start_time' => '10:30', 'title' => 'Tanpa alasan']),
+            $this->toolCall('gym-no-reason', 'draft_gym_schedule', ['day_of_week' => 'Thursday', 'start_time' => '10:30', 'duration_minutes' => 30, 'workout_type' => 'Olahraga']),
         ]);
 
         $this->actingAs($user)->postJson(route('agent.interact'), ['prompt' => 'Susun tugas saya.'])
@@ -624,7 +667,9 @@ class VitaAgentServiceTest extends TestCase
                 && isset(json_decode($responses['active']['content'], true)['details']['start_time'])
                 && isset(json_decode($responses['bad-duration']['content'], true)['details']['duration_minutes'])
                 && isset(json_decode($responses['missing-title']['content'], true)['details']['title'])
-                && isset(json_decode($responses['bad-time']['content'], true)['details']['start_time']);
+                && isset(json_decode($responses['bad-time']['content'], true)['details']['start_time'])
+                && isset(json_decode($responses['work-no-reason']['content'], true)['details']['ai_reasoning'])
+                && isset(json_decode($responses['gym-no-reason']['content'], true)['details']['ai_reasoning']);
         });
     }
 

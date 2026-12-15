@@ -238,6 +238,24 @@ class DashboardControllerTest extends TestCase
             ->assertDontSee('Sudah selesai');
     }
 
+    public function test_deadlines_are_ordered_and_displayed_on_work_page_and_dashboard(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $user = User::factory()->create();
+        $late = WorkTask::factory()->for($user)->create(['title' => 'Tugas Kamis', 'deadline_date' => '2026-12-17', 'deadline_time' => '08:00']);
+        $today = WorkTask::factory()->for($user)->create(['title' => 'Tugas hari ini', 'deadline_date' => '2026-12-15', 'deadline_time' => '15:30']);
+        $legacy = WorkTask::factory()->for($user)->create(['title' => 'Tugas lama', 'deadline_date' => null, 'deadline_time' => '09:00']);
+
+        foreach (['dashboard' => 'priorityTasks', 'schedules.work' => 'workTasks'] as $route => $viewKey) {
+            $this->actingAs($user)->get(route($route))->assertOk()
+                ->assertViewHas($viewKey, fn ($tasks) => $tasks->pluck('id')->all() === [$today->id, $late->id, $legacy->id])
+                ->assertSeeInOrder(['Tugas hari ini', 'Tugas Kamis', 'Tugas lama'])
+                ->assertSee('Hari Ini · 15:30')
+                ->assertSee('Kamis, 17 Des · 08:00')
+                ->assertSee('Tanggal belum ditentukan · 09:00');
+        }
+    }
+
     public function test_empty_dashboard_displays_unknown_metrics_and_a_planning_action(): void
     {
         $user = User::factory()->create();

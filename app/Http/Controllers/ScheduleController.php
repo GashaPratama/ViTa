@@ -15,7 +15,7 @@ class ScheduleController extends Controller
     public function work(Request $request, WorkBalanceMetrics $metrics): View
     {
         $user = $request->user();
-        $tasks = $user->workTasks()->latest()->orderByDesc('id')->get();
+        $tasks = $user->workTasks()->orderByDeadline()->orderByDesc('id')->get();
         $schedules = $user->activeSchedules()
             ->where('category', 'deep_work')
             ->unfinished()
