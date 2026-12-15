@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class ActiveSchedule extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'gym_recommendation_id',
+        'title',
+        'focus_area',
+        'location',
+        'day_of_week',
+        'start_time',
+        'duration_minutes',
+        'category',
+        'is_completed',
+        'completed_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'duration_minutes' => 'integer',
+            'is_completed' => 'boolean',
+            'completed_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function gymRecommendation(): BelongsTo
+    {
+        return $this->belongsTo(GymRecommendation::class);
+    }
+
+    public function completedThisWeek(): bool
+    {
+        return $this->completed_at !== null
+            && $this->completed_at->betweenIncluded(now()->startOfWeek(), now()->endOfWeek());
+    }
+
+    public function estimatedWorkValue(): ?int
+    {
+        $recommendation = $this->gymRecommendation;
+        $task = $recommendation?->workTask;
+
+        if ($this->category !== 'deep_work' || $recommendation?->user_id !== $this->user_id
+            || $task === null || $task->user_id !== $this->user_id || (float) $task->estimated_hours <= 0) {
+            return null;
+        }
+
+        $taskMinutes = (float) $task->estimated_hours * 60;
+
+        return (int) round($task->economic_value * min($this->duration_minutes / $taskMinutes, 1));
+    }
+}

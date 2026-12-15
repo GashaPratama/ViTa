@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'VITA') · Virtual Intelligent Task &amp; Health Agent</title>
+    @auth
+        <script>
+            try {
+                if (localStorage.getItem('vita_sidebar_collapsed') === 'true') {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
+            } catch (error) {
+                console.warn('Preferensi sidebar tidak dapat dibaca.', error);
+            }
+        </script>
+    @endauth
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --vita-red: #E42313;
+            --vita-crimson: #B71C1C;
+            --vita-light: #F8F9FA;
+            --vita-card: #FFFFFF;
+            --vita-slate: #1E293B;
+            --vita-muted: #64748B;
+            --vita-border: #E2E8F0;
+            --bs-primary: var(--vita-red);
+            --bs-primary-rgb: 228, 35, 19;
+            --bs-body-color: var(--vita-slate);
+            --bs-body-bg: var(--vita-light);
+            --bs-border-color: var(--vita-border);
+            --bs-link-color: var(--vita-red);
+            --bs-link-hover-color: var(--vita-crimson);
+            font-family: "Plus Jakarta Sans", sans-serif;
+        }
+        body { min-height: 100vh; background: var(--vita-light); color: var(--vita-slate); font-family: "Plus Jakarta Sans", sans-serif; }
+        #vita-navigation-progress { position: fixed; top: 0; left: 0; z-index: 1100; width: 100%; height: 3px; overflow: hidden; background: #e4231326; }
+        #vita-navigation-progress::before { content: ""; display: block; width: 40%; height: 100%; background: #E42313; animation: vita-progress 1s ease-in-out infinite; }
+        #vita-navigation-progress[hidden] { display: none; }
+        @keyframes vita-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+        .btn-primary { --bs-btn-bg: var(--vita-red); --bs-btn-border-color: var(--vita-red); --bs-btn-hover-bg: var(--vita-crimson); --bs-btn-hover-border-color: var(--vita-crimson); --bs-btn-active-bg: var(--vita-crimson); }
+        .btn-outline-primary { --bs-btn-color: var(--vita-red); --bs-btn-border-color: var(--vita-red); --bs-btn-hover-bg: var(--vita-red); --bs-btn-hover-border-color: var(--vita-red); }
+        .text-primary { color: var(--vita-red) !important; }
+        .text-muted-vita { color: var(--vita-muted) !important; }
+        .bg-vita-red { background-color: var(--vita-red) !important; }
+        .sidebar {
+            --bs-offcanvas-width: 260px;
+            --bs-offcanvas-bg: #fff;
+            --bs-offcanvas-border-color: var(--vita-border);
+            background: var(--bs-offcanvas-bg);
+            z-index: 1045;
+        }
+        .sidebar .offcanvas-header { display: flex; }
+        .sidebar .offcanvas-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+        .sidebar-brand { color: var(--vita-red); letter-spacing: .12em; font-weight: 800; }
+        .sidebar-toggle { width: 1.75rem; height: 1.75rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--vita-border); border-radius: 50%; background: white; color: #64748B; box-shadow: 0 2px 6px rgba(30, 41, 59, .08); }
+        .sidebar-toggle:hover { background: #fff0ee; color: var(--vita-red); }
+        .sidebar-toggle:focus-visible { outline: 2px solid var(--vita-red); outline-offset: 2px; }
+        .sidebar-label { min-width: 0; transition: opacity .15s ease; }
+        .sidebar-link { position: relative; display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; color: #475569; border-radius: 10px; font-size: .9rem; font-weight: 650; }
+        .sidebar-link:hover { color: var(--vita-red); background: #fff0ee; }
+        .nav-pills .sidebar-link.active { color: white; background: var(--vita-red); }
+        .sidebar-icon { width: 1.4rem; flex-shrink: 0; text-align: center; font-size: 1.08rem; }
+        .sidebar-badge { flex-shrink: 0; background: var(--vita-red); color: white; }
+        .nav-pills .sidebar-link.active .sidebar-badge { background: white; color: var(--vita-red); }
+        .sidebar-account { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .65rem; border: 1px solid var(--vita-border); border-radius: .9rem; background: #f8f9fa; color: var(--vita-slate); text-decoration: none; }
+        .sidebar-account:hover, .sidebar-account.active { border-color: #efb4ae; background: #fff0ee; color: var(--vita-crimson); }
+        .sidebar-account-copy { min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+        .sidebar-footer-button { display: flex; align-items: center; gap: .5rem; }
+        .app-main { min-width: 0; }
+        .mobile-bar { background: white; border-bottom: 1px solid var(--vita-border); }
+        .page-content { max-width: 1440px; }
+        .vita-card { border: 1px solid var(--vita-border); border-radius: 1rem; background: var(--vita-card); box-shadow: 0 8px 24px rgba(30, 41, 59, .045); }
+        .kpi-icon { width: 2.8rem; height: 2.8rem; display: inline-grid; place-items: center; border-radius: .9rem; color: var(--vita-red); background: #fff0ee; font-size: 1.2rem; }
+        .kpi-value { color: var(--vita-slate); font-size: clamp(1.65rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -.05em; }
+        .soft-crimson { color: var(--vita-crimson); background: #FCE8E8; }
+        #vita-personalize-form { min-width: 0; max-width: 100%; }
+        #vita-personalize-form .btn-primary { max-width: 100%; --bs-btn-disabled-bg: var(--vita-red); --bs-btn-disabled-border-color: var(--vita-red); }
+        #vita-personalize-status:not(:empty) { padding: .75rem 1rem; border: 1px solid #F3E7E5; border-radius: .75rem; background: #FFF8F7; color: #536174; line-height: 1.5; overflow-wrap: anywhere; }
+        #vita-personalize-status:empty { display: none; }
+        .assistant-widget { position: fixed; right: 1.25rem; bottom: 1.25rem; display: flex; flex-direction: column; align-items: flex-end; gap: .75rem; z-index: 1035; }
+        .assistant-panel { width: min(420px, calc(100vw - 2rem)); }
+        .assistant-launcher { width: 3.75rem; height: 3.75rem; display: grid; place-items: center; border: 0; border-radius: 50%; color: white; background: linear-gradient(145deg, var(--vita-red), var(--vita-crimson)); box-shadow: 0 10px 24px #b71c1c50; font-size: 1.6rem; transition: transform .18s ease, box-shadow .18s ease; }
+        .assistant-launcher:hover { transform: translateY(-2px); box-shadow: 0 14px 28px #b71c1c60; }
+        .assistant-launcher:focus-visible { outline: 3px solid #f09289; outline-offset: 3px; }
+        .assistant-shell { background: white; border: 1px solid #E8EAF0; border-radius: 1.4rem; overflow: hidden; box-shadow: 0 24px 70px rgba(30, 41, 59, .2), 0 4px 14px rgba(30, 41, 59, .06); }
+        .assistant-heading { min-height: 82px; background: linear-gradient(135deg, #FFFFFF 0%, #FFF8F7 100%); color: var(--vita-slate); border-top: 4px solid var(--vita-red); border-bottom: 1px solid #F0E8E6; }
+        .assistant-brand-icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 1rem; color: white; background: linear-gradient(145deg, var(--vita-red), var(--vita-crimson)); box-shadow: 0 7px 16px #b71c1c30; font-size: 1.25rem; }
+        .assistant-heading-copy { min-width: 0; flex: 1; }
+        .assistant-title { font-size: .98rem; font-weight: 800; letter-spacing: -.025em; }
+        .assistant-status { display: flex; align-items: center; gap: .4rem; min-width: 0; color: var(--vita-muted); font-size: .7rem; }
+        .assistant-status-dot { width: .42rem; height: .42rem; flex-shrink: 0; border-radius: 50%; background: #22A06B; box-shadow: 0 0 0 3px #22a06b1c; }
+        .assistant-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .assistant-controls { display: flex; align-items: center; gap: .4rem; }
+        .assistant-control { display: inline-flex; width: 2.25rem; min-height: 2.25rem; align-items: center; justify-content: center; padding: 0; border: 1px solid #F0D8D5; border-radius: .75rem; background: white; color: var(--vita-red); font-size: .85rem; transition: background .18s ease, transform .18s ease; }
+        .assistant-control:hover { background: #FFF1EF; transform: translateY(-1px); }
+        .assistant-collapse { width: 2.25rem; padding: 0; border-color: var(--vita-border); color: #64748B; }
+        .assistant-body { display: flex; flex-direction: column; gap: .75rem; max-height: min(62vh, 620px, calc(100dvh - 12rem)); overflow-y: auto; padding: 1rem; background: linear-gradient(180deg, #FFFCFB 0%, #FFFFFF 55%); }
+        .assistant-voice-button { min-height: 2.8rem; border-radius: .9rem; background: linear-gradient(110deg, var(--vita-red), #C91E17); box-shadow: 0 7px 16px #e423132b; font-size: .82rem; font-weight: 750; }
+        .assistant-voice-button:hover { background: linear-gradient(110deg, var(--vita-crimson), #A91515); transform: translateY(-1px); }
+        .assistant-speech-warning { padding: .6rem .75rem; border: 1px solid #F3D28B; border-radius: .8rem; background: #FFF9E8; color: #795512; font-size: .68rem; line-height: 1.5; }
+        .assistant-input-group .form-control { min-height: 2.8rem; padding-left: .9rem; border-color: #E5E7EB; border-radius: .85rem 0 0 .85rem; background: white; font-size: .78rem; box-shadow: none; }
+        .assistant-input-group .form-control:focus { border-color: #F09289; box-shadow: 0 0 0 .2rem #e4231316; }
+        .assistant-submit { width: 2.9rem; border-radius: 0 .85rem .85rem 0 !important; }
+        .assistant-answer-card { min-height: 6rem; max-height: min(32vh, 300px); overflow-y: auto; padding: .85rem .9rem; border: 1px solid #ECEEF2; border-radius: .95rem; background: white; box-shadow: 0 4px 12px rgba(30, 41, 59, .035); }
+        .assistant-answer-heading { display: flex; align-items: center; gap: .4rem; margin-bottom: .45rem; color: var(--vita-red); font-size: .68rem; font-weight: 800; letter-spacing: .025em; }
+        .assistant-message { color: #344256; font-size: .76rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .landing-hero { min-height: calc(100vh - 92px); background: radial-gradient(circle at 82% 25%, #ffd8d3 0, transparent 30%), linear-gradient(135deg, #fff 0%, #fff8f7 65%, #fde9e6 100%); }
+        .hero-visual { position: relative; display: grid; width: 100%; min-height: 20rem; place-items: center; }
+        .hero-orb { width: 15rem; height: 15rem; display: grid; place-items: center; border-radius: 50%; color: white; background: linear-gradient(145deg, var(--vita-red), var(--vita-crimson)); box-shadow: 0 30px 70px #b71c1c30; font-size: 5rem; }
+        .hero-floating-card { position: absolute; width: min(240px, 60%); z-index: 1; }
+        .hero-floating-card-left { top: 0; left: 0; }
+        .hero-floating-card-right { right: 0; bottom: 0; }
+        .section-eyebrow { color: var(--vita-red); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+        .table > :not(caption) > * > * { vertical-align: middle; }
+        @media (min-width: 992px) {
+            .sidebar.offcanvas-lg { position: fixed; inset: 0 auto 0 0; width: 260px; border-right: 1px solid var(--vita-border); background-color: var(--bs-offcanvas-bg) !important; visibility: visible; transform: none; transition: width .25s ease; }
+            .sidebar-header { position: relative; z-index: 1; }
+            .sidebar-toggle { position: absolute; top: 50%; right: 0; transform: translate(50%, -50%); }
+            .app-main { margin-left: 260px; transition: margin-left .25s ease; }
+            .sidebar-collapsed .sidebar.offcanvas-lg { width: 78px; }
+            .sidebar-collapsed .app-main { margin-left: 78px; }
+            .sidebar-collapsed .sidebar-header { justify-content: center; padding-inline: .5rem !important; }
+            .sidebar-collapsed .sidebar-brand-icon { margin-right: 0 !important; }
+            .sidebar-collapsed .sidebar-label { position: absolute; width: 0; overflow: hidden; opacity: 0; visibility: hidden; white-space: nowrap; }
+            .sidebar-collapsed .sidebar .offcanvas-body { padding-inline: .75rem !important; }
+            .sidebar-collapsed .sidebar-link, .sidebar-collapsed .sidebar-footer-button, .sidebar-collapsed .sidebar-account { justify-content: center; }
+            .sidebar-collapsed .sidebar-account { padding: .3rem; }
+            .sidebar-collapsed .sidebar-badge { position: absolute; top: 0; right: 0; font-size: .6rem; }
+            .assistant-widget { right: 1.5rem; bottom: 1.5rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .sidebar.offcanvas-lg, .app-main, .sidebar-label { transition: none; }
+            #vita-navigation-progress::before { width: 100%; animation: none; }
+        }
+        @media (max-width: 575.98px) {
+            .assistant-widget { right: .6rem; bottom: .6rem; }
+            .assistant-panel { width: min(420px, calc(100vw - 1.2rem)); }
+            .hero-orb { width: 10rem; height: 10rem; font-size: 3.5rem; }
+            .hero-visual { min-height: 11rem; }
+            .assistant-heading { min-height: 74px; }
+            .assistant-controls { gap: .3rem; }
+            .assistant-body { padding: .85rem; }
+        }
+    </style>
+    @stack('head')
+</head>
+<body>
+@auth
+    <div id="vita-navigation-progress" role="progressbar" aria-label="Memuat halaman" hidden></div>
+    <div class="app-shell">
+        @php($pendingCount = auth()->user()->gymRecommendations()->where('status', 'pending')->count())
+        <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="vitaSidebar" aria-labelledby="vitaSidebarLabel">
+            <div class="sidebar-inner d-flex flex-column vh-100 sticky-top">
+                <div class="offcanvas-header sidebar-header border-bottom px-3 py-3">
+                    <a class="vita-nav-link sidebar-brand fs-4 text-decoration-none" href="{{ route('dashboard') }}" id="vitaSidebarLabel" title="VITA" aria-label="VITA">
+                        <i class="bi bi-heart-pulse-fill sidebar-brand-icon me-2" aria-hidden="true"></i><span class="sidebar-label">VITA</span>
+                    </a>
+                    <button class="sidebar-toggle d-none d-lg-inline-flex" id="vita-sidebar-toggle" type="button" aria-controls="vitaSidebar" aria-expanded="true" aria-label="Sempitkan sidebar" title="Sempitkan sidebar">
+                        <i class="bi bi-chevron-bar-left" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#vitaSidebar" aria-label="Tutup menu"></button>
+                </div>
+                <div class="offcanvas-body d-flex flex-column p-3">
+                    <div class="sidebar-label small text-uppercase text-secondary fw-bold px-2 mb-2">Menu utama</div>
+                    <nav id="vita-sidebar-nav" class="nav nav-pills flex-column gap-1" aria-label="Menu utama">
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+                            <i class="bi bi-grid-1x2-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Dashboard</span>
+                        </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.work') ? 'active' : '' }}" href="{{ route('schedules.work') }}" title="Jadwal Pekerjaan" aria-label="Jadwal Pekerjaan" @if (request()->routeIs('schedules.work')) aria-current="page" @endif>
+                            <i class="bi bi-briefcase-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Pekerjaan</span>
+                        </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
+                            <i class="bi bi-heart-pulse-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
+                        </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*') ? 'active' : '' }}" href="{{ route('approvals.index') }}" title="Pusat Persetujuan · {{ $pendingCount }} draf menunggu" aria-label="Pusat Persetujuan, {{ $pendingCount }} draf menunggu" @if (request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*')) aria-current="page" @endif>
+                            <i class="bi bi-shield-check sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Pusat Persetujuan</span>
+                            <span id="sidebar-pending-badge" class="sidebar-badge badge rounded-pill">{{ $pendingCount }}</span>
+                        </a>
+                    </nav>
+
+                    <div class="mt-auto pt-4">
+                        <a class="vita-nav-link sidebar-account mb-2 {{ request()->routeIs('profile.*') ? 'active' : '' }}" href="{{ route('profile.edit') }}" title="Profil &amp; Kebiasaan · {{ auth()->user()->name }}" aria-label="Profil &amp; Kebiasaan, {{ auth()->user()->name }}" @if (request()->routeIs('profile.*')) aria-current="page" @endif>
+                            <span class="kpi-icon flex-shrink-0"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
+                            <span class="sidebar-label sidebar-account-copy">
+                                <span class="d-block fw-bold">{{ auth()->user()->name }}</span>
+                                <span class="d-block small text-secondary">Akun VITA</span>
+                            </span>
+                        </a>
+                        <form method="post" action="{{ route('logout') }}">
+                            @csrf
+                            <button class="btn btn-light text-secondary sidebar-footer-button w-100" type="submit" title="Keluar" aria-label="Keluar">
+                                <i class="bi bi-box-arrow-left sidebar-icon" aria-hidden="true"></i><span class="sidebar-label">Keluar</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <div class="app-main">
+            <header class="mobile-bar d-lg-none sticky-top px-3 py-2">
+                <div class="d-flex align-items-center justify-content-between">
+                    <button class="btn btn-outline-secondary border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#vitaSidebar" aria-controls="vitaSidebar" aria-label="Buka menu">
+                        <i class="bi bi-list fs-3"></i>
+                    </button>
+                    <a class="vita-nav-link sidebar-brand fs-5 text-decoration-none" href="{{ route('dashboard') }}"><i class="bi bi-heart-pulse-fill me-1"></i>VITA</a>
+                    <span id="mobile-pending-badge" class="badge rounded-pill text-bg-danger">{{ $pendingCount }}</span>
+                </div>
+            </header>
+            <main class="container-fluid page-content px-3 px-md-4 px-xl-5 py-4 py-lg-5">
+                <div id="vita-main-content">
+                    @if (session('status'))
+                        <div class="alert alert-success alert-dismissible fade show" role="status">
+                            <i class="bi bi-check-circle-fill me-2"></i>{{ session('status') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                        </div>
+                    @endif
+                    @if (session('warning'))
+                        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('warning') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                        </div>
+                    @endif
+                    @if ($errors->any())
+                        <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-circle-fill me-2"></i>{{ $errors->first() }}</div>
+                    @endif
+                    @yield('content')
+                </div>
+            </main>
+        </div>
+        @include('partials.assistant')
+    </div>
+    <div id="vita-notifications" class="position-fixed top-0 end-0 p-3" style="z-index: 1090" aria-live="polite"></div>
+@else
+    <nav class="navbar bg-white border-bottom">
+        <div class="container py-1">
+            <a class="sidebar-brand fs-4 text-decoration-none" href="{{ route('home') }}"><i class="bi bi-heart-pulse-fill me-2"></i>VITA</a>
+            <span class="small text-secondary d-none d-sm-inline">Agentic Health &amp; Productivity Co-Pilot</span>
+        </div>
+    </nav>
+    <main>
+        @yield('content')
+    </main>
+@endauth
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+@auth
+    <script>
+        let vitaRefreshSequence = 0;
+        let vitaNavigationController = null;
+        let vitaDisplayedUrl = window.location.href;
+
+        async function navigateToVitaPage(url, pushState = true) {
+            const target = new URL(url, window.location.href);
+            if (target.origin !== window.location.origin) {
+                showVitaNotification('Halaman tujuan harus berada di aplikasi VITA.', true);
+                return false;
+            }
+
+            vitaNavigationController?.abort();
+            const controller = new AbortController();
+            vitaNavigationController = controller;
+            ++vitaRefreshSequence;
+            const progress = document.getElementById('vita-navigation-progress');
+            progress.hidden = false;
+
+            try {
+                const response = await fetch(target.href, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    cache: 'no-store',
+                    signal: controller.signal,
+                });
+                if (!response.ok) throw new Error('Halaman tujuan tidak dapat dimuat.');
+                const finalUrl = new URL(response.url || target.href);
+                if (finalUrl.origin !== window.location.origin) throw new Error('Halaman tujuan tidak tersedia.');
+
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const currentMain = document.getElementById('vita-main-content');
+                const nextMain = page.getElementById('vita-main-content');
+                const currentNav = document.getElementById('vita-sidebar-nav');
+                const nextNav = page.getElementById('vita-sidebar-nav');
+                const currentAccount = document.querySelector('.sidebar-account');
+                const nextAccount = page.querySelector('.sidebar-account');
+                const mobileBadge = document.getElementById('mobile-pending-badge');
+                const nextMobileBadge = page.getElementById('mobile-pending-badge');
+                if (!currentMain || !nextMain || !currentNav || !nextNav || !currentAccount || !nextAccount
+                    || !mobileBadge || !nextMobileBadge || !page.getElementById('sidebar-pending-badge')) {
+                    throw new Error('Konten halaman tidak tersedia. Periksa sesi Anda dan coba lagi.');
+                }
+                if (controller.signal.aborted) return false;
+
+                const openModal = currentMain.querySelector('.modal.show');
+                const modal = openModal && window.bootstrap?.Modal.getInstance(openModal);
+                if (modal) {
+                    await new Promise((resolve) => {
+                        const hideModal = () => modal.hide();
+                        openModal.addEventListener('shown.bs.modal', hideModal, { once: true });
+                        openModal.addEventListener('hidden.bs.modal', () => {
+                            openModal.removeEventListener('shown.bs.modal', hideModal);
+                            resolve();
+                        }, { once: true });
+                        modal.hide();
+                    });
+                }
+                if (controller.signal.aborted) return false;
+
+                ++vitaRefreshSequence;
+                if (pushState) {
+                    window.history.pushState({ url: finalUrl.href }, '', finalUrl.href);
+                } else if (finalUrl.href !== window.location.href) {
+                    window.history.replaceState({ url: finalUrl.href }, '', finalUrl.href);
+                }
+                currentMain.replaceChildren(...nextMain.childNodes);
+                currentNav.replaceChildren(...nextNav.childNodes);
+                currentAccount.replaceWith(nextAccount);
+                mobileBadge.innerHTML = nextMobileBadge.innerHTML;
+                document.title = page.title;
+                vitaDisplayedUrl = finalUrl.href;
+                window.bootstrap?.Offcanvas.getInstance(document.getElementById('vitaSidebar'))?.hide();
+                if (pushState) window.scrollTo(0, 0);
+
+                return true;
+            } catch (error) {
+                if (error.name === 'AbortError' || controller.signal.aborted) return false;
+                console.error('Navigasi VITA gagal.', error);
+                if (!pushState) window.history.replaceState({ url: vitaDisplayedUrl }, '', vitaDisplayedUrl);
+                showVitaNotification(error.message || 'Halaman tujuan tidak dapat dimuat.', true);
+                return false;
+            } finally {
+                if (vitaNavigationController === controller) {
+                    vitaNavigationController = null;
+                    progress.hidden = true;
+                }
+            }
+        }
+
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest('a.vita-nav-link');
+            if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+                || event.shiftKey || event.altKey || link.hasAttribute('download')
+                || (link.target && link.target !== '_self')) return;
+            const target = new URL(link.href, window.location.href);
+            if (target.origin !== window.location.origin) return;
+            event.preventDefault();
+            navigateToVitaPage(target.href);
+        });
+
+        window.addEventListener('popstate', () => {
+            navigateToVitaPage(window.location.href, false);
+        });
+
+        async function refreshDynamicContainers() {
+            const sequence = ++vitaRefreshSequence;
+            const response = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store',
+            });
+            if (!response.ok) throw new Error('Halaman terbaru tidak dapat dimuat.');
+
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const currentMain = document.getElementById('vita-main-content');
+            const nextMain = page.getElementById('vita-main-content');
+            const currentBadge = document.getElementById('sidebar-pending-badge');
+            const nextBadge = page.getElementById('sidebar-pending-badge');
+            const currentMobileBadge = document.getElementById('mobile-pending-badge');
+            const nextMobileBadge = page.getElementById('mobile-pending-badge');
+            if (!currentMain || !nextMain || !currentBadge || !nextBadge || !currentMobileBadge || !nextMobileBadge) {
+                throw new Error('Konten terbaru tidak tersedia. Periksa sesi Anda dan muat ulang halaman.');
+            }
+            if (sequence !== vitaRefreshSequence) return;
+
+            const focusedId = currentMain.contains(document.activeElement) ? document.activeElement.id : null;
+            currentMain.querySelectorAll('input[id], textarea[id], select[id]').forEach((input) => {
+                const nextInput = page.getElementById(input.id);
+                if (!nextInput || !nextMain.contains(nextInput) || input.type === 'file') return;
+
+                if (input.type === 'checkbox' || input.type === 'radio') {
+                    if (input.checked !== input.defaultChecked) nextInput.checked = input.checked;
+                } else if (input.tagName === 'SELECT') {
+                    const defaultOption = Array.from(input.options).find((option) => option.defaultSelected) || input.options[0];
+                    if (defaultOption && input.value !== defaultOption.value) nextInput.value = input.value;
+                } else if (input.value !== input.defaultValue) {
+                    nextInput.value = input.value;
+                }
+            });
+            const openModals = Array.from(currentMain.querySelectorAll('.modal.show'));
+            currentMain.replaceChildren(...nextMain.childNodes);
+            openModals.forEach((modal) => {
+                const replacement = document.getElementById(modal.id);
+                if (replacement && currentMain.contains(replacement)) {
+                    replacement.replaceWith(modal);
+                } else {
+                    currentMain.append(modal);
+                }
+            });
+            if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
+
+            currentBadge.innerHTML = nextBadge.innerHTML;
+            currentMobileBadge.innerHTML = nextMobileBadge.innerHTML;
+            const approvalLink = currentBadge.closest('a');
+            if (approvalLink) {
+                approvalLink.title = `Pusat Persetujuan · ${currentBadge.textContent.trim()} draf menunggu`;
+                approvalLink.setAttribute('aria-label', `Pusat Persetujuan, ${currentBadge.textContent.trim()} draf menunggu`);
+            }
+        }
+
+        function showVitaNotification(message, isError = false) {
+            const alert = document.createElement('div');
+            alert.className = `alert ${isError ? 'alert-danger' : 'alert-success'} shadow`;
+            alert.setAttribute('role', isError ? 'alert' : 'status');
+            alert.textContent = message;
+            document.getElementById('vita-notifications').append(alert);
+            window.setTimeout(() => alert.remove(), 3000);
+        }
+
+        document.addEventListener('submit', async (event) => {
+            const form = event.target.closest('form[data-approval-form]');
+            if (!form || event.defaultPrevented) return;
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            form.dataset.submitting = 'true';
+            const button = event.submitter || form.querySelector('button[type="submit"]');
+            const originalLabel = button.innerHTML;
+            const formData = new FormData(form);
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memproses...';
+            let saved = false;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData,
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    const validationMessage = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validationMessage || result.message || 'Keputusan belum dapat disimpan.');
+                }
+                saved = true;
+                const modal = form.closest('.modal');
+                if (modal && modal.classList.contains('show')) {
+                    await new Promise((resolve) => {
+                        modal.addEventListener('hidden.bs.modal', resolve, { once: true });
+                        bootstrap.Modal.getOrCreateInstance(modal).hide();
+                    });
+                }
+                await refreshDynamicContainers();
+                showVitaNotification(result.message);
+            } catch (error) {
+                console.error('Keputusan rekomendasi atau pembaruan tampilan gagal.', error);
+                const message = saved
+                    ? 'Keputusan tersimpan, tetapi tampilan belum diperbarui. Muat ulang halaman.'
+                    : error instanceof TypeError || error instanceof SyntaxError
+                        ? 'Keputusan belum dapat dipastikan. Periksa koneksi dan muat ulang halaman sebelum mencoba lagi.'
+                        : error.message;
+                showVitaNotification(message, true);
+            } finally {
+                if (!saved && button.isConnected) {
+                    button.disabled = false;
+                    button.innerHTML = originalLabel;
+                    delete form.dataset.submitting;
+                }
+            }
+        });
+
+        (() => {
+            const toggle = document.getElementById('vita-sidebar-toggle');
+
+            function updateSidebarToggle() {
+                const collapsed = document.documentElement.classList.contains('sidebar-collapsed');
+                const label = collapsed ? 'Buka sidebar' : 'Sempitkan sidebar';
+                toggle.setAttribute('aria-expanded', String(!collapsed));
+                toggle.setAttribute('aria-label', label);
+                toggle.title = label;
+                toggle.querySelector('i').className = collapsed ? 'bi bi-chevron-bar-right' : 'bi bi-chevron-bar-left';
+            }
+
+            updateSidebarToggle();
+            toggle.addEventListener('click', () => {
+                const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+                updateSidebarToggle();
+                try {
+                    localStorage.setItem('vita_sidebar_collapsed', String(collapsed));
+                } catch (error) {
+                    console.warn('Preferensi sidebar tidak dapat disimpan.', error);
+                }
+            });
+        })();
+    </script>
+@endauth
+@stack('scripts')
+</body>
+</html>

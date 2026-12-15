@@ -1,0 +1,249 @@
+@extends('layouts.app')
+
+@section('title', 'Pusat Persetujuan')
+
+@section('content')
+    @php
+        $weekdays = [
+            'Monday' => 'Senin',
+            'Tuesday' => 'Selasa',
+            'Wednesday' => 'Rabu',
+            'Thursday' => 'Kamis',
+            'Friday' => 'Jumat',
+            'Saturday' => 'Sabtu',
+            'Sunday' => 'Minggu',
+        ];
+        $triggerLabels = [
+            'voice' => 'Voice',
+            'chat' => 'Chat',
+            'profile_update' => 'Pembaruan profil',
+            'hitl_approval' => 'Persetujuan HITL',
+        ];
+        $categoryLabels = [
+            'deep_work' => 'Blok Kerja Ekonomi Digital (Rp)',
+            'gym' => 'Jadwal Olahraga & Pemulihan',
+            'eye_break' => 'Jeda Mata',
+            'meal_reminder' => 'Pengingat Makan',
+        ];
+    @endphp
+
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+        <div>
+            <div class="section-eyebrow">Human-in-the-loop</div>
+            <h1 class="h2 fw-bold mb-1">Pusat Persetujuan</h1>
+            <p class="text-secondary mb-0">VITA menyiapkan rekomendasi. Kamu memutuskan apa yang masuk ke jadwal aktif.</p>
+        </div>
+    </div>
+
+    <section class="vita-card p-3 p-lg-4 mb-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div><div class="section-eyebrow">Butuh keputusanmu</div><h2 class="h5 fw-bold mt-1 mb-0">Draf rekomendasi aktivitas</h2></div>
+            <span class="badge rounded-pill text-bg-danger">{{ $pendingRecommendations->count() }} pending</span>
+        </div>
+
+        <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Filter draf rekomendasi">
+            <a class="btn btn-sm {{ $selectedCategory === null ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index') }}" @if ($selectedCategory === null) aria-current="page" @endif>Semua</a>
+            <a class="btn btn-sm {{ $selectedCategory === 'deep_work' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'deep_work']) }}" @if ($selectedCategory === 'deep_work') aria-current="page" @endif>Pekerjaan</a>
+            <a class="btn btn-sm {{ $selectedCategory === 'gym' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'gym']) }}" @if ($selectedCategory === 'gym') aria-current="page" @endif>Olahraga</a>
+            <a class="btn btn-sm {{ $selectedCategory === 'eye_break' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'eye_break']) }}" @if ($selectedCategory === 'eye_break') aria-current="page" @endif>Jeda Mata</a>
+            <a class="btn btn-sm {{ $selectedCategory === 'meal_reminder' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'meal_reminder']) }}" @if ($selectedCategory === 'meal_reminder') aria-current="page" @endif>Pengingat Makan</a>
+        </nav>
+        <div class="row g-3">
+            @forelse ($pendingRecommendations as $recommendation)
+                <div class="col-12">
+                    <article class="border rounded-4 p-3 p-lg-4">
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="kpi-icon flex-shrink-0"><i class="bi {{ $recommendation->activity_category === 'deep_work' ? 'bi-laptop' : 'bi-activity' }}"></i></span>
+                                <div>
+                                    <span class="badge rounded-pill {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : 'bg-vita-red text-white' }} mb-2">
+                                        {{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}
+                                    </span>
+                                    @if ($recommendation->is_revision)
+                                        <span class="badge rounded-pill text-bg-info mb-2">Perubahan jadwal aktif</span>
+                                        <div class="small text-secondary mb-2">
+                                            @if ($recommendation->replacedSchedule)
+                                                Menggantikan {{ $recommendation->replacedSchedule->title }}: {{ $weekdays[$recommendation->replacedSchedule->day_of_week] ?? $recommendation->replacedSchedule->day_of_week }} · {{ substr($recommendation->replacedSchedule->start_time, 0, 5) }}
+                                            @else
+                                                Jadwal aktif asal tidak lagi tersedia; perubahan tidak dapat diterapkan.
+                                            @endif
+                                        </div>
+                                    @endif
+                                    <h3 class="h6 fw-bold mb-1">{{ $recommendation->workout_type }}</h3>
+                                    <div class="small text-secondary">
+                                        <i class="bi bi-calendar3 me-1"></i>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }}
+                                        <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ substr($recommendation->start_time, 0, 5) }}
+                                        <span class="mx-1">·</span>{{ $recommendation->duration_minutes }} menit
+                                    </div>
+                                    @if ($recommendation->activity_category === 'gym' || $recommendation->focus_area !== null || $recommendation->location !== null)
+                                        <div class="d-flex flex-wrap gap-2 mt-3 small">
+                                            @if ($recommendation->activity_category === 'gym' || $recommendation->focus_area !== null)
+                                                <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-bullseye text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Fokus Latihan:</span> {{ $recommendation->focus_area ?? 'Belum ditentukan' }}</div>
+                                            @endif
+                                            @if ($recommendation->activity_category === 'gym' || $recommendation->location !== null)
+                                                <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-geo-alt-fill text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Lokasi:</span> {{ $recommendation->location ?? 'Belum ditentukan' }}</div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+                            </div>
+                            <span class="badge rounded-pill text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Menunggu persetujuan</span>
+                        </div>
+
+                        <div class="alert alert-danger-subtle border-0 mt-3 mb-3">
+                            <div class="small fw-bold text-danger-emphasis mb-1"><i class="bi bi-stars me-1"></i>Alasan Strategis VITA</div>
+                            <div class="small text-body-secondary">{{ $recommendation->ai_reasoning }}</div>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
+                                @csrf
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Setujui &amp; Terapkan</button>
+                            </form>
+                            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editGym{{ $recommendation->id }}">
+                                <i class="bi bi-pencil-square me-2"></i>{{ $recommendation->activity_category === 'gym' ? 'Edit Detail' : 'Edit Hari/Jam' }}
+                            </button>
+                            <form method="post" action="{{ route('gym-approvals.reject', $recommendation) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi aktivitas ini?')">
+                                @csrf
+                                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-2"></i>Tolak</button>
+                            </form>
+                        </div>
+                    </article>
+                </div>
+
+                <div class="modal fade" id="editGym{{ $recommendation->id }}" tabindex="-1" aria-labelledby="editGymLabel{{ $recommendation->id }}" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content border-0 shadow">
+                            <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
+                                @csrf
+                                <div class="modal-header">
+                                    <div><div class="section-eyebrow">Tinjau rekomendasi</div><h2 class="modal-title fs-5 fw-bold" id="editGymLabel{{ $recommendation->id }}">Edit sebelum menyetujui</h2></div>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold" for="day{{ $recommendation->id }}">Hari</label>
+                                        <select class="form-select" id="day{{ $recommendation->id }}" name="day_of_week" required>
+                                            @foreach ($weekdays as $day => $label)
+                                                <option value="{{ $day }}" @selected($recommendation->day_of_week === $day)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold" for="time{{ $recommendation->id }}">Jam mulai</label>
+                                        <input class="form-control" id="time{{ $recommendation->id }}" name="start_time" type="time" value="{{ substr($recommendation->start_time, 0, 5) }}" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi (menit)</label>
+                                        <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}" required>
+                                    </div>
+                                    <div @class(['mb-3' => $recommendation->activity_category === 'gym'])>
+                                        <label class="form-label fw-semibold" for="workout{{ $recommendation->id }}">Nama aktivitas</label>
+                                        <input class="form-control" id="workout{{ $recommendation->id }}" name="workout_type" type="text" maxlength="120" value="{{ $recommendation->workout_type }}" required>
+                                    </div>
+                                    @if ($recommendation->activity_category === 'gym')
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold" for="focus{{ $recommendation->id }}">Fokus Latihan <span class="text-secondary fw-normal">(opsional)</span></label>
+                                            <input class="form-control" id="focus{{ $recommendation->id }}" name="focus_area" type="text" maxlength="255" value="{{ $recommendation->focus_area }}" placeholder="Contoh: Back & Biceps">
+                                        </div>
+                                        <div>
+                                            <label class="form-label fw-semibold" for="location{{ $recommendation->id }}">Lokasi <span class="text-secondary fw-normal">(opsional)</span></label>
+                                            <input class="form-control" id="location{{ $recommendation->id }}" name="location" type="text" maxlength="255" value="{{ $recommendation->location }}" placeholder="Contoh: Gym Kampus">
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="modal-footer">
+                                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Simpan, Setujui &amp; Terapkan</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="col-12 text-center py-5">
+                    <i class="bi bi-check2-circle display-5 text-success"></i>
+                    <h3 class="h6 fw-bold mt-3">Tidak ada draf untuk ditampilkan</h3>
+                    <p class="small text-secondary mb-0">Tidak ada draf yang menunggu persetujuan pada pilihan ini.</p>
+                </div>
+            @endforelse
+        </div>
+    </section>
+
+    <section class="vita-card p-3 p-lg-4 mb-4">
+        <div class="section-eyebrow">Riwayat keputusan</div>
+        <h2 class="h5 fw-bold mt-1 mb-3">Rekomendasi yang sudah ditinjau</h2>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Aktivitas</th><th>Hari &amp; Jam</th><th>Status</th><th>Ditinjau</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($reviewedRecommendations as $recommendation)
+                        <tr>
+                            <td class="fw-semibold">
+                                {{ $recommendation->workout_type }}
+                                <div><span class="badge {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : 'bg-vita-red text-white' }}">{{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}</span></div>
+                            </td>
+                            <td>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }} · {{ substr($recommendation->start_time, 0, 5) }}</td>
+                            <td><span class="badge rounded-pill {{ $recommendation->status === 'approved' ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $recommendation->status === 'approved' ? 'Disetujui' : 'Ditolak' }}</span></td>
+                            <td class="small text-secondary">{{ $recommendation->reviewed_at?->format('d M Y, H:i') ?? '—' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td class="text-center text-secondary py-4" colspan="4">Belum ada riwayat persetujuan.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="vita-card p-3 p-lg-4">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="kpi-icon"><i class="bi bi-journal-code"></i></span>
+            <div><div class="section-eyebrow">Transparansi Agentic AI</div><h2 class="h5 fw-bold mt-1 mb-0">Agent Execution Log</h2></div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Waktu</th><th>Trigger</th><th>Prompt</th><th>Tools dipanggil</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                    @forelse ($agentLogs as $log)
+                        <tr>
+                            <td class="small text-secondary text-nowrap">{{ $log->created_at?->format('d M Y H:i') }}</td>
+                            <td><span class="badge text-bg-light">{{ $triggerLabels[$log->trigger_source] ?? $log->trigger_source }}</span></td>
+                            <td class="small" style="min-width: 180px">{{ $log->user_prompt }}</td>
+                            <td style="min-width: 200px">
+                                @forelse (($log->tools_called ?? []) as $tool)
+                                    @php
+                                        $toolName = is_array($tool) ? ($tool['name'] ?? 'Tool') : $tool;
+                                    @endphp
+                                    <span class="badge rounded-pill text-bg-danger-subtle text-danger-emphasis me-1 mb-1">{{ $toolName }}</span>
+                                @empty
+                                    <span class="small text-secondary">Tidak ada tool</span>
+                                @endforelse
+                            </td>
+                            <td>
+                                @php
+                                    $executionLabels = [
+                                        'success' => 'Sukses',
+                                        'awaiting_approval' => 'Menunggu persetujuan',
+                                        'failed' => 'Gagal',
+                                    ];
+                                @endphp
+                                <span class="badge rounded-pill {{ $log->execution_status === 'failed' ? 'text-bg-danger' : ($log->execution_status === 'awaiting_approval' ? 'text-bg-warning' : 'text-bg-success') }}">
+                                    {{ $executionLabels[$log->execution_status] ?? $log->execution_status }}
+                                </span>
+                                @if ($log->agent_response)
+                                    <div class="small text-secondary mt-1" style="max-width: 260px">{{ $log->agent_response }}</div>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td class="text-center text-secondary py-4" colspan="5">Belum ada eksekusi agent tercatat.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endsection
