@@ -292,7 +292,7 @@ class AuthControllerTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Rekomendasi menu')
+            ->assertSee('Menu Makan Hemat')
             ->assertSee('Sarapan seimbang')
             ->assertSee('Olahraga terjadwal')
             ->assertViewHas('pendingGymCount', 2)

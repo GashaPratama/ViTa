@@ -27,7 +27,7 @@ class GymApprovalControllerTest extends TestCase
 
         $this->actingAs($user)->get(route('gym.index'))
             ->assertOk()
-            ->assertSee('Blok Kerja Ekonomi Digital (Rp)')
+            ->assertSee('Blok Fokus Pekerjaan')
             ->assertSee('Jadwal Olahraga & Pemulihan')
             ->assertSee($gym->ai_reasoning)
             ->assertSee('Tugas prioritas tinggi dijadwalkan sebelum tenggat.');

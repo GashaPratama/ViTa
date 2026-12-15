@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +21,7 @@ class ActiveSchedule extends Model
         'category',
         'is_completed',
         'completed_at',
+        'health_note',
     ];
 
     protected function casts(): array
@@ -27,7 +30,27 @@ class ActiveSchedule extends Model
             'duration_minutes' => 'integer',
             'is_completed' => 'boolean',
             'completed_at' => 'datetime',
+            'health_note' => 'encrypted',
         ];
+    }
+
+    #[Scope]
+    protected function unfinished(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->whereNotIn('category', ['gym', 'deep_work'])
+                ->orWhere(function (Builder $query): void {
+                    $query->where('is_completed', false)->whereNull('completed_at');
+                });
+        });
+    }
+
+    #[Scope]
+    protected function finished(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->where('is_completed', true)->orWhereNotNull('completed_at');
+        });
     }
 
     public function user(): BelongsTo

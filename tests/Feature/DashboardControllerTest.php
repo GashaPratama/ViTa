@@ -105,10 +105,11 @@ class DashboardControllerTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
-            ->assertViewHas('totalWorkHours', 5.0)
-            ->assertViewHas('totalEconomicValue', 750000)
+            ->assertViewHas('activeWorkHours', 5.0)
             ->assertViewHas('approvedFocusMinutes', 90)
-            ->assertSee('Rp750.000');
+            ->assertSee('5,0 jam tugas aktif')
+            ->assertSee('Status Keseimbangan Energi')
+            ->assertDontSee('Rp750.000');
 
         $this->get(route('schedules.work'))
             ->assertOk()
@@ -188,8 +189,63 @@ class DashboardControllerTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('Checklist Persiapan')
-            ->assertSee('Efisiensi Budget Makan')
+            ->assertSee('Efisiensi Anggaran Makan')
             ->assertViewHas('setupProgress', 100)
             ->assertViewHas('setupComplete', true);
+    }
+
+    public function test_dashboard_uses_owned_scheduled_time_and_real_completion_data(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->activeSchedules()->createMany([
+            ['title' => 'Fokus pagi', 'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 90, 'category' => 'deep_work'],
+            ['title' => 'Latihan pagi', 'day_of_week' => 'Tuesday', 'start_time' => '10:00', 'duration_minutes' => 60, 'category' => 'gym'],
+            ['title' => 'Selesai', 'day_of_week' => 'Tuesday', 'start_time' => '12:00', 'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true, 'completed_at' => now()],
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Bukan milik saya', 'day_of_week' => 'Tuesday', 'start_time' => '13:00', 'duration_minutes' => 180, 'category' => 'deep_work',
+        ]);
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('approvedFocusMinutes', 90)
+            ->assertViewHas('completedSportCount', 1)
+            ->assertViewHas('sportPlanCount', 2)
+            ->assertViewHas('chartMinutes', ['work' => 90, 'sport' => 30, 'rest' => 0, 'unallocated' => 1320])
+            ->assertSeeInOrder(['Fokus pagi', 'Latihan pagi'])
+            ->assertDontSee('Bukan milik saya')
+            ->assertSee('Target perencanaan')
+            ->assertSee('termasuk tidur');
+    }
+
+    public function test_priority_radar_orders_deadline_time_and_marks_owned_pending_drafts(): void
+    {
+        $user = User::factory()->create();
+        $later = WorkTask::factory()->for($user)->create(['title' => 'Lebih lambat', 'deadline_time' => '16:00', 'status' => 'pending']);
+        $early = WorkTask::factory()->for($user)->create(['title' => 'Lebih awal', 'deadline_time' => '10:00', 'status' => 'pending']);
+        $noDeadline = WorkTask::factory()->for($user)->create(['title' => 'Tanpa tenggat', 'deadline_time' => null, 'status' => 'scheduled']);
+        WorkTask::factory()->for($user)->create(['title' => 'Sudah selesai', 'deadline_time' => '08:00', 'status' => 'completed']);
+        $user->gymRecommendations()->create([
+            'work_task_id' => $early->id, 'day_of_week' => 'Tuesday', 'start_time' => '09:00',
+            'duration_minutes' => 30, 'workout_type' => 'Fokus', 'activity_category' => 'deep_work',
+            'ai_reasoning' => 'Fokus.', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('priorityTasks', fn ($tasks) => $tasks->pluck('id')->all() === [$early->id, $later->id, $noDeadline->id]
+                && $tasks[0]->pending_recommendations_count === 1)
+            ->assertSeeInOrder(['Lebih awal', 'Lebih lambat', 'Tanpa tenggat'])
+            ->assertDontSee('Sudah selesai');
+    }
+
+    public function test_empty_dashboard_displays_unknown_metrics_and_a_planning_action(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertViewHas('chartMinutes', ['work' => 0, 'sport' => 0, 'rest' => 0, 'unallocated' => 1440])
+            ->assertSee('Belum ada data')
+            ->assertSee('Belum ada anggaran')
+            ->assertSee('Minta VITA Rancang Jadwal Hari Ini');
     }
 }

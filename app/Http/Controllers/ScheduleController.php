@@ -3,39 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActiveSchedule;
+use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ScheduleController extends Controller
 {
-    public function work(Request $request): View
+    public function work(Request $request, WorkBalanceMetrics $metrics): View
     {
         $user = $request->user();
         $tasks = $user->workTasks()->latest()->orderByDesc('id')->get();
         $schedules = $user->activeSchedules()
             ->where('category', 'deep_work')
-            ->with('gymRecommendation.workTask')
+            ->unfinished()
             ->orderByRaw("CASE day_of_week WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3 WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 WHEN 'Saturday' THEN 6 ELSE 7 END")
             ->orderBy('start_time')
             ->get();
-        $linkedTaskIds = $schedules
-            ->pluck('gymRecommendation')
-            ->filter(fn ($recommendation): bool => $recommendation !== null && $recommendation->user_id === $user->id)
-            ->pluck('work_task_id')
-            ->filter()
-            ->unique();
-        $totalValue = (int) $tasks->sum('economic_value');
-        $totalHours = (float) $tasks->sum('estimated_hours');
 
         return view('work-schedules', [
             'workTasks' => $tasks,
             'workSchedules' => $schedules,
-            'totalProjectValue' => $totalValue,
-            'protectedIncome' => (int) $tasks->whereIn('status', ['pending', 'scheduled'])
-                ->whereIn('id', $linkedTaskIds)
-                ->sum('economic_value'),
-            'productivityRate' => $totalHours > 0 ? (int) round($totalValue / $totalHours) : null,
+            'workHistory' => $user->activeSchedules()->where('category', 'deep_work')
+                ->finished()->orderByDesc('completed_at')->orderByDesc('id')
+                ->paginate(20, ['*'], 'history_page'),
+            ...$metrics->forUser($user),
         ]);
     }
 
@@ -44,26 +38,44 @@ class ScheduleController extends Controller
         return view('sport-schedules', [
             'sportSchedules' => $request->user()->activeSchedules()
                 ->where('category', 'gym')
+                ->unfinished()
                 ->orderByRaw("CASE day_of_week WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3 WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 WHEN 'Saturday' THEN 6 ELSE 7 END")
                 ->orderBy('start_time')
                 ->get(),
+            'sportHistory' => $request->user()->activeSchedules()->where('category', 'gym')
+                ->finished()->orderByDesc('completed_at')->orderByDesc('id')
+                ->paginate(20, ['*'], 'history_page'),
             'assessment' => $request->user()->healthAssessments()->latest()->first(),
+            'assessmentHistory' => $request->user()->healthAssessments()->latest()->limit(10)->get(),
+            'completedThisWeek' => $request->user()->activeSchedules()->where('category', 'gym')
+                ->finished()->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
         ]);
     }
 
     public function complete(Request $request, ActiveSchedule $schedule): RedirectResponse
     {
-        $schedule = $request->user()->activeSchedules()
-            ->whereIn('category', ['gym', 'deep_work'])
-            ->findOrFail($schedule->getKey());
-
-        $schedule->update([
-            'is_completed' => true,
-            'completed_at' => now(),
+        $user = $request->user();
+        $owned = $user->activeSchedules()->whereIn('category', ['gym', 'deep_work'])->findOrFail($schedule->getKey());
+        $validated = $request->validate([
+            'health_note' => [$owned->category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:1000'],
         ]);
+        $schedule = DB::transaction(function () use ($user, $owned, $validated): ActiveSchedule {
+            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $current = $user->activeSchedules()->lockForUpdate()->findOrFail($owned->getKey());
+            if ($current->is_completed || $current->completed_at !== null) {
+                throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah selesai dan tersimpan di riwayat.']);
+            }
+            $current->update([
+                'is_completed' => true,
+                'completed_at' => now(),
+                'health_note' => $validated['health_note'] ?? null,
+            ]);
+
+            return $current;
+        });
 
         return back()->with('status', $schedule->category === 'gym'
-            ? 'Sesi olahraga ditandai selesai untuk minggu ini.'
-            : 'Blok kerja ditandai selesai untuk minggu ini.');
+            ? 'Sesi olahraga selesai dan tersimpan di riwayat.'
+            : 'Blok kerja selesai dan tersimpan di riwayat.');
     }
 }

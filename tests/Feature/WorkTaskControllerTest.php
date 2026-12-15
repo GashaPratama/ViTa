@@ -19,7 +19,6 @@ class WorkTaskControllerTest extends TestCase
         $this->actingAs($user)->post(route('work-tasks.store'), [
             'title' => 'Integrasi API',
             'estimated_hours' => '3.0',
-            'economic_value' => 450000,
             'priority' => 'high',
             'deadline_time' => '16:00',
             'user_id' => $other->id,
@@ -29,7 +28,7 @@ class WorkTaskControllerTest extends TestCase
         $this->assertDatabaseHas('work_tasks', [
             'user_id' => $user->id,
             'title' => 'Integrasi API',
-            'economic_value' => 450000,
+            'economic_value' => 0,
             'status' => 'pending',
         ]);
     }
@@ -41,11 +40,10 @@ class WorkTaskControllerTest extends TestCase
         $this->actingAs($user)->from(route('dashboard'))->post(route('work-tasks.store'), [
             'title' => '',
             'estimated_hours' => '1.23',
-            'economic_value' => -1,
             'priority' => 'urgent',
             'deadline_time' => '27:00',
         ])->assertRedirect(route('dashboard'))
-            ->assertSessionHasErrors(['title', 'estimated_hours', 'economic_value', 'priority', 'deadline_time']);
+            ->assertSessionHasErrors(['title', 'estimated_hours', 'priority', 'deadline_time']);
 
         $this->assertDatabaseCount('work_tasks', 0);
     }

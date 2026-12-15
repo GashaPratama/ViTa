@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GymRecommendation;
 use App\Services\VitaAgentService;
+use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class GymApprovalController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, WorkBalanceMetrics $metrics): View
     {
         $filter = $request->validate([
             'category' => ['nullable', 'in:deep_work,gym,eye_break,meal_reminder'],
@@ -29,6 +30,7 @@ class GymApprovalController extends Controller
             'reviewedRecommendations' => $recommendations->whereIn('status', ['approved', 'rejected']),
             'agentLogs' => $request->user()->agentLogs()->latest()->limit(50)->get(),
             'selectedCategory' => $filter,
+            ...$metrics->forUser($request->user()),
         ]);
     }
 
@@ -94,6 +96,7 @@ class GymApprovalController extends Controller
     private function calendarResponse(Request $request, ?string $category = null): Response
     {
         $schedules = $request->user()->activeSchedules()
+            ->unfinished()
             ->when($category, fn ($query) => $query->where('category', $category))
             ->orderBy('day_of_week')
             ->orderBy('start_time')

@@ -21,6 +21,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    @auth
+        <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    @endauth
     <style>
         :root {
             --vita-red: #E42313;
@@ -256,6 +259,47 @@
         let vitaRefreshSequence = 0;
         let vitaNavigationController = null;
         let vitaDisplayedUrl = window.location.href;
+        let vitaDashboardChart = null;
+
+        function initializeVitaDashboardChart() {
+            if (vitaDashboardChart) {
+                vitaDashboardChart.destroy();
+                vitaDashboardChart = null;
+            }
+            const canvas = document.getElementById('vita-allocation-chart');
+            if (!canvas) return;
+            const fallback = document.getElementById('vita-chart-error');
+            if (typeof window.Chart !== 'function') {
+                console.error('Chart.js tidak dapat dimuat.');
+                fallback.hidden = false;
+                return;
+            }
+            try {
+                vitaDashboardChart = new window.Chart(canvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: Array.from(canvas.closest('article').querySelectorAll('[data-chart-label]'), (label) => label.textContent.trim()),
+                        datasets: [{
+                            data: canvas.dataset.values.split(',').map(Number),
+                            backgroundColor: ['#1E293B', '#E42313', '#10B981', '#E2E8F0'],
+                            borderWidth: 0,
+                            hoverOffset: 4,
+                        }],
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: { legend: { display: false } },
+                    },
+                });
+            } catch (error) {
+                console.error('Grafik alokasi tidak dapat ditampilkan.', error);
+                fallback.hidden = false;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', initializeVitaDashboardChart);
 
         async function navigateToVitaPage(url, pushState = true) {
             const target = new URL(url, window.location.href);
@@ -318,6 +362,7 @@
                     window.history.replaceState({ url: finalUrl.href }, '', finalUrl.href);
                 }
                 currentMain.replaceChildren(...nextMain.childNodes);
+                initializeVitaDashboardChart();
                 currentNav.replaceChildren(...nextNav.childNodes);
                 currentAccount.replaceWith(nextAccount);
                 mobileBadge.innerHTML = nextMobileBadge.innerHTML;
@@ -392,6 +437,7 @@
             });
             const openModals = Array.from(currentMain.querySelectorAll('.modal.show'));
             currentMain.replaceChildren(...nextMain.childNodes);
+            initializeVitaDashboardChart();
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);
                 if (replacement && currentMain.contains(replacement)) {

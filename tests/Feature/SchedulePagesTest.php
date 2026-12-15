@@ -5,13 +5,14 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\WorkTask;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class SchedulePagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_work_page_counts_only_linked_approved_work_in_protected_income(): void
+    public function test_work_page_shows_active_work_and_approved_focus_without_valuation(): void
     {
         $user = User::factory()->create();
         $linked = WorkTask::factory()->for($user)->create(['title' => 'Tugas terkait', 'estimated_hours' => 3, 'economic_value' => 450000, 'status' => 'pending']);
@@ -22,19 +23,61 @@ class SchedulePagesTest extends TestCase
             'ai_reasoning' => 'Prioritas tinggi.', 'status' => 'pending',
         ]);
         $this->actingAs($user)->get(route('schedules.work'))
-            ->assertOk()->assertViewHas('protectedIncome', 0)->assertDontSee('Fokus terkait');
+            ->assertOk()->assertViewHas('weeklyFocusMinutes', 0)->assertDontSee('Fokus terkait');
 
         $this->post(route('gym-approvals.approve', $recommendation))->assertRedirect();
         $this->get(route('schedules.work'))
             ->assertOk()
-            ->assertViewHas('totalProjectValue', 750000)
-            ->assertViewHas('protectedIncome', 450000)
-            ->assertViewHas('productivityRate', 150000)
+            ->assertViewHas('activeWorkHours', 5.0)
+            ->assertViewHas('weeklyFocusMinutes', 60)
             ->assertSee('Fokus terkait')
-            ->assertSee('Estimasi nilai blok: Rp150.000');
+            ->assertSee('Data belum cukup')
+            ->assertDontSee('name="economic_value"', false)
+            ->assertDontSee('Rp150.000');
     }
 
-    public function test_sport_completion_is_user_scoped_and_resets_the_following_week(): void
+    public function test_work_and_approval_metrics_use_only_owned_active_work_and_current_week_recovery(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        WorkTask::factory()->for($user)->create(['estimated_hours' => 1.5, 'status' => 'pending']);
+        WorkTask::factory()->for($user)->create(['estimated_hours' => 2, 'status' => 'scheduled']);
+        WorkTask::factory()->for($user)->create(['estimated_hours' => 8, 'status' => 'completed']);
+        WorkTask::factory()->for($other)->create(['estimated_hours' => 9, 'status' => 'pending']);
+        $user->activeSchedules()->createMany([
+            ['title' => 'Fokus', 'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 90, 'category' => 'deep_work'],
+            ['title' => 'Olahraga selesai', 'day_of_week' => 'Tuesday', 'start_time' => '11:00', 'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true, 'completed_at' => now()],
+            ['title' => 'Olahraga belum selesai', 'day_of_week' => 'Wednesday', 'start_time' => '11:00', 'duration_minutes' => 40, 'category' => 'gym'],
+            ['title' => 'Olahraga minggu lalu', 'day_of_week' => 'Monday', 'start_time' => '11:00', 'duration_minutes' => 50, 'category' => 'gym', 'is_completed' => true, 'completed_at' => now()->subWeek()],
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Fokus orang lain', 'day_of_week' => 'Tuesday', 'start_time' => '09:00',
+            'duration_minutes' => 180, 'category' => 'deep_work',
+        ]);
+        $user->gymRecommendations()->create([
+            'day_of_week' => 'Tuesday', 'start_time' => '14:00', 'duration_minutes' => 60,
+            'workout_type' => 'Draf fokus', 'activity_category' => 'deep_work',
+            'ai_reasoning' => 'Waktu fokus.', 'status' => 'pending',
+        ]);
+
+        $this->actingAs($user)->get(route('schedules.work'))
+            ->assertOk()
+            ->assertViewHas('activeWorkHours', 3.5)
+            ->assertViewHas('weeklyFocusMinutes', 90)
+            ->assertViewHas('weeklyRecoveryMinutes', 30)
+            ->assertSee('Data belum cukup')
+            ->assertDontSee('Batas Aman');
+
+        $this->get(route('approvals.index'))
+            ->assertOk()
+            ->assertViewHas('weeklyFocusMinutes', 90)
+            ->assertViewHas('weeklyRecoveryMinutes', 30)
+            ->assertSee('Beban fokus draf: 1,00 jam')
+            ->assertSee('Data belum cukup');
+    }
+
+    public function test_sport_completion_is_permanent_user_scoped_and_preserves_optional_health_note(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $owner = User::factory()->create();
@@ -50,14 +93,21 @@ class SchedulePagesTest extends TestCase
 
         $this->actingAs($other)->patch(route('schedules.complete', $schedule))->assertNotFound();
         $this->actingAs($owner)->patch(route('schedules.complete', $otherCategory))->assertNotFound();
-        $this->patch(route('schedules.complete', $schedule))->assertRedirect();
-        $this->get(route('schedules.sport'))->assertOk()->assertSee('Selesai minggu ini')->assertDontSee('Istirahat');
+        $this->patch(route('schedules.complete', $schedule), ['health_note' => 'Otot terasa pegal'])->assertRedirect();
+        $this->assertSame('Otot terasa pegal', $schedule->fresh()->health_note);
+        $this->assertNotSame('Otot terasa pegal', DB::table('active_schedules')->where('id', $schedule->id)->value('health_note'));
+        $this->patch(route('schedules.complete', $schedule), ['health_note' => 'Tertimpa'])->assertSessionHasErrors('schedule');
+        $this->assertSame('Otot terasa pegal', $schedule->fresh()->health_note);
+        $this->get(route('schedules.sport'))->assertOk()->assertSee('Otot terasa pegal')->assertDontSee('Istirahat')
+            ->assertViewHas('sportSchedules', fn ($schedules) => $schedules->isEmpty())
+            ->assertViewHas('sportHistory', fn ($history) => $history->count() === 1);
 
         $this->travelTo('2026-12-21 10:00:00');
-        $this->get(route('schedules.sport'))->assertOk()->assertSee('Tandai selesai')->assertDontSee('Selesai minggu ini');
+        $this->get(route('schedules.sport'))->assertOk()->assertSee('Otot terasa pegal')
+            ->assertViewHas('sportSchedules', fn ($schedules) => $schedules->isEmpty());
     }
 
-    public function test_work_completion_is_user_scoped_weekly_and_does_not_complete_the_task(): void
+    public function test_work_completion_is_permanent_and_does_not_complete_the_task(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $owner = User::factory()->create();
@@ -77,13 +127,75 @@ class SchedulePagesTest extends TestCase
         $this->actingAs($owner)->patch(route('schedules.complete', $schedule))->assertRedirect();
         $this->assertSame('pending', $task->fresh()->status);
         $this->assertDatabaseHas('active_schedules', ['id' => $schedule->id, 'is_completed' => true, 'completed_at' => now()]);
-        $this->get(route('schedules.work'))->assertOk()->assertSee('Selesai minggu ini');
+        $this->get(route('schedules.work'))->assertOk()
+            ->assertViewHas('workSchedules', fn ($schedules) => $schedules->isEmpty())
+            ->assertViewHas('weeklyFocusMinutes', 0)
+            ->assertViewHas('workHistory', fn ($history) => $history->count() === 1);
 
         $this->travelTo('2026-12-21 10:00:00');
-        $this->get(route('schedules.work'))->assertOk()->assertSee('Tandai selesai')->assertDontSee('Selesai minggu ini');
+        $this->get(route('schedules.work'))->assertOk()->assertSee('Fokus mingguan')
+            ->assertViewHas('workSchedules', fn ($schedules) => $schedules->isEmpty());
     }
 
-    public function test_work_block_without_a_linked_task_does_not_invent_a_value(): void
+    public function test_legacy_completed_schedules_are_history_and_not_in_calendar_or_dashboard(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $user = User::factory()->create();
+        foreach ([
+            ['title' => 'Selesai tanpa tanggal', 'is_completed' => true, 'completed_at' => null],
+            ['title' => 'Selesai dengan tanggal', 'is_completed' => false, 'completed_at' => now()->subWeek()],
+        ] as $values) {
+            $user->activeSchedules()->create($values + [
+                'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 30, 'category' => 'gym',
+            ]);
+        }
+        $this->actingAs($user)->get(route('schedules.sport'))->assertOk()
+            ->assertSee('Tanggal tidak tersedia')->assertViewHas('sportSchedules', fn ($schedules) => $schedules->isEmpty())
+            ->assertViewHas('sportHistory', fn ($history) => $history->count() === 2);
+        $this->get(route('schedules.sport.calendar'))->assertOk()->assertDontSee('Selesai tanpa tanggal')->assertDontSee('Selesai dengan tanggal');
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Selesai tanpa tanggal')->assertDontSee('Selesai dengan tanggal');
+    }
+
+    public function test_health_note_is_optional_validated_and_not_allowed_for_work(): void
+    {
+        $user = User::factory()->create();
+        $gym = $user->activeSchedules()->create([
+            'title' => 'Gym', 'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 30, 'category' => 'gym',
+        ]);
+        $work = $user->activeSchedules()->create([
+            'title' => 'Kerja', 'day_of_week' => 'Tuesday', 'start_time' => '10:00', 'duration_minutes' => 30, 'category' => 'deep_work',
+        ]);
+        $this->actingAs($user)->patch(route('schedules.complete', $gym), ['health_note' => str_repeat('x', 1001)])
+            ->assertSessionHasErrors('health_note');
+        $this->patch(route('schedules.complete', $work), ['health_note' => 'Catatan'])->assertSessionHasErrors('health_note');
+        $this->assertFalse($gym->fresh()->is_completed);
+        $this->assertFalse($work->fresh()->is_completed);
+        $this->patch(route('schedules.complete', $gym))->assertSessionHasNoErrors();
+        $this->assertNull($gym->fresh()->health_note);
+    }
+
+    public function test_history_escapes_notes_and_excludes_other_users(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->activeSchedules()->create([
+            'title' => 'Latihan saya', 'day_of_week' => 'Tuesday', 'start_time' => '09:00',
+            'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true,
+            'health_note' => '<script>alert(1)</script>',
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Latihan orang lain', 'day_of_week' => 'Tuesday', 'start_time' => '09:00',
+            'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true,
+            'health_note' => 'Catatan orang lain',
+        ]);
+
+        $this->actingAs($user)->get(route('schedules.sport'))->assertOk()
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertDontSee('Latihan orang lain')->assertDontSee('Catatan orang lain');
+    }
+
+    public function test_work_block_without_a_linked_task_remains_visible_without_valuation(): void
     {
         $owner = User::factory()->create();
         $owner->activeSchedules()->create([
@@ -92,10 +204,10 @@ class SchedulePagesTest extends TestCase
         ]);
 
         $this->actingAs($owner)->get(route('schedules.work'))
-            ->assertOk()->assertSee('Blok lama')->assertSee('Nilai blok belum tersedia');
+            ->assertOk()->assertSee('Blok lama')->assertDontSee('Nilai blok');
     }
 
-    public function test_work_block_estimate_does_not_exceed_the_linked_task_value(): void
+    public function test_long_work_block_displays_duration_instead_of_valuation(): void
     {
         $owner = User::factory()->create();
         $task = WorkTask::factory()->for($owner)->create(['estimated_hours' => 1, 'economic_value' => 200000]);
@@ -110,7 +222,7 @@ class SchedulePagesTest extends TestCase
         ]);
 
         $this->actingAs($owner)->get(route('schedules.work'))
-            ->assertOk()->assertSee('Estimasi nilai blok: Rp200.000');
+            ->assertOk()->assertSee('180 menit')->assertDontSee('Rp200.000');
     }
 
     public function test_approval_filters_and_sport_calendar_remain_user_scoped(): void

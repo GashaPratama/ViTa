@@ -20,7 +20,7 @@
             'hitl_approval' => 'Persetujuan HITL',
         ];
         $categoryLabels = [
-            'deep_work' => 'Blok Kerja Ekonomi Digital (Rp)',
+            'deep_work' => 'Blok Fokus Pekerjaan',
             'gym' => 'Jadwal Olahraga & Pemulihan',
             'eye_break' => 'Jeda Mata',
             'meal_reminder' => 'Pengingat Makan',
@@ -34,6 +34,13 @@
             <p class="text-secondary mb-0">VITA menyiapkan rekomendasi. Kamu memutuskan apa yang masuk ke jadwal aktif.</p>
         </div>
     </div>
+
+    <section class="vita-card p-3 p-lg-4 mb-4" aria-label="Beban fokus dan keseimbangan energi">
+        <div class="d-flex flex-wrap gap-4">
+            <div><div class="small text-secondary fw-semibold">Beban Fokus (Jam)</div><div class="fw-bold">{{ intdiv($weeklyFocusMinutes, 60) }} jam {{ $weeklyFocusMinutes % 60 }} menit terjadwal per minggu</div></div>
+            <div><div class="small text-secondary fw-semibold">Status Keseimbangan Energi</div><div class="fw-bold">Data belum cukup</div><div class="small text-secondary">Olahraga selesai minggu ini: {{ intdiv($weeklyRecoveryMinutes, 60) }} jam {{ $weeklyRecoveryMinutes % 60 }} menit. Bukan penilaian kesehatan.</div></div>
+        </div>
+    </section>
 
     <section class="vita-card p-3 p-lg-4 mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3">
@@ -75,6 +82,9 @@
                                         <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ substr($recommendation->start_time, 0, 5) }}
                                         <span class="mx-1">·</span>{{ $recommendation->duration_minutes }} menit
                                     </div>
+                                    @if ($recommendation->activity_category === 'deep_work')
+                                        <div class="small fw-semibold mt-2">Beban fokus draf: {{ number_format($recommendation->duration_minutes / 60, 2, ',', '.') }} jam · belum disetujui</div>
+                                    @endif
                                     @if ($recommendation->activity_category === 'gym' || $recommendation->focus_area !== null || $recommendation->location !== null)
                                         <div class="d-flex flex-wrap gap-2 mt-3 small">
                                             @if ($recommendation->activity_category === 'gym' || $recommendation->focus_area !== null)

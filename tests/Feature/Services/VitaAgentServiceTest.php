@@ -193,7 +193,8 @@ class VitaAgentServiceTest extends TestCase
                 && ($workTaskData['tasks'][0]['title'] ?? null) === 'Integrasi Payment Gateway'
                 && ($workTaskData['total_pending_tasks'] ?? null) === 1
                 && (float) ($workTaskData['total_estimated_hours'] ?? 0) === 3.0
-                && ($workTaskData['total_economic_value'] ?? null) === 450000
+                && ! array_key_exists('total_economic_value', $workTaskData)
+                && ! array_key_exists('economic_value', $workTaskData['tasks'][0])
                 && collect($request['messages'])->contains(
                     fn (array $message): bool => ($message['role'] ?? null) === 'tool'
                         && ($message['tool_call_id'] ?? null) === 'call-gym',
@@ -267,13 +268,13 @@ class VitaAgentServiceTest extends TestCase
                 '"budget_makan_harian":"Rp50.000"',
                 '"target_kebugaran":"pemulihan burnout"',
                 '"total_jam_kerja_pending":3',
-                '"total_nilai_ekonomi_pending_rupiah":450000',
                 '"title":"Integrasi Payment Gateway"',
             ];
 
-            return collect($expectedContext)->every(
-                fn (string $expected): bool => str_contains($content, $expected),
-            );
+            return ! str_contains($content, 'total_nilai_ekonomi_pending_rupiah')
+                && collect($expectedContext)->every(
+                    fn (string $expected): bool => str_contains($content, $expected),
+                );
         });
     }
 
@@ -488,7 +489,7 @@ class VitaAgentServiceTest extends TestCase
             $responses = collect($request['messages'])->where('role', 'tool')->keyBy('tool_call_id');
 
             return isset($responses['work'], $responses['other'], $responses['collision'])
-                && json_decode($responses['work']['content'], true)['work_task_value'] === 300000
+                && json_decode($responses['work']['content'], true)['status'] === 'pending'
                 && isset(json_decode($responses['other']['content'], true)['error'])
                 && isset(json_decode($responses['collision']['content'], true)['error']);
         });
@@ -514,13 +515,13 @@ class VitaAgentServiceTest extends TestCase
 
         $task = $user->workTasks()->sole();
         $this->assertSame('1.5', $task->estimated_hours);
-        $this->assertSame(150000, $task->economic_value);
+        $this->assertSame(0, $task->economic_value);
         $this->assertSame('high', $task->priority);
         $this->assertSame('pending', $task->status);
         $this->assertDatabaseHas('gym_recommendations', [
             'user_id' => $user->id, 'work_task_id' => $task->id, 'workout_type' => 'Live Coding Matkul Alpro',
             'day_of_week' => 'Thursday', 'start_time' => '10:30:00', 'duration_minutes' => 90,
-            'activity_category' => 'deep_work', 'status' => 'pending', 'projected_economic_value' => 150000,
+            'activity_category' => 'deep_work', 'status' => 'pending', 'projected_economic_value' => null,
         ]);
         $this->assertDatabaseCount('active_schedules', 0);
         $this->assertDatabaseHas('agent_logs', ['user_id' => $user->id, 'trigger_source' => $source, 'execution_status' => 'awaiting_approval']);
@@ -528,7 +529,10 @@ class VitaAgentServiceTest extends TestCase
             $message = collect($request['messages'])->first(fn (array $message): bool => ($message['tool_call_id'] ?? null) === 'draft');
             $result = $message ? json_decode($message['content'], true) : [];
 
-            return ($result['defaults_used'] ?? null) === ['durasi 90 menit', 'nilai ekonomi perkiraan Rp150.000', 'prioritas tinggi'];
+            $tool = collect($request['tools'])->first(fn (array $tool): bool => $tool['function']['name'] === 'draft_work_schedule');
+
+            return ($result['defaults_used'] ?? null) === ['durasi 90 menit', 'prioritas tinggi']
+                && ! isset($tool['function']['parameters']['properties']['economic_value']);
         });
     }
 
@@ -554,7 +558,7 @@ class VitaAgentServiceTest extends TestCase
         $this->fakeWorkDraftCalls([
             $this->toolCall('new', 'draft_work_schedule', [
                 'title' => 'Sesi Coding', 'day_of_week' => 'Monday', 'start_time' => '10:00',
-                'duration_minutes' => 75, 'economic_value' => 250000, 'priority' => 'low', 'ai_reasoning' => 'Sesi fokus.',
+                'duration_minutes' => 75, 'priority' => 'low', 'ai_reasoning' => 'Sesi fokus.',
             ]),
             $this->toolCall('existing', 'draft_work_schedule', [
                 'title' => 'Tugas API', 'day_of_week' => 'Tuesday', 'start_time' => '10:00',
@@ -567,15 +571,15 @@ class VitaAgentServiceTest extends TestCase
 
         $this->assertDatabaseHas('work_tasks', [
             'user_id' => $user->id, 'title' => 'Sesi Coding', 'estimated_hours' => 1.3,
-            'economic_value' => 250000, 'priority' => 'low', 'status' => 'pending',
+            'economic_value' => 0, 'priority' => 'low', 'status' => 'pending',
         ]);
         $this->assertSame(2, $user->workTasks()->count());
         $this->assertDatabaseHas('gym_recommendations', [
             'user_id' => $user->id, 'workout_type' => 'Sesi Coding', 'duration_minutes' => 75,
-            'projected_economic_value' => 250000, 'status' => 'pending',
+            'projected_economic_value' => null, 'status' => 'pending',
         ]);
         $this->assertDatabaseHas('gym_recommendations', [
-            'user_id' => $user->id, 'work_task_id' => $existing->id, 'projected_economic_value' => 300000,
+            'user_id' => $user->id, 'work_task_id' => $existing->id, 'projected_economic_value' => null,
         ]);
         $this->assertSame(300000, $existing->fresh()->economic_value);
     }
@@ -601,8 +605,6 @@ class VitaAgentServiceTest extends TestCase
             $this->toolCall('ambiguous', 'draft_work_schedule', [...$args, 'title' => 'Tugas Kembar']),
             $this->toolCall('conflict', 'draft_work_schedule', [...$args, 'title' => 'Bentrok makan', 'start_time' => '12:30']),
             $this->toolCall('active', 'draft_work_schedule', [...$args, 'title' => 'Bentrok jadwal', 'start_time' => '16:00']),
-            $this->toolCall('bad-value', 'draft_work_schedule', [...$args, 'title' => 'Nilai negatif', 'economic_value' => -1]),
-            $this->toolCall('overflow', 'draft_work_schedule', [...$args, 'title' => 'Nilai terlalu besar', 'economic_value' => 4294967296]),
             $this->toolCall('bad-duration', 'draft_work_schedule', [...$args, 'title' => 'Durasi salah', 'duration_minutes' => 181]),
             $this->toolCall('missing-title', 'draft_work_schedule', $args),
             $this->toolCall('bad-time', 'draft_work_schedule', [...$args, 'title' => 'Jam salah', 'start_time' => '25:30']),
@@ -616,12 +618,10 @@ class VitaAgentServiceTest extends TestCase
         Http::assertSent(function (Request $request): bool {
             $responses = collect($request['messages'])->where('role', 'tool')->keyBy('tool_call_id');
 
-            return isset($responses['ambiguous'], $responses['conflict'], $responses['active'], $responses['bad-value'], $responses['overflow'], $responses['bad-duration'], $responses['missing-title'], $responses['bad-time'])
+            return isset($responses['ambiguous'], $responses['conflict'], $responses['active'], $responses['bad-duration'], $responses['missing-title'], $responses['bad-time'])
                 && isset(json_decode($responses['ambiguous']['content'], true)['details']['title'])
                 && isset(json_decode($responses['conflict']['content'], true)['details']['start_time'])
                 && isset(json_decode($responses['active']['content'], true)['details']['start_time'])
-                && isset(json_decode($responses['bad-value']['content'], true)['details']['economic_value'])
-                && isset(json_decode($responses['overflow']['content'], true)['details']['economic_value'])
                 && isset(json_decode($responses['bad-duration']['content'], true)['details']['duration_minutes'])
                 && isset(json_decode($responses['missing-title']['content'], true)['details']['title'])
                 && isset(json_decode($responses['bad-time']['content'], true)['details']['start_time']);
@@ -948,6 +948,75 @@ class VitaAgentServiceTest extends TestCase
         });
     }
 
+    public function test_agent_uses_owned_history_as_context_and_finished_slots_are_available(): void
+    {
+        Http::preventStrayRequests();
+        config()->set('services.openai.api_key', 'test-api-key');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->healthProfile()->create([
+            'age' => 29, 'weight_kg' => 78.5, 'height_cm' => 172,
+            'wake_time' => '06:30', 'sleep_time' => '23:00',
+            'screen_start' => '07:30', 'screen_end' => '20:00',
+            'breakfast_time' => '08:00', 'lunch_time' => '12:30', 'dinner_time' => '19:00',
+            'daily_food_budget' => 50000, 'fitness_goal' => 'maintenance',
+        ]);
+        $finished = $user->activeSchedules()->create([
+            'title' => 'Latihan lama', 'day_of_week' => 'Tuesday', 'start_time' => '17:00',
+            'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true,
+            'completed_at' => now()->subWeek(), 'health_note' => 'Pegal setelah latihan',
+        ]);
+        $user->activeSchedules()->create([
+            'title' => 'Fokus selesai', 'day_of_week' => 'Monday', 'start_time' => '10:00',
+            'duration_minutes' => 60, 'category' => 'deep_work', 'is_completed' => true, 'completed_at' => now(),
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Latihan rahasia', 'day_of_week' => 'Tuesday', 'start_time' => '17:00',
+            'duration_minutes' => 30, 'category' => 'gym', 'is_completed' => true,
+            'completed_at' => now(), 'health_note' => 'Catatan pengguna lain',
+        ]);
+        $user->healthAssessments()->create([
+            'bmi_value' => 24, 'bmi_status' => 'normal', 'sleep_hours' => 7,
+            'screen_hours' => 8, 'fatigue_score' => 42, 'meal_pattern_status' => 'regular',
+            'recommended_calories' => 2000,
+        ]);
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => Http::sequence()
+                ->push(['choices' => [['message' => ['role' => 'assistant', 'tool_calls' => [
+                    $this->toolCall('read', 'get_all_user_schedules', []),
+                    $this->toolCall('update', 'reschedule_or_update_activity', [
+                        'active_schedule_id' => $finished->id, 'new_start_time' => '16:00',
+                    ]),
+                    $this->toolCall('draft', 'draft_gym_schedule', [
+                        'day_of_week' => 'Tuesday', 'start_time' => '17:00',
+                        'duration_minutes' => 30, 'workout_type' => 'Latihan baru', 'ai_reasoning' => 'Sesi baru.',
+                    ]),
+                ]]]]])
+                ->push(['choices' => [['message' => ['role' => 'assistant', 'content' => 'Draf dibuat.']]]]),
+        ]);
+
+        app(VitaAgentService::class)->interact($user, 'Buat sesi baru.');
+
+        $this->assertDatabaseHas('gym_recommendations', ['user_id' => $user->id, 'workout_type' => 'Latihan baru', 'status' => 'pending']);
+        $this->assertSame('17:00', substr($finished->fresh()->start_time, 0, 5));
+        Http::assertSent(function (Request $request): bool {
+            $system = $request['messages'][0]['content'];
+            $responses = collect($request['messages'])->where('role', 'tool')->keyBy('tool_call_id');
+            if (! isset($responses['read'], $responses['update'])) {
+                return false;
+            }
+
+            return str_contains($system, 'Pegal setelah latihan')
+                && str_contains($system, 'Fokus selesai')
+                && str_contains($system, '"riwayat_penilaian_kesehatan_terbaru"')
+                && str_contains($system, '"fatigue_score":42')
+                && ! str_contains($system, 'Catatan pengguna lain')
+                && ! str_contains($system, 'Latihan rahasia')
+                && json_decode($responses['read']['content'], true)['active_schedules'] === []
+                && isset(json_decode($responses['update']['content'], true)['error']);
+        });
+    }
+
     public function test_meal_reminder_revision_supports_short_durations_and_meal_times(): void
     {
         Http::preventStrayRequests();
@@ -1092,7 +1161,7 @@ class VitaAgentServiceTest extends TestCase
         $this->assertDatabaseCount('active_schedules', 2);
     }
 
-    public function test_detail_only_revision_preserves_completed_status(): void
+    public function test_legacy_revision_cannot_change_a_finished_schedule(): void
     {
         $user = User::factory()->create();
         $completedAt = now()->startOfWeek()->addDay();
@@ -1107,9 +1176,9 @@ class VitaAgentServiceTest extends TestCase
             'status' => 'pending', 'is_revision' => true, 'replaces_active_schedule_id' => $active->id,
         ]);
 
-        $this->actingAs($user)->post(route('gym-approvals.approve', $draft))->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($user)->post(route('gym-approvals.approve', $draft))->assertRedirect()->assertSessionHasErrors('recommendation');
 
-        $this->assertDatabaseHas('active_schedules', ['id' => $active->id, 'is_completed' => true, 'location' => 'Gym Kampus']);
+        $this->assertDatabaseHas('active_schedules', ['id' => $active->id, 'is_completed' => true, 'location' => null]);
         $this->assertSame($completedAt->toDateTimeString(), $active->fresh()->completed_at->toDateTimeString());
     }
 

@@ -14,7 +14,6 @@ class WorkTaskController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'estimated_hours' => ['required', 'numeric', 'decimal:0,1', 'between:0.1,999.9'],
-            'economic_value' => ['required', 'integer', 'between:0,4294967295'],
             'priority' => ['required', 'in:low,medium,high'],
             'deadline_time' => ['nullable', 'date_format:H:i'],
         ]);

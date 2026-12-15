@@ -4,251 +4,203 @@
 
 @section('content')
     @php
-        $bmiLabels = [
-            'underweight' => 'Berat kurang',
-            'normal' => 'Ideal',
-            'overweight' => 'Berlebih',
-            'obesity' => 'Obesitas',
+        $weekdays = ['Monday' => 'Senin', 'Tuesday' => 'Selasa', 'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu', 'Sunday' => 'Minggu'];
+        $mealTypes = ['breakfast' => ['Pagi', 'bi-sunrise'], 'lunch' => ['Siang', 'bi-sun'], 'dinner' => ['Malam', 'bi-moon-stars']];
+        $focusPercent = (int) round($approvedFocusMinutes / 360 * 100);
+        $budgetPercent = $dailyFoodBudget > 0 && $mealPlans->isNotEmpty() ? (int) round($mealTotalCost / $dailyFoodBudget * 100) : null;
+        $sportPercent = $sportPlanCount > 0 ? (int) round($completedSportCount / $sportPlanCount * 100) : null;
+        $fatigue = $assessment ? max(0, min(100, (int) $assessment->fatigue_score)) : null;
+        $rings = [
+            ['title' => 'Digital Fatigue', 'value' => $fatigue === null ? 'Belum ada data' : $fatigue.'/100', 'caption' => 'Skor terbaru, bukan diagnosis.', 'percent' => $fatigue, 'color' => '#E42313', 'icon' => 'bi-activity'],
+            ['title' => 'Beban Fokus Digital', 'value' => number_format($approvedFocusMinutes / 60, 1, ',', '.').' / 6,0 jam', 'caption' => 'Target perencanaan, bukan batas aman.', 'percent' => $focusPercent, 'color' => '#2563EB', 'icon' => 'bi-laptop'],
+            ['title' => 'Efisiensi Anggaran Makan', 'value' => $dailyFoodBudget > 0 ? 'Rp'.number_format($mealTotalCost, 0, ',', '.').' / Rp'.number_format($dailyFoodBudget, 0, ',', '.') : 'Belum ada anggaran', 'caption' => $mealPlans->isEmpty() ? 'Belum ada menu hari ini.' : 'Estimasi menu terhadap anggaran.', 'percent' => $budgetPercent, 'color' => '#10B981', 'icon' => 'bi-wallet2'],
+            ['title' => 'Pemulihan Fisik', 'value' => $completedSportCount.' / '.$sportPlanCount.' sesi', 'caption' => 'Selesai minggu ini / selesai + aktif.', 'percent' => $sportPercent, 'color' => '#F59E0B', 'icon' => 'bi-heart-pulse'],
         ];
-        $mealPatternLabels = [
-            'regular' => 'Teratur',
-            'irregular' => 'Perlu diperbaiki',
+        $chartTotal = $chartMinutes['work'] + $chartMinutes['sport'] + $chartMinutes['rest'];
+        $chartSegments = [
+            ['Deep Work / Tugas Digital', '#1E293B', $chartMinutes['work']],
+            ['Olahraga & Pemulihan', '#E42313', $chartMinutes['sport']],
+            ['Istirahat & Makan', '#10B981', $chartMinutes['rest']],
+            ['Belum teralokasi (termasuk tidur)', '#E2E8F0', $chartMinutes['unallocated']],
         ];
-        $mealLabels = [
-            'breakfast' => 'Sarapan',
-            'lunch' => 'Makan siang',
-            'dinner' => 'Makan malam',
-        ];
-        $weekdayLabels = [
-            'Monday' => 'Senin',
-            'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu',
-            'Thursday' => 'Kamis',
-            'Friday' => 'Jumat',
-            'Saturday' => 'Sabtu',
-            'Sunday' => 'Minggu',
-        ];
-        $budgetRemaining = max(0, $dailyFoodBudget - $mealTotalCost);
     @endphp
+    <style>
+        .dash { --dash-muted: #64748b; color: #1e293b; }
+        .dash .dash-card { height: 100%; background: #fff; border: 1px solid #e8edf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(30,41,59,.045); }
+        .dash-hero { position: relative; overflow: hidden; background: linear-gradient(115deg,#fff 8%,#fff7f6 76%,#ffe8e5); }
+        .dash-hero::after { content: ''; position: absolute; width: 280px; height: 280px; right: -80px; top: -150px; border: 45px solid #e4231309; border-radius: 50%; pointer-events: none; }
+        .dash-eyebrow { font-size: .68rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #e42313; }
+        .dash-hero h1 { font-size: clamp(1.7rem,3vw,2.4rem); letter-spacing: -.055em; }
+        .dash-pill { display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px; padding: .5rem .75rem; background: linear-gradient(135deg,#e42313,#b91c1c); color: white; font-size: .7rem; font-weight: 800; }
+        .dash-kpi { transition: transform .18s ease, box-shadow .18s ease; }
+        .dash-kpi:hover { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(30,41,59,.09); }
+        .dash-icon { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .75rem; background: color-mix(in srgb, var(--ring-color) 10%, white); color: var(--ring-color); }
+        .dash-ring { position: relative; width: 72px; height: 72px; flex: 0 0 72px; }
+        .dash-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .dash-ring circle { fill: none; stroke-width: 7; }
+        .dash-ring .track { stroke: #f1f5f9; }
+        .dash-ring .progress-ring { stroke: var(--ring-color); stroke-linecap: round; }
+        .dash-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: .71rem; font-weight: 800; }
+        .dash-kpi-value { font-size: clamp(1rem, 1.15vw, 1.25rem); font-weight: 800; letter-spacing: -.035em; overflow-wrap: anywhere; }
+        .dash-subtle { color: #64748b; font-size: .75rem; line-height: 1.55; }
+        .dash-section-title { font-weight: 800; letter-spacing: -.035em; }
+        .dash-chart { position: relative; width: min(230px, 100%); aspect-ratio: 1; margin: 0 auto; }
+        .dash-chart-center { position: absolute; inset: 25%; display: grid; place-content: center; text-align: center; pointer-events: none; }
+        .dash-chart-center strong { font-size: 1.5rem; letter-spacing: -.06em; }
+        .dash-dot { width: .62rem; height: .62rem; border-radius: 50%; flex: 0 0 .62rem; }
+        .dash-timeline { position: relative; }
+        .dash-timeline::before { content: ''; position: absolute; top: .7rem; bottom: 1.5rem; left: 3.9rem; width: 1px; background: #e2e8f0; }
+        .dash-event { position: relative; display: grid; grid-template-columns: 2.75rem 1.4rem minmax(0,1fr); gap: .5rem; padding-bottom: 1rem; }
+        .dash-event:last-child { padding-bottom: 0; }
+        .dash-event-dot { z-index: 1; width: .7rem; height: .7rem; margin: .35rem auto; border: 2px solid #fff; border-radius: 50%; background: var(--event-color); box-shadow: 0 0 0 2px var(--event-color); }
+        .dash-event-body { border: 1px solid #edf1f5; border-radius: 12px; background: #fafbfd; }
+        .dash-tag { display: inline-block; color: var(--event-color); font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+        .dash-meal { border: 1px solid #edf1f5; border-radius: 12px; background: #fbfcfe; }
+        .dash-insight { border-radius: 12px; background: #fff5f3; color: #9f2d25; }
+        @media (prefers-reduced-motion: reduce) { .dash-kpi { transition: none; } }
+    </style>
 
-    @if (!$setupComplete || $needsPersonalization)
-        <section class="vita-card overflow-hidden mb-4">
-            <div class="p-4 p-lg-5">
-                <div class="section-eyebrow mb-2">Mulai dari sini</div>
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-                    <div>
-                        <h1 class="h3 fw-bold mb-2">Checklist Persiapan &amp; Personalisasi VITA</h1>
-                        <p class="text-secondary mb-0">{{ $needsPersonalization && $hasAssessment ? 'Profilmu telah diperbarui. Jalankan personalisasi ulang agar rekomendasi sesuai dengan data terbaru.' : 'Lengkapi tiga langkah agar VITA dapat menyiapkan rekomendasi yang sesuai dengan rutinitasmu.' }}</p>
-                    </div>
-                    <span class="badge rounded-pill soft-crimson fs-6">{{ $setupProgress }}% selesai</span>
-                </div>
-
-                <div class="progress mt-4 mb-4" role="progressbar" aria-label="Progres persiapan VITA" aria-valuenow="{{ $setupProgress }}" aria-valuemin="0" aria-valuemax="100" style="height: .65rem">
-                    <div class="progress-bar bg-vita-red" style="width: {{ $setupProgress }}%"></div>
-                </div>
-
-                <div class="d-grid gap-3">
-                    <div class="d-flex flex-column flex-md-row align-items-md-center gap-3 border rounded-4 p-3">
-                        <span class="kpi-icon flex-shrink-0">
-                            <i class="bi {{ $hasProfile ? 'bi-check-lg text-success' : 'bi-1-circle' }}"></i>
-                        </span>
-                        <div class="flex-grow-1">
-                            <h2 class="h6 fw-bold mb-1">1. Lengkapi profil &amp; kebiasaan</h2>
-                            <p class="small text-secondary mb-0">Isi biometrik, jam tidur, screen time, jadwal makan, dan budget harian.</p>
-                        </div>
-                        <a class="btn {{ $hasProfile ? 'btn-outline-secondary' : 'btn-outline-primary' }} flex-shrink-0" href="{{ route('profile.edit') }}">
-                            {{ $hasProfile ? 'Perbarui profil' : 'Lengkapi profil' }}
-                        </a>
-                    </div>
-
-                    <div class="d-flex flex-column flex-md-row flex-wrap align-items-md-center gap-3 border rounded-4 p-3">
-                        <span class="kpi-icon flex-shrink-0">
-                            <i class="bi {{ $hasAssessment && !$needsPersonalization ? 'bi-check-lg text-success' : 'bi-2-circle' }}"></i>
-                        </span>
-                        <div class="flex-grow-1">
-                            <h2 class="h6 fw-bold mb-1">2. Jalankan personalisasi AI VITA{{ $needsPersonalization && $hasAssessment ? ' ulang' : '' }}</h2>
-                            <p class="small text-secondary mb-0">VITA menganalisis kesehatan, menyusun menu hemat, dan membuat draf jadwal gym untuk ditinjau.</p>
-                        </div>
-                        @if ($hasAssessment && !$needsPersonalization)
-                            <span class="badge text-bg-success rounded-pill flex-shrink-0">Selesai</span>
-                        @elseif ($hasProfile)
-                            <form method="post" action="{{ route('agent.personalize') }}" id="vita-personalize-form">
-                                @csrf
-                                <button class="btn btn-primary" type="submit">
-                                    <i class="bi bi-stars me-2"></i>Jalankan Personalisasi AI VITA{{ $needsPersonalization && $hasAssessment ? ' Ulang' : '' }}
-                                </button>
-                            </form>
-                            <div id="vita-personalize-status" class="w-100 small" role="status" aria-live="polite"></div>
-                        @else
-                            <a class="btn btn-outline-secondary flex-shrink-0" href="{{ route('profile.edit') }}">Lengkapi profil dahulu</a>
-                        @endif
-                    </div>
-
-                    <div class="d-flex flex-column flex-md-row align-items-md-center gap-3 border rounded-4 p-3">
-                        <span class="kpi-icon flex-shrink-0">
-                            <i class="bi {{ $hasApprovedSchedule ? 'bi-check-lg text-success' : 'bi-3-circle' }}"></i>
-                        </span>
-                        <div class="flex-grow-1">
-                            <h2 class="h6 fw-bold mb-1">3. Setujui jadwal latihan</h2>
-                            <p class="small text-secondary mb-0">Tinjau dan setujui minimal satu draf agar jadwal masuk ke agenda aktifmu.</p>
-                        </div>
-                        @if ($hasApprovedSchedule)
-                            <span class="badge text-bg-success rounded-pill flex-shrink-0">Selesai</span>
-                        @elseif ($hasAssessment)
-                            <a class="btn btn-outline-primary flex-shrink-0" href="{{ route('approvals.index') }}">Buka Pusat Persetujuan</a>
-                        @else
-                            <span class="btn btn-light text-secondary flex-shrink-0" aria-disabled="true">Menunggu personalisasi</span>
-                        @endif
+    <div class="dash">
+        <section class="dash-card dash-hero p-4 p-lg-5 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-4 position-relative">
+                <div>
+                    <span class="dash-pill"><i class="bi bi-stars"></i> VITA DAILY COMMAND</span>
+                    <p class="dash-eyebrow mt-4 mb-2">{{ $weekdays[$today] ?? $today }} · Ringkasan harian</p>
+                    <h1 class="fw-bold mb-2">Halo, {{ auth()->user()->name }}!</h1>
+                    <p class="text-secondary mb-2">{{ $assessment?->ai_summary ? \Illuminate\Support\Str::limit($assessment->ai_summary, 150) : 'Atur fokus, makan, dan pemulihanmu dalam satu tempat.' }}</p>
+                    <div class="small fw-semibold text-secondary"><i class="bi bi-heart-pulse me-1 text-primary"></i>Status Keseimbangan Energi: Data belum cukup
+                        @if ($assessment) · Digital Fatigue {{ $fatigue }}/100 @endif
                     </div>
                 </div>
+                <span class="rounded-circle bg-white p-3 shadow-sm text-primary fs-3 d-none d-md-inline-flex"><i class="bi bi-activity"></i></span>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-4 position-relative">
+                <button class="btn btn-primary px-3" type="button" data-vita-prompt="Bantu susun jadwal harian saya dengan mempertimbangkan tugas, olahraga, waktu makan, dan jadwal aktif. Buat rekomendasi baru sebagai draf untuk saya setujui."><i class="bi bi-stars me-2"></i>Susun Jadwal Harian via VITA</button>
+                <a class="vita-nav-link btn btn-light border px-3" href="{{ route('approvals.index') }}">Tinjau Antrean Persetujuan ({{ $pendingGymCount }}) <i class="bi bi-arrow-right ms-1"></i></a>
             </div>
         </section>
-    @endif
-    @if ($setupComplete)
-    <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
-        <div>
-            <div class="section-eyebrow mb-2">Ringkasan harian · {{ $weekdayLabels[$today] ?? $today }}</div>
-            <h1 class="h2 fw-bold mb-1">Halo, {{ auth()->user()->name }}</h1>
-            <p class="text-secondary mb-0">Kolaborasi kecil hari ini, kebiasaan sehat untuk jangka panjang.</p>
-        </div>
+
+        @if (! $setupComplete || $needsPersonalization)
+            <section class="dash-card p-4 mb-4">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                    <div><div class="dash-eyebrow">Mulai dari sini</div><h2 class="h5 dash-section-title mt-2 mb-1">Checklist Persiapan &amp; Personalisasi VITA</h2><p class="dash-subtle mb-0">{{ $needsPersonalization && $hasAssessment ? 'Profil diperbarui; jalankan personalisasi ulang agar rekomendasi tetap sesuai.' : 'Lengkapi tiga langkah untuk rekomendasi yang sesuai rutinitasmu.' }}</p></div>
+                    <span class="badge rounded-pill soft-crimson align-self-start">{{ $setupProgress }}% selesai</span>
+                </div>
+                <div class="progress mb-3" role="progressbar" aria-label="Progres persiapan VITA" aria-valuenow="{{ $setupProgress }}" aria-valuemin="0" aria-valuemax="100" style="height: .45rem"><div class="progress-bar bg-vita-red" style="width: {{ $setupProgress }}%"></div></div>
+                <div class="d-grid gap-2">
+                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasProfile ? 'bi-check-circle-fill text-success' : 'bi-1-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Lengkapi profil &amp; kebiasaan</strong><div class="dash-subtle">Isi biometrik, rutinitas, dan anggaran makan.</div></div><a class="vita-nav-link btn btn-sm btn-outline-primary" href="{{ route('profile.edit') }}">{{ $hasProfile ? 'Lihat profil' : 'Lengkapi profil' }}</a></div>
+                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasAssessment && ! $needsPersonalization ? 'bi-check-circle-fill text-success' : 'bi-2-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Jalankan personalisasi AI VITA{{ $needsPersonalization && $hasAssessment ? ' ulang' : '' }}</strong><div class="dash-subtle">Analisis kebiasaan, menu, dan draf aktivitas.</div></div>
+                        @if ($hasAssessment && ! $needsPersonalization)
+                            <span class="badge text-bg-success">Selesai</span>
+                        @elseif ($hasProfile)
+                            <form method="post" action="{{ route('agent.personalize') }}" id="vita-personalize-form">@csrf<button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-stars me-1"></i>Jalankan Personalisasi AI VITA{{ $needsPersonalization && $hasAssessment ? ' Ulang' : '' }}</button></form>
+                            <div id="vita-personalize-status" class="w-100 small" role="status" aria-live="polite"></div>
+                        @else
+                            <a class="vita-nav-link btn btn-sm btn-outline-secondary" href="{{ route('profile.edit') }}">Lengkapi profil dahulu</a>
+                        @endif
+                    </div>
+                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasApprovedSchedule ? 'bi-check-circle-fill text-success' : 'bi-3-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Setujui jadwal latihan</strong><div class="dash-subtle">Tinjau draf sebelum dimasukkan ke agenda.</div></div>
+                        @if ($hasApprovedSchedule)
+                            <span class="badge text-bg-success">Selesai</span>
+                        @elseif ($hasAssessment)
+                            <a class="vita-nav-link btn btn-sm btn-outline-primary" href="{{ route('approvals.index') }}">Buka Pusat Persetujuan</a>
+                        @else
+                            <span class="small text-secondary">Menunggu personalisasi</span>
+                        @endif
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        <section class="row g-3 mb-4" aria-label="Ringkasan kesehatan dan produktivitas">
+            @foreach ($rings as $ring)
+                <div class="col-sm-6 col-xl-3"><article class="dash-card dash-kpi p-3 p-lg-4" style="--ring-color: {{ $ring['color'] }}">
+                    <div class="d-flex justify-content-between gap-2">
+                        <div class="flex-grow-1 min-w-0"><span class="dash-icon mb-3"><i class="bi {{ $ring['icon'] }}"></i></span><div class="dash-subtle fw-semibold">{{ $ring['title'] }}</div><div class="dash-kpi-value mt-1">{{ $ring['value'] }}</div></div>
+                        <div class="dash-ring" aria-label="{{ $ring['title'] }}: {{ $ring['percent'] === null ? 'belum ada data' : ($loop->first ? $ring['percent'].' dari 100' : $ring['percent'].'%') }}">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="43" pathLength="100"></circle><circle class="progress-ring" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="{{ min(100, $ring['percent'] ?? 0) }} 100"></circle></svg>
+                            <span>{{ $ring['percent'] === null ? '—' : ($loop->first ? $ring['percent'].'/100' : $ring['percent'].'%') }}</span>
+                        </div>
+                    </div>
+                    <div class="dash-subtle mt-3">{{ $ring['caption'] }}</div>
+                </article></div>
+            @endforeach
+        </section>
+
+        <section class="row g-4 mb-4">
+            <div class="col-xl-5"><article class="dash-card p-4">
+                <div class="dash-eyebrow">Gambaran harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Alokasi Waktu &amp; Energi Harian</h2>
+                <p class="dash-subtle mb-3">Durasi agenda aktif hari ini, tanpa menghitung waktu yang bertumpang tindih dua kali.</p>
+                <div class="dash-chart">
+                    <canvas id="vita-allocation-chart" role="img" aria-label="Alokasi waktu hari ini; rincian tersedia pada legenda di bawah." data-values="{{ implode(',', array_values($chartMinutes)) }}"></canvas>
+                    <div class="dash-chart-center"><strong>{{ number_format($chartTotal / 60, 1, ',', '.') }}<small class="fs-6"> jam</small></strong><span class="dash-subtle">terjadwal</span></div>
+                </div>
+                <div id="vita-chart-error" class="alert alert-warning small mt-3 mb-0" role="status" hidden>Grafik tidak tersedia; rincian waktu tetap terlihat di bawah.</div>
+                <div class="d-grid gap-2 mt-4">
+                    @foreach ($chartSegments as [$label, $color, $value])
+                        <div class="d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background: {{ $color }}"></span><span class="flex-grow-1" data-chart-label>{{ $label }}</span><strong class="text-dark">{{ intdiv($value, 60) }}j {{ $value % 60 }}m</strong></div>
+                    @endforeach
+                </div>
+                <div class="dash-insight p-3 mt-4 small"><i class="bi bi-lightbulb me-1"></i> Sisihkan jeda di antara sesi fokus. Waktu belum teralokasi mencakup tidur dan aktivitas lain, bukan ukuran waktu luang.</div>
+            </article></div>
+            <div class="col-xl-7"><article class="dash-card p-4">
+                <div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
+                @if ($activeSchedules->isEmpty())
+                    <div class="text-center py-4"><div class="fs-1 text-secondary opacity-50"><i class="bi bi-calendar2-heart"></i></div><p class="text-secondary mt-2">Belum ada agenda disetujui untuk hari ini.</p><button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Bantu rancang jadwal hari ini dengan mempertimbangkan tugas, olahraga, dan waktu makan. Buat draf untuk persetujuan saya.">Minta VITA Rancang Jadwal Hari Ini</button></div>
+                @endif
+                @if ($timeline->isNotEmpty())
+                    <div class="dash-timeline">
+                        @foreach ($timeline as $item)
+                            @php
+                                $schedule = $item['schedule'];
+                                $eventColor = match($item['category']) { 'deep_work' => '#2563EB', 'gym' => '#E42313', default => '#10B981' };
+                                $eventLabel = match($item['category']) { 'deep_work' => 'Blok Kerja', 'gym' => 'Olahraga & Pemulihan', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
+                            @endphp
+                            <div class="dash-event" style="--event-color: {{ $eventColor }}">
+                                <span class="small fw-bold pt-1">{{ $item['start_time'] }}</span><span class="dash-event-dot"></span>
+                                <div class="dash-event-body p-3"><span class="dash-tag">{{ $eventLabel }}</span><div class="d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
+                                    @if ($schedule)<div class="dash-subtle">{{ $schedule->duration_minutes }} menit @if ($schedule->focus_area) · Fokus: {{ $schedule->focus_area }} @endif @if ($schedule->location) · {{ $schedule->location }} @endif</div>@else<div class="dash-subtle">Waktu dari profil; durasi belum ditentukan.</div>@endif
+                                </div>
+                                @if ($schedule && $schedule->category === 'deep_work')
+                                    <form method="post" action="{{ route('schedules.complete', $schedule) }}">@csrf @method('PATCH')<button class="btn btn-sm btn-outline-primary" type="submit">Selesai</button></form>
+                                @elseif ($schedule && $schedule->category === 'gym')
+                                    <details><summary class="btn btn-sm btn-outline-primary">Selesai</summary><form method="post" action="{{ route('schedules.complete', $schedule) }}" class="mt-2">@csrf @method('PATCH')<label class="dash-subtle" for="dashboard-note-{{ $schedule->id }}">Catatan kondisi (opsional)</label><textarea class="form-control form-control-sm mt-1" id="dashboard-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea><p class="dash-subtle mt-1">Catatan dapat dikirim ke penyedia AI sebagai konteks VITA.</p><button class="btn btn-sm btn-primary" type="submit">Simpan &amp; selesaikan</button></form></details>
+                                @endif
+                                </div></div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </article></div>
+        </section>
+
+        <section class="row g-4">
+            <div class="col-xl-6"><article class="dash-card p-4">
+                <div class="d-flex justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Nutrisi harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Menu Makan Hemat</h2><p class="dash-subtle mb-0">Rencana hari ini sesuai data VITA.</p></div><span class="dash-icon" style="--ring-color:#10B981"><i class="bi bi-basket2"></i></span></div>
+                <div class="row g-2">
+                    @foreach ($mealTypes as $type => [$label, $icon])
+                        @php($meal = $mealPlans->firstWhere('meal_type', $type))
+                        <div class="col-sm-4"><div class="dash-meal h-100 p-3"><div class="text-primary mb-2"><i class="bi {{ $icon }}"></i> <span class="small fw-bold">{{ $label }}</span></div>
+                            @if ($meal)<div class="small fw-bold">{{ $meal->menu_name }}</div><div class="dash-subtle mt-1">{{ $meal->calories }} kkal · Rp{{ number_format($meal->estimated_cost, 0, ',', '.') }}</div><div class="dash-subtle mt-2">{{ $meal->nutrition_notes ?: 'Catatan nutrisi belum tersedia.' }}</div>
+                            @else<div class="dash-subtle">Belum ada menu.</div>@endif
+                        </div></div>
+                    @endforeach
+                </div>
+                <div class="d-flex justify-content-between gap-2 border-top mt-3 pt-3 small"><span class="text-secondary">Total · {{ $mealTotalCalories }} kkal</span><strong>Rp{{ number_format($mealTotalCost, 0, ',', '.') }}</strong></div>
+                @if ($dailyFoodBudget > 0)<div class="dash-subtle mt-1">Anggaran harian Rp{{ number_format($dailyFoodBudget, 0, ',', '.') }}{{ $mealTotalCost > $dailyFoodBudget ? ' · Melebihi anggaran' : '' }}</div>@endif
+                @if ($mealPlans->isEmpty())<button class="btn btn-sm btn-outline-primary mt-3" type="button" data-vita-prompt="Buat rencana makan hari ini yang sesuai anggaran harian saya.">Susun menu via VITA</button>@endif
+            </article></div>
+            <div class="col-xl-6"><article class="dash-card p-4">
+                <div class="d-flex justify-content-between gap-2 mb-3"><div><div class="dash-eyebrow">Tetap pada prioritas</div><h2 class="h5 dash-section-title mt-2 mb-1">Radar Tugas Prioritas</h2><p class="dash-subtle mb-0">{{ number_format($activeWorkHours, 1, ',', '.') }} jam tugas aktif · tenggat berupa jam, tanpa tanggal.</p></div><a class="vita-nav-link btn btn-sm btn-light border align-self-start" href="{{ route('schedules.work') }}">Lihat semua <i class="bi bi-arrow-right"></i></a></div>
+                @forelse ($priorityTasks as $task)
+                    <div class="d-flex align-items-center gap-3 py-3 border-bottom"><span class="dash-icon" style="--ring-color:#2563EB"><i class="bi bi-briefcase"></i></span><div class="flex-grow-1 min-w-0"><div class="small fw-bold text-break">{{ $task->title }}</div><div class="dash-subtle">{{ $task->deadline_time ? 'Tenggat '.substr($task->deadline_time, 0, 5) : 'Tanpa tenggat' }} · {{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam</div></div>
+                        @if ($task->pending_recommendations_count)<span class="badge rounded-pill text-bg-danger">Draf menunggu</span>@else<span class="badge rounded-pill text-bg-light text-secondary">{{ $task->status === 'scheduled' ? 'Terjadwal' : 'Belum terjadwal' }}</span>@endif
+                    </div>
+                @empty
+                    <p class="dash-subtle py-3">Belum ada tugas aktif.</p>
+                @endforelse
+                <div class="dash-insight d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 mt-3"><div><div class="small fw-bold"><i class="bi bi-shield-check me-1"></i> Persetujuan manusia</div><div class="dash-subtle">{{ $pendingGymCount }} draf menunggu keputusanmu.</div></div><a class="vita-nav-link btn btn-sm btn-primary" href="{{ route('approvals.index') }}">Tinjau draf <i class="bi bi-arrow-right ms-1"></i></a></div>
+            </article></div>
+        </section>
     </div>
-
-    <section class="row g-3 mb-4" aria-label="KPI kesehatan dan produktivitas">
-        <div class="col-sm-6 col-xl-3">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div><div class="small text-secondary fw-semibold">BMI &amp; Status Berat Ideal</div><div class="kpi-value mt-3">{{ $assessment?->bmi_value ?? '—' }}</div></div>
-                    <span class="kpi-icon"><i class="bi bi-person-arms-up"></i></span>
-                </div>
-                <span class="badge rounded-pill {{ $assessment?->bmi_status === 'normal' ? 'text-bg-success' : 'soft-crimson' }} mt-2">
-                    {{ $assessment ? ($bmiLabels[$assessment->bmi_status] ?? $assessment->bmi_status) : 'Belum dinilai' }}
-                </span>
-            </article>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div><div class="small text-secondary fw-semibold">Digital Fatigue Score</div><div class="kpi-value mt-3">{{ $assessment?->fatigue_score ?? '—' }}<small class="fs-6 text-secondary">/100</small></div></div>
-                    <span class="kpi-icon"><i class="bi bi-battery-half"></i></span>
-                </div>
-                <div class="progress mt-3" role="progressbar" aria-label="Digital fatigue" aria-valuenow="{{ $assessment?->fatigue_score ?? 0 }}" aria-valuemin="0" aria-valuemax="100">
-                    <div class="progress-bar bg-vita-red" style="width: {{ min(100, $assessment?->fatigue_score ?? 0) }}%"></div>
-                </div>
-                <div class="small text-secondary mt-2">{{ $assessment?->screen_hours ?? '—' }} jam screen time · {{ $assessment?->sleep_hours ?? '—' }} jam tidur</div>
-            </article>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div><div class="small text-secondary fw-semibold">Status Pola Makan</div><div class="h4 fw-bold mt-3 mb-0">{{ $assessment ? ($mealPatternLabels[$assessment->meal_pattern_status] ?? $assessment->meal_pattern_status) : 'Belum dinilai' }}</div></div>
-                    <span class="kpi-icon"><i class="bi bi-egg-fried"></i></span>
-                </div>
-                <div class="small text-secondary mt-3">Rekomendasi {{ $assessment?->recommended_calories ?? '—' }} kkal / hari</div>
-            </article>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div><div class="small text-secondary fw-semibold">Efisiensi Budget Makan</div><div class="kpi-value mt-3">{{ $budgetEfficiency }}<small class="fs-6 text-secondary">%</small></div></div>
-                    <span class="kpi-icon"><i class="bi bi-wallet2"></i></span>
-                </div>
-                <div class="small text-secondary mt-2">Rp{{ number_format($mealTotalCost, 0, ',', '.') }} dari Rp{{ number_format($dailyFoodBudget, 0, ',', '.') }}</div>
-                <div class="small fw-semibold text-success mt-1">Sisa Rp{{ number_format($budgetRemaining, 0, ',', '.') }}</div>
-            </article>
-        </div>
-    </section>
-
-    @if ($assessment?->ai_summary)
-        <div class="alert alert-danger-subtle border-0 d-flex gap-3 align-items-start mb-4">
-            <i class="bi bi-lightbulb-fill text-danger fs-5"></i>
-            <div><strong>Insight VITA</strong><div class="small mt-1">{{ $assessment->ai_summary }}</div></div>
-        </div>
-    @endif
-
-    <section class="row g-4">
-        <div class="col-xl-7">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                    <div><div class="section-eyebrow">Agenda</div><h2 class="h5 fw-bold mt-1 mb-0">Aktif hari ini</h2></div>
-                    <a class="btn btn-sm btn-outline-secondary" href="{{ route('calendar.download') }}"><i class="bi bi-calendar-plus me-1"></i>Export .ics</a>
-                </div>
-                @forelse ($activeSchedules as $schedule)
-                    <div class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-2">
-                        <div class="kpi-icon flex-shrink-0"><i class="bi {{ $schedule->category === 'gym' ? 'bi-heart-pulse' : 'bi-alarm' }}"></i></div>
-                        <div class="flex-grow-1">
-                            <div class="fw-bold">{{ $schedule->title }}</div>
-                            <div class="small text-secondary">{{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit · {{ ucfirst(str_replace('_', ' ', $schedule->category)) }}</div>
-                        </div>
-                        <span class="badge {{ (in_array($schedule->category, ['gym', 'deep_work'], true) ? $schedule->completedThisWeek() : $schedule->is_completed) ? 'text-bg-success' : 'text-bg-light text-dark' }}">{{ (in_array($schedule->category, ['gym', 'deep_work'], true) ? $schedule->completedThisWeek() : $schedule->is_completed) ? 'Selesai' : 'Terjadwal' }}</span>
-                    </div>
-                @empty
-                    <div class="text-center py-5">
-                        <i class="bi bi-calendar2-check display-5 text-secondary opacity-50"></i>
-                        <p class="text-secondary mt-3 mb-0">Belum ada agenda aktif untuk hari ini.</p>
-                        <a class="btn btn-sm btn-outline-primary mt-3" href="{{ route('approvals.index') }}">Tinjau rekomendasi</a>
-                    </div>
-                @endforelse
-            </article>
-        </div>
-        <div class="col-xl-5">
-            <article class="vita-card p-3 p-lg-4 h-100">
-                <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
-                    <div><div class="section-eyebrow">Nutrisimu</div><h2 class="h5 fw-bold mt-1 mb-0">Rekomendasi menu</h2></div>
-                    <span class="kpi-icon"><i class="bi bi-basket2"></i></span>
-                </div>
-                @forelse ($mealPlans as $meal)
-                    <div class="d-flex gap-3 py-3 border-bottom">
-                        <div class="text-primary pt-1"><i class="bi {{ $meal->meal_type === 'breakfast' ? 'bi-sunrise' : ($meal->meal_type === 'lunch' ? 'bi-sun' : 'bi-moon-stars') }} fs-5"></i></div>
-                        <div class="flex-grow-1 min-w-0">
-                            <div class="small fw-bold text-uppercase text-secondary">{{ $mealLabels[$meal->meal_type] ?? $meal->meal_type }}</div>
-                            <div class="fw-semibold">{{ $meal->menu_name }}</div>
-                            <div class="small text-secondary">{{ $meal->calories }} kkal · {{ $meal->nutrition_notes }}</div>
-                        </div>
-                        <div class="small fw-bold text-nowrap">Rp{{ number_format($meal->estimated_cost, 0, ',', '.') }}</div>
-                    </div>
-                @empty
-                    <div class="text-center py-4">
-                        <p class="text-secondary">Belum ada menu untuk hari ini. Minta VITA membuat rencana sesuai budget.</p>
-                        <button class="btn btn-sm btn-outline-primary" type="button" data-vita-prompt="Buat rencana makan hari ini yang sesuai anggaran harian saya.">Susun menu</button>
-                    </div>
-                @endforelse
-                <div class="d-flex justify-content-between fw-bold pt-3">
-                    <span>Total · {{ $mealTotalCalories }} kkal</span>
-                    <span>Rp{{ number_format($mealTotalCost, 0, ',', '.') }}</span>
-                </div>
-                <div class="small text-secondary text-end">Budget harian Rp{{ number_format($dailyFoodBudget, 0, ',', '.') }}</div>
-            </article>
-        </div>
-    </section>
-
-    <section class="vita-card p-3 p-lg-4 mt-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-            <div class="d-flex align-items-center gap-3">
-                <span class="kpi-icon"><i class="bi bi-person-check-fill"></i></span>
-                <div><h2 class="h6 fw-bold mb-1">Human-in-the-loop Approval Center</h2><p class="small text-secondary mb-0">{{ $pendingGymCount }} draf aktivitas menunggu keputusanmu.</p></div>
-            </div>
-            <a class="btn btn-primary" href="{{ route('approvals.index') }}">Buka approval center <i class="bi bi-arrow-right ms-1"></i></a>
-        </div>
-    </section>
-    @endif
-
-    <section class="vita-card p-3 p-lg-4 mt-4" aria-label="Nilai produktivitas terjaga">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div>
-                <div class="section-eyebrow">Ekonomi digital</div>
-                <h2 class="h5 fw-bold mt-1 mb-2">Nilai Produktivitas Terjaga</h2>
-                <div class="h3 fw-bold text-primary mb-1">Rp{{ number_format($totalEconomicValue, 0, ',', '.') }}</div>
-                <div class="small text-secondary">Estimasi nilai {{ number_format($totalWorkHours, 1, ',', '.') }} jam tugas belum selesai, termasuk tugas terjadwal.</div>
-            </div>
-            <span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
-        </div>
-        <div class="small mt-3">
-            <i class="bi bi-calendar-check text-primary me-1"></i>
-            Blok kerja fokus disetujui hari ini: <strong>{{ intdiv($approvedFocusMinutes, 60) }} jam {{ $approvedFocusMinutes % 60 }} menit</strong>.
-            <span class="text-secondary">Ini bukan batas aman atau penilaian risiko burnout.</span>
-        </div>
-    </section>
-
-    <div class="mt-3"><a class="btn btn-outline-primary" href="{{ route('schedules.work') }}">Kelola tugas &amp; jadwal pekerjaan</a></div>
 @endsection
-

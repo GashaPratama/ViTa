@@ -130,7 +130,7 @@ class HealthProfileControllerTest extends TestCase
             ->assertViewHas('needsPersonalization', true)
             ->assertViewHas('setupProgress', 67)
             ->assertSee('Jalankan Personalisasi AI VITA Ulang')
-            ->assertSee('Efisiensi Budget Makan');
+            ->assertSee('Efisiensi Anggaran Makan');
         $this->get(route('dashboard'))->assertSee('Jalankan Personalisasi AI VITA Ulang');
         Http::assertSentCount(1);
     }

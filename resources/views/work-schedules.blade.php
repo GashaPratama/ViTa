@@ -8,27 +8,27 @@
     @endphp
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
         <div>
-            <div class="section-eyebrow">Ekonomi digital</div>
+            <div class="section-eyebrow">Produktivitas digital</div>
             <h1 class="h2 fw-bold mb-1">Jadwal Pekerjaan</h1>
             <p class="text-secondary mb-0">Kelola tugas dan blok kerja fokus yang telah disetujui.</p>
         </div>
     </div>
 
-    <section class="row g-3 mb-4" aria-label="Metrik ekonomi digital">
+    <section class="row g-3 mb-4" aria-label="Metrik produktivitas dan keseimbangan energi">
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Total Valuasi Tugas (Rp)</div>
-            <div class="h4 fw-bold mt-2 mb-1">Rp{{ number_format($totalProjectValue, 0, ',', '.') }}</div>
-            <div class="small text-secondary">Total estimasi nilai seluruh tugas.</div>
+            <div class="small text-secondary fw-semibold">Total Beban Kerja Digital</div>
+            <div class="h4 fw-bold mt-2 mb-1">{{ number_format($activeWorkHours, 1, ',', '.') }} jam</div>
+            <div class="small text-secondary">Estimasi seluruh tugas aktif; tugas tidak memiliki tanggal.</div>
         </div></div>
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Pendapatan Terlindungi AI (Rp)</div>
-            <div class="h4 fw-bold text-primary mt-2 mb-1">Rp{{ number_format($protectedIncome, 0, ',', '.') }}</div>
-            <div class="small text-secondary">Estimasi nilai tugas belum selesai yang memiliki blok kerja disetujui. Bukan pendapatan yang dijamin.</div>
+            <div class="small text-secondary fw-semibold">Blok Fokus Terjadwal</div>
+            <div class="h4 fw-bold text-primary mt-2 mb-1">{{ intdiv($weeklyFocusMinutes, 60) }} jam {{ $weeklyFocusMinutes % 60 }} menit</div>
+            <div class="small text-secondary">Total blok fokus disetujui yang belum selesai.</div>
         </div></div>
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Efisiensi Produktivitas (Rp/Jam)</div>
-            <div class="h4 fw-bold mt-2 mb-1">{{ $productivityRate === null ? '—' : 'Rp'.number_format($productivityRate, 0, ',', '.').'/jam' }}</div>
-            <div class="small text-secondary">Total estimasi nilai dibagi total estimasi jam seluruh tugas.</div>
+            <div class="small text-secondary fw-semibold">Indeks Keseimbangan Energi</div>
+            <div class="h4 fw-bold mt-2 mb-1">Data belum cukup</div>
+            <div class="small text-secondary">Olahraga selesai minggu ini: {{ intdiv($weeklyRecoveryMinutes, 60) }} jam {{ $weeklyRecoveryMinutes % 60 }} menit. Bukan penilaian kesehatan.</div>
         </div></div>
     </section>
 
@@ -38,7 +38,7 @@
                 <h2 class="h5 fw-bold mb-1" id="work-tasks-heading">Daftar Tugas Kerja Digital</h2>
                 <p class="small text-secondary mb-0">Daftar memuat semua tugas, termasuk tugas dari hari sebelumnya.</p>
             </div>
-            <button class="btn btn-outline-primary" type="button" data-vita-prompt="Analisis tugas kerja pending, nilai proyek, prioritas, deadline, kesehatan, jam makan, dan jadwal aktif saya. Gunakan draft_work_schedule untuk menyusun blok kerja sebagai draf yang menunggu persetujuan saya.">
+            <button class="btn btn-outline-primary" type="button" data-vita-prompt="Analisis tugas kerja pending, prioritas, deadline, durasi, kelelahan digital, jam makan, dan jadwal aktif saya. Gunakan draft_work_schedule untuk menyusun blok kerja sebagai draf yang menunggu persetujuan saya.">
                 <i class="bi bi-stars me-2"></i>Susun Blok Kerja via VITA
             </button>
         </div>
@@ -53,11 +53,6 @@
                 <label class="form-label small fw-semibold" for="task-hours">Durasi (jam)</label>
                 <input class="form-control @error('estimated_hours') is-invalid @enderror" id="task-hours" name="estimated_hours" type="number" min="0.1" max="999.9" step="0.1" value="{{ old('estimated_hours') }}" required>
                 @error('estimated_hours') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-            <div class="col-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-value">Valuasi Nilai Proyek (Rp)</label>
-                <input class="form-control @error('economic_value') is-invalid @enderror" id="task-value" name="economic_value" type="number" min="0" max="4294967295" step="1" value="{{ old('economic_value', 0) }}" required>
-                @error('economic_value') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <label class="form-label small fw-semibold" for="task-priority">Prioritas</label>
@@ -87,7 +82,7 @@
                     </form>
                     <div class="flex-grow-1">
                         <div class="fw-semibold {{ $task->status === 'completed' ? 'text-decoration-line-through text-secondary' : '' }}">{{ $task->title }}</div>
-                        <div class="small text-secondary">{{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam · Rp{{ number_format($task->economic_value, 0, ',', '.') }} @if ($task->deadline_time) · Deadline {{ substr($task->deadline_time, 0, 5) }} @endif</div>
+                        <div class="small text-secondary">{{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam @if ($task->deadline_time) · Deadline {{ substr($task->deadline_time, 0, 5) }} @endif</div>
                     </div>
                     <span class="badge rounded-pill {{ $task->priority === 'high' ? 'text-bg-danger' : ($task->priority === 'medium' ? 'text-bg-warning' : 'text-bg-secondary') }}">{{ ['high' => 'Tinggi', 'medium' => 'Sedang', 'low' => 'Rendah'][$task->priority] }}</span>
                     @if ($task->status === 'scheduled') <span class="badge text-bg-light">Terjadwal</span> @endif
@@ -103,32 +98,40 @@
         </div>
     </section>
 
-    <section class="vita-card p-3 p-lg-4">
+    <section class="vita-card p-3 p-lg-4 mb-4">
         <div class="section-eyebrow">Disetujui</div>
         <h2 class="h5 fw-bold mt-1 mb-2">Jadwal Blok Kerja Aktif</h2>
-        <p class="small text-secondary">Nilai tiap blok merupakan estimasi proporsional terhadap durasi dan nilai tugas terkait, bukan pendapatan terjamin. Blok berulang setiap minggu.</p>
+        <p class="small text-secondary">Blok berulang setiap minggu hingga ditandai selesai.</p>
         @forelse ($workSchedules as $schedule)
             <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3">
                 <span class="kpi-icon"><i class="bi bi-briefcase"></i></span>
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
                     <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
-                    @php($blockValue = $schedule->estimatedWorkValue())
-                    <div class="small fw-semibold text-primary mt-1">{{ $blockValue === null ? 'Nilai blok belum tersedia: data tugas terkait tidak lengkap.' : 'Estimasi nilai blok: Rp'.number_format($blockValue, 0, ',', '.') }}</div>
                 </div>
-                @if ($schedule->completedThisWeek())
-                    <span class="badge text-bg-success">Selesai minggu ini</span>
-                @else
-                    <form method="post" action="{{ route('schedules.complete', $schedule) }}">
-                        @csrf
-                        @method('PATCH')
-                        <button class="btn btn-outline-primary btn-sm" type="submit">Tandai selesai</button>
-                    </form>
-                @endif
+                <form method="post" action="{{ route('schedules.complete', $schedule) }}">
+                    @csrf
+                    @method('PATCH')
+                    <button class="btn btn-outline-primary btn-sm" type="submit">Tandai selesai</button>
+                </form>
             </article>
         @empty
             <p class="small text-secondary mb-0">Belum ada blok kerja yang disetujui. <a href="{{ route('approvals.index') }}">Tinjau draf</a>.</p>
         @endforelse
+    </section>
+    <section class="vita-card p-3 p-lg-4" aria-labelledby="work-history-heading">
+        <div class="section-eyebrow">Riwayat</div>
+        <h2 class="h5 fw-bold mt-1 mb-3" id="work-history-heading">Log Pekerjaan Selesai</h2>
+        @forelse ($workHistory as $schedule)
+            <article class="border rounded-3 p-3 mb-2">
+                <div class="fw-semibold">{{ $schedule->title }}</div>
+                <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
+                <div class="small text-secondary">Selesai: {{ $schedule->completed_at?->format('d/m/Y H:i') ?? 'Tanggal tidak tersedia' }}</div>
+            </article>
+        @empty
+            <p class="small text-secondary mb-0">Belum ada blok kerja selesai.</p>
+        @endforelse
+        {{ $workHistory->links('pagination::bootstrap-5') }}
     </section>
 @endsection
 
