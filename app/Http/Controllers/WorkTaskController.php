@@ -18,9 +18,10 @@ class WorkTaskController extends Controller
             'deadline_time' => ['nullable', 'date_format:H:i'],
         ]);
 
-        $request->user()->workTasks()->create($validated);
+        $task = $request->user()->workTasks()->create($validated);
 
-        return back()->with('status', 'Tugas kerja berhasil ditambahkan.');
+        return back()->with('status', 'Tugas kerja berhasil ditambahkan.')
+            ->with('offer_workload_analysis', $task->id);
     }
 
     public function toggle(Request $request, WorkTask $workTask): RedirectResponse

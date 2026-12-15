@@ -10,10 +10,10 @@
                     <span class="badge rounded-pill text-bg-danger-subtle text-danger-emphasis px-3 py-2 mb-4">
                         <i class="bi bi-stars me-2"></i>Sukadi Sukada - Telkom Josjis
                     </span>
-                    <div class="section-eyebrow mb-3">Agentic Health &amp; Productivity Co-Pilot</div>
+                    <div class="section-eyebrow mb-3">AI Co-Pilot Produktivitas &amp; Perisai Burnout untuk Talenta Ekonomi Digital</div>
                     <h1 class="display-3 fw-bold lh-sm mb-4">Teman kerja yang menjaga <span class="text-primary">ritme sehatmu.</span></h1>
                     <p class="lead text-secondary mb-4">
-                        VITA memahami biometrik dan kebiasaan harian, membantu menyusun menu sesuai anggaran, lalu mengajakmu meninjau setiap rekomendasi latihan sebelum masuk ke jadwal.
+                        VITA membantu talenta digital mengatur fokus kerja, memperhatikan kelelahan layar, dan meninjau draf pemulihan fisik sebelum masuk ke jadwal.
                     </p>
                     <div>
                         <a class="btn btn-primary btn-lg px-4 py-3 shadow" href="{{ route('login') }}">

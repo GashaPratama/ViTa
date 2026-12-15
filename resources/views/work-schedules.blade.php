@@ -16,21 +16,31 @@
 
     <section class="row g-3 mb-4" aria-label="Metrik produktivitas dan keseimbangan energi">
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Total Beban Kerja Digital</div>
-            <div class="h4 fw-bold mt-2 mb-1">{{ number_format($activeWorkHours, 1, ',', '.') }} jam</div>
-            <div class="small text-secondary">Estimasi seluruh tugas aktif; tugas tidak memiliki tanggal.</div>
+            <div class="small text-secondary fw-semibold">Beban Fokus Digital</div>
+            <div class="h4 fw-bold mt-2 mb-1">{{ number_format($todayFocusMinutes / 60, 1, ',', '.') }} / 6,0 jam</div>
+            <div class="small text-secondary">Blok disetujui hari ini; 6 jam adalah target perencanaan, bukan batas aman. Tugas belum memiliki tanggal.</div>
         </div></div>
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Blok Fokus Terjadwal</div>
+            <div class="small text-secondary fw-semibold">Blok Deep Work Terlindungi</div>
             <div class="h4 fw-bold text-primary mt-2 mb-1">{{ intdiv($weeklyFocusMinutes, 60) }} jam {{ $weeklyFocusMinutes % 60 }} menit</div>
             <div class="small text-secondary">Total blok fokus disetujui yang belum selesai.</div>
         </div></div>
         <div class="col-md-4"><div class="vita-card p-4 h-100">
-            <div class="small text-secondary fw-semibold">Indeks Keseimbangan Energi</div>
-            <div class="h4 fw-bold mt-2 mb-1">Data belum cukup</div>
-            <div class="small text-secondary">Olahraga selesai minggu ini: {{ intdiv($weeklyRecoveryMinutes, 60) }} jam {{ $weeklyRecoveryMinutes % 60 }} menit. Bukan penilaian kesehatan.</div>
+            <div class="small text-secondary fw-semibold">Status Perisai Burnout</div>
+            <div class="h4 fw-bold mt-2 mb-1">{{ $activeRecoveryCount ? $activeRecoveryCount.' sesi pemulihan aktif' : 'Belum ada sesi pemulihan aktif' }}</div>
+            <div class="small text-secondary">Olahraga selesai minggu ini: {{ intdiv($weeklyRecoveryMinutes, 60) }} jam {{ $weeklyRecoveryMinutes % 60 }} menit. Data belum cukup untuk menilai burnout; ini informasi jadwal, bukan penilaian kesehatan.</div>
         </div></div>
     </section>
+
+    @if (session('offer_workload_analysis'))
+        <div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+                <strong>Periksa beban dan waktu pemulihan</strong>
+                <div class="small text-secondary">Jika dipilih, konteks tugas dan kesehatan akan dikirim ke penyedia AI.</div>
+            </div>
+            <button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Analisis tugas yang baru saya tambahkan dengan ID {{ session('offer_workload_analysis') }}. Gunakan get_pending_work_tasks dan get_all_user_schedules untuk meninjau prioritas, durasi, jam deadline, beban tugas dan jadwal aktif saya, serta informasi kelelahan digital yang tersedia. Jika beban padat, sarankan pemulihan fisik. Jangan membuat jadwal atau draf apa pun hanya dari permintaan analisis ini; tanyakan terlebih dahulu jika saya ingin menyusun draf.">Minta VITA analisis beban dan pemulihan</button>
+        </div>
+    @endif
 
     <section class="vita-card p-3 p-lg-4 mb-4" aria-labelledby="work-tasks-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">

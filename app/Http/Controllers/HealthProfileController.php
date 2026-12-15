@@ -72,7 +72,7 @@ class HealthProfileController extends Controller
 
             return redirect()
                 ->route('dashboard')
-                ->with('warning', 'Profil tersimpan, tetapi analisis AI belum tersedia. Jalankan personalisasi ulang saat siap.');
+                ->with('warning', 'Profil tersimpan, tetapi analisis AI belum tersedia. Coba simpan kembali profil atau minta analisis melalui VITA.');
         }
 
         return redirect()

@@ -67,6 +67,7 @@
                     <span class="dash-pill"><i class="bi bi-stars"></i> VITA DAILY COMMAND</span>
                     <p class="dash-eyebrow mt-4 mb-2">{{ $weekdays[$today] ?? $today }} · Ringkasan harian</p>
                     <h1 class="fw-bold mb-2">Halo, {{ auth()->user()->name }}!</h1>
+                    <p class="fw-semibold mb-2">AI Co-Pilot Produktivitas &amp; Perisai Burnout untuk Talenta Ekonomi Digital</p>
                     <p class="text-secondary mb-2">{{ $assessment?->ai_summary ? \Illuminate\Support\Str::limit($assessment->ai_summary, 150) : 'Atur fokus, makan, dan pemulihanmu dalam satu tempat.' }}</p>
                     <div class="small fw-semibold text-secondary"><i class="bi bi-heart-pulse me-1 text-primary"></i>Status Keseimbangan Energi: Data belum cukup
                         @if ($assessment) · Digital Fatigue {{ $fatigue }}/100 @endif
@@ -80,7 +81,7 @@
             </div>
         </section>
 
-        @if (! $setupComplete || $needsPersonalization)
+        @if (! $setupComplete)
             <section class="dash-card p-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
                     <div><div class="dash-eyebrow">Mulai dari sini</div><h2 class="h5 dash-section-title mt-2 mb-1">Checklist Persiapan &amp; Personalisasi VITA</h2><p class="dash-subtle mb-0">{{ $needsPersonalization && $hasAssessment ? 'Profil diperbarui; jalankan personalisasi ulang agar rekomendasi tetap sesuai.' : 'Lengkapi tiga langkah untuk rekomendasi yang sesuai rutinitasmu.' }}</p></div>

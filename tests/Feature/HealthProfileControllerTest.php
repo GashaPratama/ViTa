@@ -12,6 +12,23 @@ class HealthProfileControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_profile_edit_preserves_submitted_values_and_errors_after_validation_failure(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->from(route('profile.edit'))
+            ->put(route('profile.update'), ['name' => 'Nama baru', 'age' => 12, 'weight_kg' => 72])
+            ->assertRedirect(route('profile.edit'))
+            ->assertSessionHasErrors(['age', 'height_cm']);
+
+        $this->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('value="Nama baru"', false)
+            ->assertSee('value="72"', false)
+            ->assertSee('id="age" name="age" type="number" min="13" max="120" value="12"', false)
+            ->assertSee('id="profile-bmi"', false);
+    }
+
     public function test_valid_profile_update_persists_values_and_runs_the_profile_update_agent(): void
     {
         Http::preventStrayRequests();
@@ -96,7 +113,7 @@ class HealthProfileControllerTest extends TestCase
         $this->assertDatabaseCount('health_profiles', 0);
     }
 
-    public function test_profile_update_recommends_personalization_again_without_hiding_the_dashboard(): void
+    public function test_profile_update_does_not_show_completed_initial_setup_again(): void
     {
         Http::preventStrayRequests();
         config()->set('services.openai.api_key', 'test-api-key');
@@ -128,14 +145,13 @@ class HealthProfileControllerTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertViewHas('needsPersonalization', true)
-            ->assertViewHas('setupProgress', 67)
-            ->assertSee('Jalankan Personalisasi AI VITA Ulang')
+            ->assertDontSee('Checklist Persiapan & Personalisasi VITA')
             ->assertSee('Efisiensi Anggaran Makan');
-        $this->get(route('dashboard'))->assertSee('Jalankan Personalisasi AI VITA Ulang');
+        $this->get(route('dashboard'))->assertDontSee('Checklist Persiapan & Personalisasi VITA');
         Http::assertSentCount(1);
     }
 
-    public function test_profile_update_recommends_personalization_when_automatic_analysis_fails(): void
+    public function test_failed_profile_analysis_warns_without_showing_completed_initial_setup_again(): void
     {
         Http::preventStrayRequests();
         config()->set('services.openai.api_key', null);
@@ -162,7 +178,8 @@ class HealthProfileControllerTest extends TestCase
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Jalankan Personalisasi AI VITA Ulang');
+            ->assertSee('Profil tersimpan, tetapi analisis AI belum tersedia. Coba simpan kembali profil atau minta analisis melalui VITA.')
+            ->assertDontSee('Checklist Persiapan & Personalisasi VITA');
         Http::assertNothingSent();
     }
 

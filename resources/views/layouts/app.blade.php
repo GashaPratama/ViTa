@@ -299,7 +299,52 @@
             }
         }
 
-        document.addEventListener('DOMContentLoaded', initializeVitaDashboardChart);
+        function initializeVitaProfilePreview() {
+            const form = document.getElementById('vita-profile-form');
+            if (!form) return;
+
+            const weight = Number(form.elements.weight_kg.value);
+            const height = Number(form.elements.height_cm.value);
+            const age = Number(form.elements.age.value);
+            const bmiValue = document.getElementById('profile-bmi');
+            const bmiStatus = document.getElementById('profile-bmi-status');
+            if (weight > 0 && height > 0) {
+                const bmi = weight / ((height / 100) ** 2);
+                bmiValue.textContent = bmi.toFixed(1).replace('.', ',');
+                bmiStatus.textContent = age < 18
+                    ? (age > 0 ? 'Kategori dewasa tidak berlaku untuk usia di bawah 18 tahun' : 'Isi umur untuk melihat kategori')
+                    : bmi < 18.5 ? 'Berat badan kurang'
+                        : bmi < 25 ? 'Berat badan normal'
+                            : bmi < 30 ? 'Berat badan berlebih' : 'Obesitas';
+            } else {
+                bmiValue.textContent = '—';
+                bmiStatus.textContent = 'Isi berat dan tinggi badan';
+            }
+
+            const duration = (start, end) => {
+                if (!start || !end) return '—';
+                const [startHour, startMinute] = start.split(':').map(Number);
+                const [endHour, endMinute] = end.split(':').map(Number);
+                let minutes = (endHour * 60 + endMinute) - (startHour * 60 + startMinute);
+                if (minutes < 0) minutes += 24 * 60;
+                return (minutes / 60).toFixed(1).replace('.', ',') + ' Jam';
+            };
+            document.getElementById('profile-sleep-duration').textContent = duration(form.elements.sleep_time.value, form.elements.wake_time.value);
+            document.getElementById('profile-screen-duration').textContent = duration(form.elements.screen_start.value, form.elements.screen_end.value);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeVitaDashboardChart();
+            initializeVitaProfilePreview();
+        });
+        ['input', 'change'].forEach((eventName) => {
+            document.addEventListener(eventName, (event) => {
+                if (event.target.form?.id === 'vita-profile-form') initializeVitaProfilePreview();
+            });
+        });
+        document.addEventListener('reset', (event) => {
+            if (event.target.id === 'vita-profile-form') window.setTimeout(initializeVitaProfilePreview, 0);
+        });
 
         async function navigateToVitaPage(url, pushState = true) {
             const target = new URL(url, window.location.href);
@@ -363,6 +408,7 @@
                 }
                 currentMain.replaceChildren(...nextMain.childNodes);
                 initializeVitaDashboardChart();
+                initializeVitaProfilePreview();
                 currentNav.replaceChildren(...nextNav.childNodes);
                 currentAccount.replaceWith(nextAccount);
                 mobileBadge.innerHTML = nextMobileBadge.innerHTML;
@@ -438,6 +484,7 @@
             const openModals = Array.from(currentMain.querySelectorAll('.modal.show'));
             currentMain.replaceChildren(...nextMain.childNodes);
             initializeVitaDashboardChart();
+            initializeVitaProfilePreview();
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);
                 if (replacement && currentMain.contains(replacement)) {

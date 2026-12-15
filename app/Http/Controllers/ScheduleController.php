@@ -26,6 +26,8 @@ class ScheduleController extends Controller
         return view('work-schedules', [
             'workTasks' => $tasks,
             'workSchedules' => $schedules,
+            'todayFocusMinutes' => (int) $schedules->where('day_of_week', now()->format('l'))->sum('duration_minutes'),
+            'activeRecoveryCount' => $user->activeSchedules()->where('category', 'gym')->unfinished()->count(),
             'workHistory' => $user->activeSchedules()->where('category', 'deep_work')
                 ->finished()->orderByDesc('completed_at')->orderByDesc('id')
                 ->paginate(20, ['*'], 'history_page'),

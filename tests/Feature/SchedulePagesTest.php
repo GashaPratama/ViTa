@@ -6,11 +6,58 @@ use App\Models\User;
 use App\Models\WorkTask;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class SchedulePagesTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_work_page_uses_today_approved_focus_and_describes_active_recovery(): void
+    {
+        $this->travelTo('2026-12-15 10:00:00');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $user->activeSchedules()->createMany([
+            ['title' => 'Fokus hari ini', 'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 150, 'category' => 'deep_work'],
+            ['title' => 'Fokus lain hari', 'day_of_week' => 'Wednesday', 'start_time' => '09:00', 'duration_minutes' => 60, 'category' => 'deep_work'],
+            ['title' => 'Fokus selesai', 'day_of_week' => 'Tuesday', 'start_time' => '12:00', 'duration_minutes' => 30, 'category' => 'deep_work', 'is_completed' => true],
+            ['title' => 'Latihan aktif', 'day_of_week' => 'Friday', 'start_time' => '10:00', 'duration_minutes' => 30, 'category' => 'gym'],
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Agenda lain', 'day_of_week' => 'Tuesday', 'start_time' => '09:00', 'duration_minutes' => 180, 'category' => 'deep_work',
+        ]);
+        $other->activeSchedules()->create([
+            'title' => 'Pemulihan orang lain', 'day_of_week' => 'Tuesday', 'start_time' => '12:00', 'duration_minutes' => 60, 'category' => 'gym',
+        ]);
+
+        $this->actingAs($user)->get(route('schedules.work'))->assertOk()
+            ->assertViewHas('todayFocusMinutes', 150)
+            ->assertViewHas('activeRecoveryCount', 1)
+            ->assertSee('2,5 / 6,0 jam')
+            ->assertSee('3 jam 30 menit')
+            ->assertSee('1 sesi pemulihan aktif')
+            ->assertSee('bukan penilaian kesehatan')
+            ->assertDontSee('Batas aman');
+    }
+
+    public function test_adding_a_task_offers_opt_in_agent_analysis_without_sending_a_request(): void
+    {
+        Http::preventStrayRequests();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->from(route('schedules.work'))->post(route('work-tasks.store'), [
+            'title' => 'Tugas baru', 'estimated_hours' => 2.5, 'priority' => 'high', 'deadline_time' => '15:00',
+        ])->assertRedirect(route('schedules.work'));
+        $task = $user->workTasks()->firstOrFail();
+        $this->assertSame('Tugas baru', $task->title);
+        $this->assertSame($task->id, session('offer_workload_analysis'));
+        $this->get(route('schedules.work'))->assertOk()
+            ->assertSee('Minta VITA analisis beban dan pemulihan')
+            ->assertSee('ID '.$task->id)
+            ->assertSee('dikirim ke penyedia AI');
+        Http::assertNothingSent();
+    }
 
     public function test_work_page_shows_active_work_and_approved_focus_without_valuation(): void
     {
@@ -23,7 +70,9 @@ class SchedulePagesTest extends TestCase
             'ai_reasoning' => 'Prioritas tinggi.', 'status' => 'pending',
         ]);
         $this->actingAs($user)->get(route('schedules.work'))
-            ->assertOk()->assertViewHas('weeklyFocusMinutes', 0)->assertDontSee('Fokus terkait');
+            ->assertOk()->assertViewHas('weeklyFocusMinutes', 0)->assertDontSee('Fokus terkait')
+            ->assertSee('Belum ada sesi pemulihan aktif')
+            ->assertDontSee('Minta VITA analisis beban dan pemulihan');
 
         $this->post(route('gym-approvals.approve', $recommendation))->assertRedirect();
         $this->get(route('schedules.work'))
