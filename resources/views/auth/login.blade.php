@@ -18,6 +18,9 @@
                         @if ($errors->any())
                             <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
                         @endif
+                        @if (session('status'))
+                            <div class="alert alert-success" role="status">{{ session('status') }}</div>
+                        @endif
 
                         <form method="post" action="{{ route('login.store') }}">
                             @csrf
@@ -38,7 +41,10 @@
                                 @enderror
                             </div>
                             <div class="mb-3">
-                                <label class="form-label fw-semibold" for="password">Kata sandi</label>
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <label class="form-label fw-semibold" for="password">Kata sandi</label>
+                                    <a class="small text-primary fw-semibold text-decoration-none" href="{{ route('password.request') }}">Lupa kata sandi?</a>
+                                </div>
                                 <input
                                     class="form-control @error('password') is-invalid @enderror"
                                     id="password"

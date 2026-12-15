@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -17,6 +18,7 @@ class AgentControllerTest extends TestCase
     public function test_personalization_runs_all_required_tools_and_keeps_gym_as_a_draft(bool $expectsJson, bool $profileChangesDuringRequest): void
     {
         config()->set('services.openai.api_key', 'test-api-key');
+        $this->travelTo('2026-12-15 10:00:00');
         Http::preventStrayRequests();
         $user = User::factory()->create();
         $user->healthProfile()->create([
@@ -116,6 +118,114 @@ class AgentControllerTest extends TestCase
             'form submission' => [false, false],
             'background request' => [true, false],
             'profile changed during request' => [true, true],
+        ];
+    }
+
+    public function test_personalization_retries_when_today_slot_has_passed(): void
+    {
+        config()->set('services.openai.api_key', 'test-api-key');
+        config()->set('app.timezone', 'Asia/Jakarta');
+        $this->travelTo(Carbon::parse('2026-12-15 21:53:00', 'Asia/Jakarta'));
+        Http::preventStrayRequests();
+        $user = $this->createUserWithHealthProfile();
+        $gym = [
+            'activity_category' => 'gym', 'day_of_week' => 'Tuesday', 'start_time' => '18:00',
+            'duration_minutes' => 30, 'workout_type' => 'Pemulihan', 'ai_reasoning' => 'Jeda setelah bekerja.',
+        ];
+        $calls = 0;
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => function (Request $request) use (&$calls, $user, $gym) {
+                $calls++;
+                if ($calls === 1) {
+                    return Http::response(['choices' => [['message' => [
+                        'role' => 'assistant',
+                        'tool_calls' => [
+                            $this->toolCall('profile', 'get_user_biometrics_and_habits', []),
+                            $this->toolCall('tasks', 'get_pending_work_tasks', []),
+                            $this->toolCall('health', 'calculate_health_and_fatigue_metrics', []),
+                            $this->toolCall('meals', 'generate_budget_meal_plan', [
+                                'meals' => [
+                                    $this->meal('breakfast', 'Bubur ayam telur', 420, 9000),
+                                    $this->meal('lunch', 'Nasi ayam dan sayur', 650, 21000),
+                                    $this->meal('dinner', 'Gado-gado telur', 530, 18000),
+                                ],
+                            ]),
+                            $this->toolCall('past', 'draft_gym_schedule', $gym),
+                            $this->toolCall('current', 'draft_gym_schedule', array_replace($gym, ['start_time' => '21:53'])),
+                        ],
+                    ]]]]);
+                }
+                if ($calls === 2) {
+                    $this->assertSame(0, $user->gymRecommendations()->count());
+                    $toolMessages = collect($request['messages'])->where('role', 'tool')->pluck('content')->implode(' ');
+                    $this->assertStringContainsString('sudah lewat', $toolMessages);
+
+                    return Http::response(['choices' => [['message' => [
+                        'role' => 'assistant',
+                        'tool_calls' => [$this->toolCall('future', 'draft_gym_schedule', array_replace($gym, ['day_of_week' => 'Wednesday']))],
+                    ]]]]);
+                }
+
+                return Http::response(['choices' => [['message' => [
+                    'role' => 'assistant', 'content' => 'Draf pemulihan siap ditinjau.',
+                ]]]]);
+            },
+        ]);
+
+        $this->actingAs($user)->postJson(route('agent.personalize'))
+            ->assertOk()->assertSessionHas('status');
+
+        $this->assertDatabaseCount('gym_recommendations', 1);
+        $this->assertDatabaseHas('gym_recommendations', [
+            'user_id' => $user->id, 'day_of_week' => 'Wednesday', 'start_time' => '18:00', 'status' => 'pending',
+        ]);
+        Http::assertSentCount(3);
+    }
+
+    #[DataProvider('futurePersonalizationSlots')]
+    public function test_personalization_accepts_future_recurring_slots(string $day, string $time): void
+    {
+        config()->set('services.openai.api_key', 'test-api-key');
+        config()->set('app.timezone', 'Asia/Jakarta');
+        $this->travelTo(Carbon::parse('2026-12-15 16:00:00', 'Asia/Jakarta'));
+        Http::preventStrayRequests();
+        $user = $this->createUserWithHealthProfile();
+        Http::fake([
+            'https://api.openai.com/v1/chat/completions' => Http::sequence()
+                ->push(['choices' => [['message' => [
+                    'role' => 'assistant',
+                    'tool_calls' => [
+                        $this->toolCall('profile', 'get_user_biometrics_and_habits', []),
+                        $this->toolCall('tasks', 'get_pending_work_tasks', []),
+                        $this->toolCall('health', 'calculate_health_and_fatigue_metrics', []),
+                        $this->toolCall('meals', 'generate_budget_meal_plan', [
+                            'meals' => [
+                                $this->meal('breakfast', 'Bubur ayam telur', 420, 9000),
+                                $this->meal('lunch', 'Nasi ayam dan sayur', 650, 21000),
+                                $this->meal('dinner', 'Gado-gado telur', 530, 18000),
+                            ],
+                        ]),
+                        $this->toolCall('gym', 'draft_gym_schedule', [
+                            'day_of_week' => $day, 'start_time' => $time, 'duration_minutes' => 30,
+                            'workout_type' => 'Pemulihan', 'ai_reasoning' => 'Jeda setelah bekerja.',
+                        ]),
+                    ],
+                ]]]])
+                ->push(['choices' => [['message' => ['role' => 'assistant', 'content' => 'Draf siap ditinjau.']]]]),
+        ]);
+
+        $this->actingAs($user)->postJson(route('agent.personalize'))->assertOk()->assertSessionHas('status');
+        $this->assertDatabaseHas('gym_recommendations', [
+            'user_id' => $user->id, 'day_of_week' => $day, 'start_time' => $time, 'status' => 'pending',
+        ]);
+        Http::assertSentCount(2);
+    }
+
+    public static function futurePersonalizationSlots(): array
+    {
+        return [
+            'later today' => ['Tuesday', '18:00'],
+            'earlier weekday means next week' => ['Monday', '18:00'],
         ];
     }
 

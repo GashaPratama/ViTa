@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\WeeklySchedule;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -54,5 +56,10 @@ class GymRecommendation extends Model
     public function workTask(): BelongsTo
     {
         return $this->belongsTo(WorkTask::class);
+    }
+
+    public function nextOccurrence(): CarbonImmutable
+    {
+        return WeeklySchedule::nextOccurrence($this->day_of_week, $this->start_time);
     }
 }

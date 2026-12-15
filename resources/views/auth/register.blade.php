@@ -80,11 +80,11 @@
                                 >
                             </div>
                             <button class="btn btn-primary btn-lg w-100" type="submit">
-                                <i class="bi bi-envelope-check-fill me-2"></i>Create Account
+                                <i class="bi bi-envelope-check-fill me-2"></i>Daftar
                             </button>
                         </form>
 
-                        <p class="text-center small text-secondary mt-4 mb-0">
+                        <p class="text-center small text-secondary mt-4 mb-0">  
                             Sudah punya akun?
                             <a class="fw-bold text-decoration-none" href="{{ route('login') }}">Masuk sekarang</a>
                         </p>

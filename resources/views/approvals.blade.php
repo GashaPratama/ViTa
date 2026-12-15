@@ -82,6 +82,11 @@
                                         <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ substr($recommendation->start_time, 0, 5) }}
                                         <span class="mx-1">·</span>{{ $recommendation->duration_minutes }} menit
                                     </div>
+                                    @if (isset($weekdays[$recommendation->day_of_week]))
+                                        <div class="small text-secondary mt-1">Jadwal berikutnya jika disetujui: {{ $recommendation->nextOccurrence()->locale('id')->isoFormat('dddd, D MMM YYYY') }}{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? ' · berulang mingguan' : '' }}</div>
+                                    @else
+                                        <div class="small text-danger mt-1">Hari jadwal tidak dikenal. Edit detail sebelum menyetujui.</div>
+                                    @endif
                                     @if ($recommendation->activity_category === 'deep_work')
                                         <div class="small fw-semibold mt-2">Beban fokus draf: {{ number_format($recommendation->duration_minutes / 60, 2, ',', '.') }} jam · belum disetujui</div>
                                     @endif

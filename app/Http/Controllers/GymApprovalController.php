@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GymRecommendation;
 use App\Services\VitaAgentService;
+use App\Services\WeeklySchedule;
 use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -125,14 +126,10 @@ class GymApprovalController extends Controller
                 continue;
             }
 
-            $start = now()->startOfWeek()->addDays($weekday);
-
-            if ($start->lt(today())) {
-                $start->addWeek();
-            }
-
-            $start->setTimeFromTimeString($schedule->start_time);
-            $end = (clone $start)->addMinutes($schedule->duration_minutes);
+            $start = in_array($schedule->category, ['gym', 'deep_work'], true)
+                ? $schedule->plannedOccurrence()
+                : WeeklySchedule::nextOccurrence($schedule->day_of_week, $schedule->start_time);
+            $end = $start->addMinutes($schedule->duration_minutes);
             $lines = [
                 ...$lines,
                 'BEGIN:VEVENT',
@@ -140,9 +137,11 @@ class GymApprovalController extends Controller
                 'DTSTAMP:'.now()->utc()->format('Ymd\THis\Z'),
                 'DTSTART:'.$start->copy()->utc()->format('Ymd\THis\Z'),
                 'DTEND:'.$end->utc()->format('Ymd\THis\Z'),
-                'RRULE:FREQ=WEEKLY',
                 'SUMMARY:'.$this->escapeCalendarText($schedule->title),
             ];
+            if (in_array($schedule->category, ['eye_break', 'meal_reminder'], true)) {
+                $lines[] = 'RRULE:FREQ=WEEKLY';
+            }
             if ($schedule->focus_area !== null) {
                 $lines[] = 'DESCRIPTION:'.$this->escapeCalendarText('Fokus latihan: '.$schedule->focus_area);
             }

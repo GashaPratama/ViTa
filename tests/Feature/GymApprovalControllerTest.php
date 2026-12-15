@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\GymRecommendation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class GymApprovalControllerTest extends TestCase
@@ -245,6 +246,37 @@ class GymApprovalControllerTest extends TestCase
         ]);
         $this->assertDatabaseCount('active_schedules', 1);
         $this->assertDatabaseCount('agent_logs', 0);
+    }
+
+    public function test_pending_draft_and_calendar_show_the_next_future_occurrence(): void
+    {
+        config()->set('app.timezone', 'Asia/Jakarta');
+        $this->travelTo(Carbon::parse('2026-12-15 21:53:00', 'Asia/Jakarta'));
+        $user = User::factory()->create();
+        $this->createRecommendation($user);
+        $user->gymRecommendations()->create([
+            'day_of_week' => 'Monday', 'start_time' => '18:00', 'duration_minutes' => 30,
+            'workout_type' => 'Pemulihan Senin', 'ai_reasoning' => 'Pemulihan mingguan.', 'status' => 'pending',
+        ]);
+        $user->gymRecommendations()->create([
+            'day_of_week' => 'Tuesday', 'start_time' => '22:00', 'duration_minutes' => 30,
+            'workout_type' => 'Pemulihan malam', 'ai_reasoning' => 'Pemulihan mingguan.', 'status' => 'pending',
+        ]);
+        $user->activeSchedules()->create([
+            'title' => 'Olahraga mingguan',
+            'day_of_week' => 'Tuesday',
+            'start_time' => '18:00',
+            'duration_minutes' => 30,
+            'category' => 'gym',
+        ]);
+
+        $this->actingAs($user)->get(route('approvals.index'))
+            ->assertOk()->assertSee('Selasa, 22 Des 2026')
+            ->assertSee('Senin, 21 Des 2026')
+            ->assertSee('Selasa, 15 Des 2026')
+            ->assertSee('Jadwal berikutnya jika disetujui');
+        $this->get(route('calendar.download'))->assertOk()
+            ->assertSee('DTSTART:20261222T110000Z');
     }
 
     public function test_calendar_download_contains_a_recurring_event_for_active_schedules(): void

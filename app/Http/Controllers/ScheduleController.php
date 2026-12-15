@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActiveSchedule;
 use App\Services\WorkBalanceMetrics;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class ScheduleController extends Controller
             'todayFocusMinutes' => (int) $schedules->where('day_of_week', now()->format('l'))->sum('duration_minutes'),
             'activeRecoveryCount' => $user->activeSchedules()->where('category', 'gym')->unfinished()->count(),
             'workHistory' => $user->activeSchedules()->where('category', 'deep_work')
-                ->finished()->orderByDesc('completed_at')->orderByDesc('id')
+                ->archived()->orderByRaw('COALESCE(missed_at, completed_at) DESC')->orderByDesc('id')
                 ->paginate(20, ['*'], 'history_page'),
             ...$metrics->forUser($user),
         ]);
@@ -45,7 +46,7 @@ class ScheduleController extends Controller
                 ->orderBy('start_time')
                 ->get(),
             'sportHistory' => $request->user()->activeSchedules()->where('category', 'gym')
-                ->finished()->orderByDesc('completed_at')->orderByDesc('id')
+                ->archived()->orderByRaw('COALESCE(missed_at, completed_at) DESC')->orderByDesc('id')
                 ->paginate(20, ['*'], 'history_page'),
             'assessment' => $request->user()->healthAssessments()->latest()->first(),
             'assessmentHistory' => $request->user()->healthAssessments()->latest()->limit(10)->get(),
@@ -54,7 +55,7 @@ class ScheduleController extends Controller
         ]);
     }
 
-    public function complete(Request $request, ActiveSchedule $schedule): RedirectResponse
+    public function complete(Request $request, ActiveSchedule $schedule): JsonResponse|RedirectResponse
     {
         $user = $request->user();
         $owned = $user->activeSchedules()->whereIn('category', ['gym', 'deep_work'])->findOrFail($schedule->getKey());
@@ -67,6 +68,12 @@ class ScheduleController extends Controller
             if ($current->is_completed || $current->completed_at !== null) {
                 throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah selesai dan tersimpan di riwayat.']);
             }
+            if ($current->missed_at !== null) {
+                throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah terlewat dan tersimpan di riwayat.']);
+            }
+            if ($current->isMissedToday()) {
+                throw ValidationException::withMessages(['schedule' => 'Jadwal hari ini sudah terlewat dan tidak dapat ditandai selesai.']);
+            }
             $current->update([
                 'is_completed' => true,
                 'completed_at' => now(),
@@ -76,8 +83,14 @@ class ScheduleController extends Controller
             return $current;
         });
 
-        return back()->with('status', $schedule->category === 'gym'
+        $message = $schedule->category === 'gym'
             ? 'Sesi olahraga selesai dan tersimpan di riwayat.'
-            : 'Blok kerja selesai dan tersimpan di riwayat.');
+            : 'Blok kerja selesai dan tersimpan di riwayat.';
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => true, 'message' => $message]);
+        }
+
+        return back()->with('status', $message);
     }
 }

@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\AgentController;
+use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GymApprovalController;
 use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\WorkTaskController;
+use App\Http\Middleware\ArchiveMissedSchedules;
+use App\Http\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [AuthController::class, 'landing'])->name('home');
@@ -14,7 +17,7 @@ Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.store');
 Route::get('/register', [AuthController::class, 'showRegistrationForm'])->name('register');
 Route::post('/register', [AuthController::class, 'register'])
-    ->middleware('throttle:10,1')
+    ->middleware(['guest', 'throttle:10,1'])
     ->name('register.store');
 Route::get('/email/verify', [AuthController::class, 'showEmailVerificationForm'])
     ->name('email.verification.form');
@@ -24,9 +27,17 @@ Route::post('/email/verify', [AuthController::class, 'verifyEmail'])
 Route::post('/email/verification/resend', [AuthController::class, 'resendVerificationCode'])
     ->middleware('throttle:3,1')
     ->name('email.verification.resend');
-Route::middleware('auth')->group(function (): void {
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::middleware('guest')->group(function (): void {
+    Route::get('/forgot-password', [PasswordResetOtpController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetOtpController::class, 'store'])
+        ->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password', [PasswordResetOtpController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetOtpController::class, 'update'])
+        ->middleware('throttle:10,1')->name('password.update');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
+Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules::class])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/schedules/work', [ScheduleController::class, 'work'])->name('schedules.work');
     Route::get('/schedules/sport', [ScheduleController::class, 'sport'])->name('schedules.sport');

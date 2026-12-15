@@ -29,12 +29,20 @@ class HealthProfileController extends Controller
             'sleep_time' => ['required', 'date_format:H:i'],
             'screen_start' => ['required', 'date_format:H:i'],
             'screen_end' => ['required', 'date_format:H:i'],
+            'work_days_present' => ['sometimes', 'in:1'],
+            'work_days' => ['nullable', 'array', 'list', 'max:7'],
+            'work_days.*' => ['required', 'string', 'distinct', 'in:Mon,Tue,Wed,Thu,Fri,Sat,Sun'],
             'breakfast_time' => ['required', 'date_format:H:i'],
             'lunch_time' => ['required', 'date_format:H:i'],
             'dinner_time' => ['required', 'date_format:H:i'],
             'daily_food_budget' => ['required', 'integer', 'between:10000,1000000'],
             'fitness_goal' => ['required', 'in:weight_loss,maintenance,muscle_gain,burnout_recovery'],
         ]);
+
+        if (isset($validated['work_days_present']) && ! array_key_exists('work_days', $validated)) {
+            $validated['work_days'] = [];
+        }
+        unset($validated['work_days_present']);
 
         foreach ([
             'wake_time',
@@ -60,6 +68,7 @@ class HealthProfileController extends Controller
             );
             $profile->increment('profile_version');
         });
+        $user->unsetRelation('healthProfile');
 
         try {
             $agent->interact(

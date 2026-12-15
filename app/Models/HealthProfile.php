@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HealthProfile extends Model
 {
+    public const DEFAULT_WORK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
     protected $attributes = [
         'profile_version' => 0,
         'personalized_profile_version' => 0,
@@ -21,6 +23,7 @@ class HealthProfile extends Model
         'sleep_time',
         'screen_start',
         'screen_end',
+        'work_days',
         'breakfast_time',
         'lunch_time',
         'dinner_time',
@@ -35,6 +38,7 @@ class HealthProfile extends Model
             'weight_kg' => 'decimal:2',
             'height_cm' => 'decimal:2',
             'daily_food_budget' => 'integer',
+            'work_days' => 'array',
             'profile_version' => 'integer',
             'personalized_profile_version' => 'integer',
         ];
@@ -43,5 +47,11 @@ class HealthProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return list<string> */
+    public function effectiveWorkDays(): array
+    {
+        return $this->work_days ?? self::DEFAULT_WORK_DAYS;
     }
 }

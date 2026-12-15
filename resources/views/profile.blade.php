@@ -11,6 +11,9 @@
         .profile-metric { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; }
         .profile-info { background: #FEF2F2; border-radius: 12px; color: #7F1D1D; }
         .profile-identity { overflow-wrap: anywhere; }
+        .profile-day { border-color: #CBD5E1; color: #475569; }
+        .btn-check:checked + .profile-day { background: #E42313; border-color: #E42313; color: #fff; }
+        .btn-check:focus-visible + .profile-day { outline: 3px solid #FCA5A5; outline-offset: 2px; }
         @media (min-width: 992px) { .profile-summary { position: sticky; top: 1.5rem; } }
         @media (min-width: 1400px) { .profile-routine-label { display: block; min-height: 3em; } }
     </style>
@@ -44,7 +47,7 @@
                             <div class="fw-bold mt-1" id="profile-sleep-duration">—</div>
                         </div>
                         <div class="profile-metric p-3">
-                            <div class="small text-secondary"><i class="bi bi-display me-2 text-primary"></i>Jendela Kerja &amp; Layar</div>
+                            <div class="small text-secondary"><i class="bi bi-display me-2 text-primary"></i>Jam Kerja &amp; Layar</div>
                             <div class="fw-bold mt-1" id="profile-screen-duration">—</div>
                         </div>
                     </div>
@@ -115,17 +118,36 @@
                                 @error('sleep_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-sm-6 col-xxl-3">
-                                <label class="form-label fw-semibold profile-routine-label" for="screen_start">Mulai screen time</label>
+                                <label class="form-label fw-semibold profile-routine-label" for="screen_start">Mulai Jam Kerja (Screen Time)</label>
                                 <input class="form-control @error('screen_start') is-invalid @enderror" id="screen_start" name="screen_start" type="time" value="{{ old('screen_start', $profile?->screen_start ? substr($profile->screen_start, 0, 5) : '') }}" required>
                                 @error('screen_start') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-sm-6 col-xxl-3">
-                                <label class="form-label fw-semibold profile-routine-label" for="screen_end">Akhir screen time</label>
+                                <label class="form-label fw-semibold profile-routine-label" for="screen_end">Akhir Jam Kerja (Screen Time)</label>
                                 <input class="form-control @error('screen_end') is-invalid @enderror" id="screen_end" name="screen_end" type="time" value="{{ old('screen_end', $profile?->screen_end ? substr($profile->screen_end, 0, 5) : '') }}" required>
                                 @error('screen_end') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                         </div>
-                        <div class="form-text mt-3">Durasi dihitung dari jam mulai hingga akhir, termasuk saat melewati tengah malam. Jendela layar bukan ukuran waktu layar aktif.</div>
+                        <div class="form-text mt-3">Rentang ini adalah jam fokus di depan layar pada hari kerja aktif. Durasi mendukung waktu melewati tengah malam dan bukan ukuran waktu layar aktif.</div>
+                        @php
+                            $selectedWorkDays = old('work_days_present')
+                                ? old('work_days', [])
+                                : old('work_days', $profile?->effectiveWorkDays() ?? \App\Models\HealthProfile::DEFAULT_WORK_DAYS);
+                            $selectedWorkDays = is_array($selectedWorkDays) ? $selectedWorkDays : [];
+                        @endphp
+                        <fieldset class="mt-4">
+                            <legend class="float-none w-100 form-label fs-6 fw-semibold">Hari Kerja</legend>
+                            <input type="hidden" name="work_days_present" value="1">
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (['Mon' => 'Senin', 'Tue' => 'Selasa', 'Wed' => 'Rabu', 'Thu' => 'Kamis', 'Fri' => 'Jumat', 'Sat' => 'Sabtu', 'Sun' => 'Minggu'] as $day => $label)
+                                    <input class="btn-check" id="work-day-{{ $day }}" type="checkbox" name="work_days[]" value="{{ $day }}" @checked(in_array($day, $selectedWorkDays, true))>
+                                    <label class="btn btn-sm rounded-pill profile-day" for="work-day-{{ $day }}">{{ $label }}</label>
+                                @endforeach
+                            </div>
+                            <div class="form-text">Pilih hari kerja aktif; kosongkan jika tidak ada hari kerja tetap.</div>
+                            @error('work_days') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                            @error('work_days.*') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                        </fieldset>
                     </section>
 
                     <section class="profile-card p-4 mb-4" aria-labelledby="profile-nutrition-heading">

@@ -260,6 +260,14 @@
         let vitaNavigationController = null;
         let vitaDisplayedUrl = window.location.href;
         let vitaDashboardChart = null;
+        let vitaTimelineTimer = null;
+        let vitaArchiveTimer = null;
+
+        function redirectToEmailVerification(response, result) {
+            if (response.status !== 403 || result.verification_url !== @json(route('email.verification.form'))) return false;
+            window.location.assign(result.verification_url);
+            return true;
+        }
 
         function initializeVitaDashboardChart() {
             if (vitaDashboardChart) {
@@ -330,12 +338,80 @@
                 return (minutes / 60).toFixed(1).replace('.', ',') + ' Jam';
             };
             document.getElementById('profile-sleep-duration').textContent = duration(form.elements.sleep_time.value, form.elements.wake_time.value);
-            document.getElementById('profile-screen-duration').textContent = duration(form.elements.screen_start.value, form.elements.screen_end.value);
+            const workDays = form.querySelectorAll('input[name="work_days[]"]:checked').length;
+            document.getElementById('profile-screen-duration').textContent = `${duration(form.elements.screen_start.value, form.elements.screen_end.value)} · ${workDays} Hari/Minggu`;
+        }
+
+        function updateVitaTimelineEvent(event, currentTime) {
+            const manual = event.dataset.manual === 'true';
+            const completed = event.dataset.completed === 'true';
+            const past = Date.parse(event.dataset.startAt) < currentTime;
+            const status = event.querySelector('[data-timeline-status]');
+            event.querySelector('.dash-event-body').classList.toggle('is-routine-past', !manual && past);
+            status.hidden = !completed && !past;
+            status.className = `badge rounded-pill ${completed ? 'dash-status-done' : manual ? 'dash-status-overdue' : 'dash-status-past'}`;
+            status.textContent = completed ? 'Sudah dilakukan ✓' : manual ? 'Terlewat' : 'Sudah terlewat';
+            const actions = event.querySelector('[data-timeline-actions]');
+            if (actions) actions.hidden = past || completed;
+        }
+
+        function initializeVitaTimeline() {
+            if (vitaTimelineTimer !== null) window.clearInterval(vitaTimelineTimer);
+            vitaTimelineTimer = null;
+            const timeline = document.querySelector('[data-vita-timeline]');
+            if (!timeline) return;
+
+            const serverNow = Date.parse(timeline.dataset.serverNow);
+            const dayEnd = Date.parse(timeline.dataset.dayEnd);
+            if (!Number.isFinite(serverNow) || !Number.isFinite(dayEnd)) {
+                console.error('Waktu timeline VITA tidak valid.');
+                showVitaNotification('Status waktu timeline tidak dapat diperbarui.', true);
+                return;
+            }
+            const clientStart = Date.now();
+            let refreshingDay = false;
+            const update = () => {
+                const currentTime = serverNow + Date.now() - clientStart;
+                timeline.querySelectorAll('[data-timeline-event]').forEach((event) => updateVitaTimelineEvent(event, currentTime));
+                if (currentTime >= dayEnd && !refreshingDay) {
+                    refreshingDay = true;
+                    refreshDynamicContainers().catch((error) => {
+                        console.error('Timeline hari baru tidak dapat dimuat.', error);
+                        showVitaNotification('Hari telah berganti, tetapi timeline belum diperbarui. Muat ulang halaman.', true);
+                    });
+                }
+            };
+            update();
+            vitaTimelineTimer = window.setInterval(update, 1000);
+        }
+
+        function initializeVitaAutoArchive() {
+            if (vitaArchiveTimer !== null) window.clearTimeout(vitaArchiveTimer);
+            vitaArchiveTimer = null;
+            const container = document.querySelector('[data-vita-auto-archive]');
+            if (!container) return;
+            const serverNow = Date.parse(container.dataset.serverNow);
+            const dates = Array.from(container.querySelectorAll('[data-archive-at]'), (item) => Date.parse(item.dataset.archiveAt));
+            if (!Number.isFinite(serverNow) || dates.some((date) => !Number.isFinite(date))) {
+                console.error('Waktu pengarsipan jadwal tidak valid.');
+                showVitaNotification('Waktu pengarsipan jadwal tidak dapat diperbarui.', true);
+                return;
+            }
+            if (!dates.length) return;
+            const delay = Math.min(2147483647, Math.max(1000, Math.min(...dates) - serverNow + 1000));
+            vitaArchiveTimer = window.setTimeout(() => {
+                refreshDynamicContainers().catch((error) => {
+                    console.error('Riwayat jadwal tidak dapat diperbarui.', error);
+                    showVitaNotification('Riwayat jadwal belum diperbarui. Muat ulang halaman.', true);
+                });
+            }, delay);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
             initializeVitaDashboardChart();
             initializeVitaProfilePreview();
+            initializeVitaTimeline();
+            initializeVitaAutoArchive();
         });
         ['input', 'change'].forEach((eventName) => {
             document.addEventListener(eventName, (event) => {
@@ -369,6 +445,13 @@
                 if (!response.ok) throw new Error('Halaman tujuan tidak dapat dimuat.');
                 const finalUrl = new URL(response.url || target.href);
                 if (finalUrl.origin !== window.location.origin) throw new Error('Halaman tujuan tidak tersedia.');
+                if (response.redirected && [
+                    new URL(@json(route('email.verification.form'))).pathname,
+                    new URL(@json(route('login'))).pathname,
+                ].includes(finalUrl.pathname)) {
+                    window.location.assign(finalUrl.href);
+                    return false;
+                }
 
                 const page = new DOMParser().parseFromString(await response.text(), 'text/html');
                 const currentMain = document.getElementById('vita-main-content');
@@ -409,6 +492,8 @@
                 currentMain.replaceChildren(...nextMain.childNodes);
                 initializeVitaDashboardChart();
                 initializeVitaProfilePreview();
+                initializeVitaTimeline();
+                initializeVitaAutoArchive();
                 currentNav.replaceChildren(...nextNav.childNodes);
                 currentAccount.replaceWith(nextAccount);
                 mobileBadge.innerHTML = nextMobileBadge.innerHTML;
@@ -485,6 +570,8 @@
             currentMain.replaceChildren(...nextMain.childNodes);
             initializeVitaDashboardChart();
             initializeVitaProfilePreview();
+            initializeVitaTimeline();
+            initializeVitaAutoArchive();
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);
                 if (replacement && currentMain.contains(replacement)) {
@@ -514,6 +601,56 @@
         }
 
         document.addEventListener('submit', async (event) => {
+            const form = event.target.closest('form[data-timeline-complete]');
+            if (!form || event.defaultPrevented) return;
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            form.dataset.submitting = 'true';
+            const button = event.submitter || form.querySelector('button[type="submit"]');
+            const originalLabel = button.innerHTML;
+            const formData = new FormData(form);
+            const timelineEvent = form.closest('[data-timeline-event]');
+            button.disabled = true;
+            button.textContent = 'Menyimpan...';
+            let saved = false;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData,
+                });
+                const result = await response.json();
+                if (redirectToEmailVerification(response, result)) return;
+                if (!response.ok || !result.success) {
+                    const validationMessage = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validationMessage || result.message || 'Jadwal belum dapat diselesaikan.');
+                }
+                saved = true;
+                timelineEvent.dataset.completed = 'true';
+                updateVitaTimelineEvent(timelineEvent, Date.now());
+                timelineEvent.querySelector('[data-timeline-actions]')?.remove();
+                if (timelineEvent.isConnected) await refreshDynamicContainers();
+                showVitaNotification(result.message);
+            } catch (error) {
+                console.error('Penyelesaian jadwal atau pembaruan tampilan gagal.', error);
+                const message = saved
+                    ? 'Jadwal tersimpan, tetapi ringkasan belum diperbarui. Muat ulang halaman.'
+                    : error instanceof TypeError || error instanceof SyntaxError
+                        ? 'Penyelesaian belum dapat dipastikan. Periksa koneksi dan muat ulang halaman sebelum mencoba lagi.'
+                        : error.message;
+                showVitaNotification(message, true);
+            } finally {
+                if (!saved && button.isConnected) {
+                    button.disabled = false;
+                    button.innerHTML = originalLabel;
+                    delete form.dataset.submitting;
+                }
+            }
+        });
+
+        document.addEventListener('submit', async (event) => {
             const form = event.target.closest('form[data-approval-form]');
             if (!form || event.defaultPrevented) return;
             event.preventDefault();
@@ -534,6 +671,7 @@
                     body: formData,
                 });
                 const result = await response.json();
+                if (redirectToEmailVerification(response, result)) return;
                 if (!response.ok || !result.success) {
                     const validationMessage = result.errors ? Object.values(result.errors).flat()[0] : null;
                     throw new Error(validationMessage || result.message || 'Keputusan belum dapat disimpan.');

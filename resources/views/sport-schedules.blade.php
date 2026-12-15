@@ -10,7 +10,7 @@
         <div>
             <div class="section-eyebrow">Aktivitas &amp; pemulihan</div>
             <h1 class="h2 fw-bold mb-1">Jadwal Olahraga</h1>
-            <p class="text-secondary mb-0">Sesi berulang setiap minggu hingga ditandai selesai.</p>
+            <p class="text-secondary mb-0">Sesi yang melewati waktu mulai dipindahkan ke riwayat sebagai terlewat.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-primary" type="button" data-vita-prompt="Pertimbangkan kelelahan digital, jam makan, blok kerja, dan jadwal aktif saya. Gunakan draft_gym_schedule untuk membuat draf jadwal olahraga yang menunggu persetujuan saya.">
@@ -28,11 +28,11 @@
         <p class="small text-secondary mb-0">Indikator kebiasaan ini bukan diagnosis medis atau ukuran langsung pemulihan fisik.</p>
     </section>
 
-    <section class="vita-card p-3 p-lg-4 mb-4">
+    <section class="vita-card p-3 p-lg-4 mb-4" data-vita-auto-archive data-server-now="{{ now(config('app.timezone'))->toIso8601String() }}">
         <div class="section-eyebrow">Disetujui</div>
         <h2 class="h5 fw-bold mt-1 mb-3">Jadwal Olahraga Aktif</h2>
         @forelse ($sportSchedules as $schedule)
-            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3">
+            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}">
                 <span class="kpi-icon"><i class="bi bi-heart-pulse"></i></span>
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
@@ -42,17 +42,21 @@
                         <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-geo-alt-fill text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Lokasi:</span> {{ $schedule->location ?? 'Belum ditentukan' }}</div>
                     </div>
                 </div>
-                <details class="w-100">
-                    <summary class="btn btn-outline-primary btn-sm">Tandai selesai</summary>
-                    <form method="post" action="{{ route('schedules.complete', $schedule) }}">
-                        @csrf
-                        @method('PATCH')
-                        <label class="form-label small fw-semibold mt-3" for="health-note-{{ $schedule->id }}">Kondisi atau keluhan setelah olahraga (opsional)</label>
-                        <textarea class="form-control" id="health-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea>
-                        <p class="small text-secondary mt-2">Jika diisi, catatan disimpan dan dapat dikirim ke penyedia AI sebagai konteks VITA pribadi kamu.</p>
-                        <button class="btn btn-primary btn-sm" type="submit">Simpan dan selesaikan</button>
-                    </form>
-                </details>
+                @if ($schedule->isMissedToday())
+                    <span class="badge rounded-pill text-bg-warning">Terlewat hari ini</span>
+                @else
+                    <details class="w-100">
+                        <summary class="btn btn-outline-primary btn-sm">Tandai selesai</summary>
+                        <form method="post" action="{{ route('schedules.complete', $schedule) }}">
+                            @csrf
+                            @method('PATCH')
+                            <label class="form-label small fw-semibold mt-3" for="health-note-{{ $schedule->id }}">Kondisi atau keluhan setelah olahraga (opsional)</label>
+                            <textarea class="form-control" id="health-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea>
+                            <p class="small text-secondary mt-2">Jika diisi, catatan disimpan dan dapat dikirim ke penyedia AI sebagai konteks VITA pribadi kamu.</p>
+                            <button class="btn btn-primary btn-sm" type="submit">Simpan dan selesaikan</button>
+                        </form>
+                    </details>
+                @endif
             </article>
         @empty
             <p class="small text-secondary mb-0">Belum ada sesi olahraga yang disetujui. <a href="{{ route('approvals.index') }}">Tinjau draf</a>.</p>
@@ -66,13 +70,14 @@
             <article class="border rounded-3 p-3 mb-2">
                 <div class="fw-semibold">{{ $schedule->title }}</div>
                 <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
-                <div class="small text-secondary">Selesai: {{ $schedule->completed_at?->format('d/m/Y H:i') ?? 'Tanggal tidak tersedia' }}</div>
+                <span class="badge rounded-pill {{ $schedule->missed_at ? 'text-bg-warning' : 'text-bg-success' }}">{{ $schedule->missed_at ? 'Terlewat' : 'Selesai' }}</span>
+                <div class="small text-secondary">{{ $schedule->missed_at ? 'Terlewat' : 'Selesai' }}: {{ ($schedule->missed_at ?? $schedule->completed_at)?->format('d/m/Y H:i') ?? 'Tanggal tidak tersedia' }}</div>
                 @if ($schedule->focus_area) <div class="small mt-1"><strong>Fokus:</strong> {{ $schedule->focus_area }}</div> @endif
                 @if ($schedule->location) <div class="small"><strong>Lokasi:</strong> {{ $schedule->location }}</div> @endif
                 @if ($schedule->health_note) <div class="small text-break mt-2"><strong>Catatan kondisi:</strong> {{ $schedule->health_note }}</div> @endif
             </article>
         @empty
-            <p class="small text-secondary mb-0">Belum ada sesi olahraga selesai.</p>
+            <p class="small text-secondary mb-0">Belum ada riwayat olahraga.</p>
         @endforelse
         {{ $sportHistory->links('pagination::bootstrap-5') }}
     </section>

@@ -13,8 +13,8 @@
                             <div class="section-eyebrow mt-3">Satu langkah lagi</div>
                             <h1 class="h3 fw-bold mt-2">Verifikasi email</h1>
                             <p class="text-secondary small mb-0">
-                                Masukkan kode 6 digit yang kami kirim ke <strong>{{ $user->email }}</strong>.
-                                Kode berlaku selama 10 menit.
+                                Masukkan kode 6 digit untuk <strong>{{ $user->email }}</strong>.
+                                Kode berlaku selama 10 menit. Jika belum menerima kode, pilih Kirim ulang kode.
                             </p>
                         </div>
 

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AuthControllerTest extends TestCase
@@ -69,16 +70,41 @@ class AuthControllerTest extends TestCase
             ->assertDontSee('name="age"', false);
     }
 
-    public function test_registration_requires_email_code_before_authenticating_user(): void
+    public function test_registration_requires_email_verification_before_authentication(): void
     {
         Mail::fake();
 
         $this->post(route('register.store'), [
-            'name' => '<script>alert("xss")</script>',
+            'name' => 'Nadia Putri',
             'email' => 'Nadia@Example.test',
             'password' => 'secure-password',
             'password_confirmation' => 'secure-password',
         ])->assertRedirect(route('email.verification.form'));
+
+        $user = User::query()->where('email', 'nadia@example.test')->firstOrFail();
+        $this->assertGuest();
+        $this->assertNull($user->email_verified_at);
+        $this->assertTrue(Hash::check('secure-password', $user->password));
+        $this->assertDatabaseHas('email_verification_codes', ['user_id' => $user->id]);
+        $code = null;
+        Mail::assertSent(EmailVerificationCodeMail::class, function (EmailVerificationCodeMail $mail) use (&$code, $user): bool {
+            $code = $mail->code;
+
+            return $mail->hasTo($user->email);
+        });
+
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->post(route('email.verification.verify'), ['code' => $code])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertNotNull($user->fresh()->email_verified_at);
+    }
+
+    public function test_existing_pending_email_verification_can_still_be_completed(): void
+    {
+        Mail::fake();
+
+        $this->beginLegacyVerification('<script>alert("xss")</script>');
 
         $user = User::query()->where('email', 'nadia@example.test')->firstOrFail();
         $code = null;
@@ -131,12 +157,7 @@ class AuthControllerTest extends TestCase
     {
         Mail::fake();
 
-        $this->post(route('register.store'), [
-            'name' => 'Nadia Putri',
-            'email' => 'nadia@example.test',
-            'password' => 'secure-password',
-            'password_confirmation' => 'secure-password',
-        ]);
+        $this->beginLegacyVerification();
 
         $this->travel(61)->seconds();
         $this->from(route('email.verification.form'))
@@ -170,12 +191,7 @@ class AuthControllerTest extends TestCase
     {
         Mail::fake();
 
-        $this->post(route('register.store'), [
-            'name' => 'Nadia Putri',
-            'email' => 'nadia@example.test',
-            'password' => 'secure-password',
-            'password_confirmation' => 'secure-password',
-        ]);
+        $this->beginLegacyVerification();
 
         $this->from(route('email.verification.form'))
             ->post(route('email.verification.resend'))
@@ -189,12 +205,7 @@ class AuthControllerTest extends TestCase
     {
         Mail::fake();
 
-        $this->post(route('register.store'), [
-            'name' => 'Nadia Putri',
-            'email' => 'nadia@example.test',
-            'password' => 'secure-password',
-            'password_confirmation' => 'secure-password',
-        ]);
+        $this->beginLegacyVerification();
 
         $code = null;
         Mail::assertSent(EmailVerificationCodeMail::class, function (EmailVerificationCodeMail $mail) use (&$code): bool {
@@ -229,12 +240,7 @@ class AuthControllerTest extends TestCase
     {
         Mail::fake();
 
-        $this->post(route('register.store'), [
-            'name' => 'Nadia Putri',
-            'email' => 'nadia@example.test',
-            'password' => 'secure-password',
-            'password_confirmation' => 'secure-password',
-        ]);
+        $this->beginLegacyVerification();
 
         $code = null;
         Mail::assertSent(EmailVerificationCodeMail::class, function (EmailVerificationCodeMail $mail) use (&$code): bool {
@@ -252,8 +258,9 @@ class AuthControllerTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_login_redirects_unverified_user_to_email_verification(): void
+    public function test_login_sends_an_existing_unverified_user_to_email_verification(): void
     {
+        Mail::fake();
         $user = User::factory()->unverified()->create([
             'email' => 'unverified@example.test',
             'password' => 'secure-password',
@@ -265,10 +272,55 @@ class AuthControllerTest extends TestCase
         ])->assertRedirect(route('email.verification.form'));
 
         $this->assertGuest();
-        $this->assertSame(
-            $user->id,
-            session('email_verification_user_id'),
-        );
+        $this->assertSame($user->id, session('email_verification_user_id'));
+        Mail::assertSent(EmailVerificationCodeMail::class, fn (EmailVerificationCodeMail $mail): bool => $mail->hasTo($user->email));
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'secure-password',
+        ])->assertRedirect(route('email.verification.form'));
+        Mail::assertSent(EmailVerificationCodeMail::class, 1);
+    }
+
+    public function test_existing_unverified_session_must_verify_before_using_dashboard(): void
+    {
+        Mail::fake();
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->get(route('dashboard'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertRedirect(route('email.verification.form'))
+            ->assertSessionHas('email_verification_user_id', $user->id);
+
+        $this->assertGuest();
+        $this->get(route('email.verification.form'))->assertOk()->assertSee($user->email);
+        $this->post(route('email.verification.resend'))->assertRedirect();
+        Mail::assertSent(EmailVerificationCodeMail::class, fn (EmailVerificationCodeMail $mail): bool => $mail->hasTo($user->email));
+    }
+
+    public function test_existing_unverified_session_cannot_access_json_actions(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->postJson(route('agent.interact'), ['message' => 'Halo'])
+            ->assertForbidden()
+            ->assertJsonPath('verification_url', route('email.verification.form'));
+        $this->assertGuest();
+    }
+
+    public function test_failed_verification_email_does_not_log_in_new_user(): void
+    {
+        Mail::shouldReceive('to')->once()->andThrow(new TransportException('Delivery failed'));
+
+        $this->post(route('register.store'), [
+            'name' => 'Nadia Putri',
+            'email' => 'nadia@example.test',
+            'password' => 'secure-password',
+            'password_confirmation' => 'secure-password',
+        ])->assertRedirect(route('email.verification.form'))->assertSessionHas('error');
+
+        $user = User::query()->where('email', 'nadia@example.test')->firstOrFail();
+        $this->assertGuest();
+        $this->assertDatabaseMissing('email_verification_codes', ['user_id' => $user->id]);
     }
 
     public function test_registration_rejects_duplicate_email_and_mismatched_passwords(): void
@@ -324,6 +376,18 @@ class AuthControllerTest extends TestCase
             ->assertSee('Pusat Persetujuan')
             ->assertSee('Agent Execution Log')
             ->assertSee('Sesi ringan ini dapat membantu mengurangi waktu duduk');
+    }
+
+    private function beginLegacyVerification(string $name = 'Nadia Putri'): void
+    {
+        $user = User::factory()->unverified()->create([
+            'name' => $name,
+            'email' => 'nadia@example.test',
+        ]);
+
+        $this->withSession(['email_verification_user_id' => $user->id])
+            ->post(route('email.verification.resend'))
+            ->assertRedirect();
     }
 
     private function createReadyUser(): User

@@ -138,7 +138,7 @@
             function configureVitaVoice(utterance, voice) {
                 utterance.lang = voice.lang;
                 utterance.voice = voice;
-                utterance.rate = 0.82;
+                utterance.rate = 0.95;
                 utterance.pitch = 1.0;
                 utterance.volume = 0.95;
             }
@@ -264,8 +264,10 @@
                 if (!trimmedPrompt || isProcessing) return;
 
                 isProcessing = true;
+                let redirectingToVerification = false;
                 if (recognition && isListening) recognition.abort();
                 answer.textContent = 'VITA sedang memproses permintaan...';
+                if ('speechSynthesis' in window && soundEnabled) void waitForIndonesianVoice();
 
                 try {
                     const response = await fetch(form.action, {
@@ -281,6 +283,10 @@
                         }),
                     });
                     const result = await response.json();
+                    if (redirectToEmailVerification(response, result)) {
+                        redirectingToVerification = true;
+                        return;
+                    }
                     if (!response.ok) throw new Error(result.message || 'VITA belum dapat memproses permintaan.');
 
                     const reply = result.reply ?? result.response;
@@ -296,11 +302,11 @@
                 } catch (error) {
                     answer.textContent = error.message;
                 } finally {
-                    try {
-                        await refreshDynamicContainers();
-                    } catch (error) {
-                        console.error('Pembaruan tampilan VITA gagal.', error);
-                        showVitaNotification('Tampilan belum diperbarui. Periksa koneksi atau muat ulang halaman.', true);
+                    if (!redirectingToVerification) {
+                        refreshDynamicContainers().catch((error) => {
+                            console.error('Pembaruan tampilan VITA gagal.', error);
+                            showVitaNotification('Tampilan belum diperbarui. Periksa koneksi atau muat ulang halaman.', true);
+                        });
                     }
                     isProcessing = false;
                     resumeVoiceListening();
@@ -359,6 +365,7 @@
                         body: new FormData(personalizeForm),
                     });
                     const result = await response.json();
+                    if (redirectToEmailVerification(response, result)) return;
                     if (!response.ok || !result.redirect) {
                         throw new Error(result.message || 'Personalisasi belum berhasil dijalankan.');
                     }
@@ -397,15 +404,16 @@
                 }
 
                 const command = transcript.replace(wakePhrase, '').trim();
+                if (command) {
+                    sendPrompt(command, 'voice');
+                    return;
+                }
+
                 const greeting = `Halo ${userName}, ada yang bisa VITA bantu hari ini?`;
                 if (recognition && isListening) recognition.abort();
                 speak(greeting, () => {
-                    if (command) {
-                        sendPrompt(command, 'voice');
-                    } else {
-                        waitingForCommand = true;
-                        setVoiceStatus('Silakan ucapkan perintah Anda.');
-                    }
+                    waitingForCommand = true;
+                    setVoiceStatus('Silakan ucapkan perintah Anda.');
                 });
             }
 

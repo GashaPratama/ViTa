@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\WeeklySchedule;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +23,8 @@ class ActiveSchedule extends Model
         'category',
         'is_completed',
         'completed_at',
+        'missed_at',
+        'scheduled_at',
         'health_note',
     ];
 
@@ -30,6 +34,8 @@ class ActiveSchedule extends Model
             'duration_minutes' => 'integer',
             'is_completed' => 'boolean',
             'completed_at' => 'datetime',
+            'missed_at' => 'datetime',
+            'scheduled_at' => 'datetime',
             'health_note' => 'encrypted',
         ];
     }
@@ -40,7 +46,7 @@ class ActiveSchedule extends Model
         $query->where(function (Builder $query): void {
             $query->whereNotIn('category', ['gym', 'deep_work'])
                 ->orWhere(function (Builder $query): void {
-                    $query->where('is_completed', false)->whereNull('completed_at');
+                    $query->where('is_completed', false)->whereNull('completed_at')->whereNull('missed_at');
                 });
         });
     }
@@ -50,6 +56,14 @@ class ActiveSchedule extends Model
     {
         $query->where(function (Builder $query): void {
             $query->where('is_completed', true)->orWhereNotNull('completed_at');
+        });
+    }
+
+    #[Scope]
+    protected function archived(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->where('is_completed', true)->orWhereNotNull('completed_at')->orWhereNotNull('missed_at');
         });
     }
 
@@ -67,6 +81,26 @@ class ActiveSchedule extends Model
     {
         return $this->completed_at !== null
             && $this->completed_at->betweenIncluded(now()->startOfWeek(), now()->endOfWeek());
+    }
+
+    public function isMissedToday(): bool
+    {
+        $now = now(config('app.timezone'));
+
+        $occurrence = $this->plannedOccurrence();
+
+        return $occurrence->isSameDay($now) && $occurrence->lessThan($now);
+    }
+
+    public function plannedOccurrence(): CarbonImmutable
+    {
+        if ($this->scheduled_at !== null) {
+            return CarbonImmutable::instance($this->scheduled_at);
+        }
+
+        $reference = ($this->updated_at ?? $this->created_at)->copy()->startOfDay()->subSecond();
+
+        return WeeklySchedule::nextOccurrence($this->day_of_week, $this->start_time, $reference);
     }
 
     public function estimatedWorkValue(): ?int

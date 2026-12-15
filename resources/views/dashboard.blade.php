@@ -54,8 +54,12 @@
         .dash-event:last-child { padding-bottom: 0; }
         .dash-event-dot { z-index: 1; width: .7rem; height: .7rem; margin: .35rem auto; border: 2px solid #fff; border-radius: 50%; background: var(--event-color); box-shadow: 0 0 0 2px var(--event-color); }
         .dash-event-body { border: 1px solid #edf1f5; border-radius: 12px; background: #fafbfd; }
+        .dash-event-body.is-routine-past { opacity: .65; }
+        .dash-status-past { background: #e2e8f0; color: #475569; }
+        .dash-status-overdue { background: #fff7ed; color: #9a3412; }
+        .dash-status-done { background: #dcfce7; color: #166534; }
         .dash-tag { display: inline-block; color: var(--event-color); font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-        .dash-meal { border: 1px solid #edf1f5; border-radius: 12px; background: #fbfcfe; }
+        .dash-meal { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; border: 1px solid #edf1f5; border-radius: 12px; background: #fbfcfe; }
         .dash-insight { border-radius: 12px; background: #fff5f3; color: #9f2d25; }
         @media (prefers-reduced-motion: reduce) { .dash-kpi { transition: none; } }
     </style>
@@ -146,48 +150,59 @@
             </article></div>
             <div class="col-xl-7"><article class="dash-card p-4">
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
-                @if ($activeSchedules->isEmpty())
+                @if ($activeSchedules->isEmpty() && $completedToday->isEmpty())
                     <div class="text-center py-4"><div class="fs-1 text-secondary opacity-50"><i class="bi bi-calendar2-heart"></i></div><p class="text-secondary mt-2">Belum ada agenda disetujui untuk hari ini.</p><button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Bantu rancang jadwal hari ini dengan mempertimbangkan tugas, olahraga, dan waktu makan. Buat draf untuk persetujuan saya.">Minta VITA Rancang Jadwal Hari Ini</button></div>
                 @endif
-                @if ($timeline->isNotEmpty())
-                    <div class="dash-timeline">
+                <div class="{{ $timeline->isNotEmpty() ? 'dash-timeline' : '' }}" data-vita-timeline data-vita-auto-archive data-server-now="{{ $timelineNow->toIso8601String() }}" data-day-end="{{ $timelineNow->copy()->addDay()->startOfDay()->toIso8601String() }}">
                         @foreach ($timeline as $item)
                             @php
                                 $schedule = $item['schedule'];
                                 $eventColor = match($item['category']) { 'deep_work' => '#2563EB', 'gym' => '#E42313', default => '#10B981' };
                                 $eventLabel = match($item['category']) { 'deep_work' => 'Blok Kerja', 'gym' => 'Olahraga & Pemulihan', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
                             @endphp
-                            <div class="dash-event" style="--event-color: {{ $eventColor }}">
+                            <div class="dash-event" style="--event-color: {{ $eventColor }}" data-timeline-event data-start-at="{{ $item['starts_at']->toIso8601String() }}" data-manual="{{ $item['is_manual'] ? 'true' : 'false' }}" data-completed="{{ $item['is_completed'] ? 'true' : 'false' }}" @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed']) data-archive-at="{{ $item['starts_at']->toIso8601String() }}" @endif>
                                 <span class="small fw-bold pt-1">{{ $item['start_time'] }}</span><span class="dash-event-dot"></span>
-                                <div class="dash-event-body p-3"><span class="dash-tag">{{ $eventLabel }}</span><div class="d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
+                                <div class="dash-event-body p-3 {{ ! $item['is_manual'] && $item['is_past'] ? 'is-routine-past' : '' }}"><span class="dash-tag">{{ $eventLabel }}</span><div class="d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
                                     @if ($schedule)<div class="dash-subtle">{{ $schedule->duration_minutes }} menit @if ($schedule->focus_area) · Fokus: {{ $schedule->focus_area }} @endif @if ($schedule->location) · {{ $schedule->location }} @endif</div>@else<div class="dash-subtle">Waktu dari profil; durasi belum ditentukan.</div>@endif
                                 </div>
-                                @if ($schedule && $schedule->category === 'deep_work')
-                                    <form method="post" action="{{ route('schedules.complete', $schedule) }}">@csrf @method('PATCH')<button class="btn btn-sm btn-outline-primary" type="submit">Selesai</button></form>
-                                @elseif ($schedule && $schedule->category === 'gym')
-                                    <details><summary class="btn btn-sm btn-outline-primary">Selesai</summary><form method="post" action="{{ route('schedules.complete', $schedule) }}" class="mt-2">@csrf @method('PATCH')<label class="dash-subtle" for="dashboard-note-{{ $schedule->id }}">Catatan kondisi (opsional)</label><textarea class="form-control form-control-sm mt-1" id="dashboard-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea><p class="dash-subtle mt-1">Catatan dapat dikirim ke penyedia AI sebagai konteks VITA.</p><button class="btn btn-sm btn-primary" type="submit">Simpan &amp; selesaikan</button></form></details>
-                                @endif
+                                <div class="d-flex flex-wrap align-items-start gap-2">
+                                    <span data-timeline-status role="status" class="badge rounded-pill {{ $item['is_completed'] ? 'dash-status-done' : ($item['is_manual'] ? 'dash-status-overdue' : 'dash-status-past') }}" @if (! $item['is_completed'] && ! $item['is_past']) hidden @endif>{{ $item['is_completed'] ? 'Sudah dilakukan ✓' : ($item['is_manual'] ? 'Terlewat' : 'Sudah terlewat') }}</span>
+                                    @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed'])
+                                        <div data-timeline-actions @if ($item['is_past']) hidden @endif>
+                                            @if ($schedule->category === 'deep_work')
+                                                <form method="post" action="{{ route('schedules.complete', $schedule) }}" data-timeline-complete>@csrf @method('PATCH')<button class="btn btn-sm btn-outline-primary" type="submit">Selesai</button></form>
+                                            @else
+                                                <details><summary class="btn btn-sm btn-outline-primary">Selesai</summary><form method="post" action="{{ route('schedules.complete', $schedule) }}" class="mt-2" data-timeline-complete>@csrf @method('PATCH')<label class="dash-subtle" for="dashboard-note-{{ $schedule->id }}">Catatan kondisi (opsional)</label><textarea class="form-control form-control-sm mt-1" id="dashboard-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea><p class="dash-subtle mt-1">Catatan dapat dikirim ke penyedia AI sebagai konteks VITA.</p><button class="btn btn-sm btn-primary" type="submit">Simpan &amp; selesaikan</button></form></details>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
                                 </div></div>
                             </div>
                         @endforeach
-                    </div>
-                @endif
+                </div>
             </article></div>
         </section>
 
         <section class="row g-4">
             <div class="col-xl-6"><article class="dash-card p-4">
                 <div class="d-flex justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Nutrisi harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Menu Makan Hemat</h2><p class="dash-subtle mb-0">Rencana hari ini sesuai data VITA.</p></div><span class="dash-icon" style="--ring-color:#10B981"><i class="bi bi-basket2"></i></span></div>
-                <div class="row g-2">
+                <div class="d-flex flex-wrap gap-2">
                     @foreach ($mealTypes as $type => [$label, $icon])
                         @php($meal = $mealPlans->firstWhere('meal_type', $type))
-                        <div class="col-sm-4"><div class="dash-meal h-100 p-3"><div class="text-primary mb-2"><i class="bi {{ $icon }}"></i> <span class="small fw-bold">{{ $label }}</span></div>
-                            @if ($meal)<div class="small fw-bold">{{ $meal->menu_name }}</div><div class="dash-subtle mt-1">{{ $meal->calories }} kkal · Rp{{ number_format($meal->estimated_cost, 0, ',', '.') }}</div><div class="dash-subtle mt-2">{{ $meal->nutrition_notes ?: 'Catatan nutrisi belum tersedia.' }}</div>
-                            @else<div class="dash-subtle">Belum ada menu.</div>@endif
-                        </div></div>
+                        <div class="dash-meal p-3">
+                            <div class="text-primary mb-2"><i class="bi {{ $icon }}"></i> <span class="small fw-bold">{{ $label }}</span></div>
+                            @if ($meal)
+                                <div class="small fw-bold">{{ $meal->menu_name }}</div>
+                                <div class="dash-subtle d-flex flex-wrap column-gap-2 mt-1"><span>{{ $meal->calories }} kkal</span><span>Rp{{ number_format($meal->estimated_cost, 0, ',', '.') }}</span></div>
+                                <div class="dash-subtle mt-2">{{ $meal->nutrition_notes ?: 'Catatan nutrisi belum tersedia.' }}</div>
+                            @else
+                                <div class="dash-subtle">Belum ada menu.</div>
+                            @endif
+                        </div>
                     @endforeach
                 </div>
-                <div class="d-flex justify-content-between gap-2 border-top mt-3 pt-3 small"><span class="text-secondary">Total · {{ $mealTotalCalories }} kkal</span><strong>Rp{{ number_format($mealTotalCost, 0, ',', '.') }}</strong></div>
+                <div class="d-flex flex-wrap justify-content-between gap-2 border-top mt-3 pt-3 small"><span class="text-secondary">Total · {{ $mealTotalCalories }} kkal</span><strong>Rp{{ number_format($mealTotalCost, 0, ',', '.') }}</strong></div>
                 @if ($dailyFoodBudget > 0)<div class="dash-subtle mt-1">Anggaran harian Rp{{ number_format($dailyFoodBudget, 0, ',', '.') }}{{ $mealTotalCost > $dailyFoodBudget ? ' · Melebihi anggaran' : '' }}</div>@endif
                 @if ($mealPlans->isEmpty())<button class="btn btn-sm btn-outline-primary mt-3" type="button" data-vita-prompt="Buat rencana makan hari ini yang sesuai anggaran harian saya.">Susun menu via VITA</button>@endif
             </article></div>

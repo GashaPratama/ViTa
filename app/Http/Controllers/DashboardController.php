@@ -11,7 +11,8 @@ class DashboardController extends Controller
     public function index(Request $request, WorkBalanceMetrics $metrics): View
     {
         $user = $request->user();
-        $today = now()->format('l');
+        $currentTime = now(config('app.timezone'));
+        $today = $currentTime->format('l');
         $profile = $user->healthProfile()->first();
         $assessment = $user->healthAssessments()->latest()->first();
         $mealPlans = $user->mealPlans()
@@ -42,8 +43,20 @@ class DashboardController extends Controller
             ->where('is_completed', false)
             ->where('day_of_week', $today)
             ->orderBy('start_time')
+            ->get()
+            ->filter(fn ($schedule) => ! in_array($schedule->category, ['gym', 'deep_work'], true)
+                || $schedule->plannedOccurrence()->isSameDay($currentTime))
+            ->values();
+        $completedToday = $user->activeSchedules()
+            ->whereIn('category', ['gym', 'deep_work'])
+            ->archived()
+            ->where('day_of_week', $today)
+            ->where(function ($query) use ($currentTime): void {
+                $range = [$currentTime->copy()->startOfDay(), $currentTime->copy()->endOfDay()];
+                $query->whereBetween('completed_at', $range)->orWhereBetween('missed_at', $range);
+            })
             ->get();
-        $timeline = $activeSchedules->map(fn ($schedule) => [
+        $timeline = $activeSchedules->concat($completedToday)->map(fn ($schedule) => [
             'start_time' => substr($schedule->start_time, 0, 5),
             'category' => $schedule->category,
             'title' => $schedule->title,
@@ -57,7 +70,20 @@ class DashboardController extends Controller
                 }
             }
         }
-        $timeline = $timeline->sortBy('start_time')->values();
+        $timeline = $timeline->map(function (array $item) use ($currentTime): array {
+            $start = $currentTime->copy()->startOfDay()->setTimeFromTimeString($item['start_time']);
+            $schedule = $item['schedule'];
+            $isManual = $schedule !== null && in_array($schedule->category, ['gym', 'deep_work'], true);
+
+            return [
+                ...$item,
+                'starts_at' => $start,
+                'is_past' => $start->lessThan($currentTime),
+                'is_manual' => $isManual,
+                'is_completed' => $isManual && ($schedule->is_completed || $schedule->completed_at !== null),
+                'is_missed' => $isManual && $schedule->missed_at !== null,
+            ];
+        })->sortBy('start_time')->values();
 
         $minutes = array_fill(0, 1440, null);
         foreach ($activeSchedules as $schedule) {
@@ -86,6 +112,8 @@ class DashboardController extends Controller
             'activeSchedules' => $activeSchedules,
             'priorityTasks' => $priorityTasks,
             'timeline' => $timeline,
+            'timelineNow' => $currentTime,
+            'completedToday' => $completedToday,
             'chartMinutes' => $chartMinutes,
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,

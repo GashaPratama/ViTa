@@ -16,7 +16,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class AuthController extends Controller
 {
-    private const VERIFICATION_USER_SESSION_KEY = 'email_verification_user_id';
+    public const VERIFICATION_USER_SESSION_KEY = 'email_verification_user_id';
 
     public function landing(): View|RedirectResponse
     {
@@ -67,10 +67,21 @@ class AuthController extends Controller
         if ($user->email_verified_at === null) {
             $request->session()->regenerate();
             $request->session()->put(self::VERIFICATION_USER_SESSION_KEY, $user->id);
+            $verification = DB::table('email_verification_codes')->where('user_id', $user->id)->first();
 
-            return redirect()
-                ->route('email.verification.form')
-                ->with('status', 'Verifikasi email terlebih dahulu sebelum masuk ke VITA.');
+            if (! $verification || now()->greaterThanOrEqualTo($verification->expires_at)) {
+                $emailSent = $this->sendVerificationCode($user);
+
+                return redirect()->route('email.verification.form')->with(
+                    $emailSent ? 'status' : 'error',
+                    $emailSent
+                        ? 'Kode verifikasi telah dikirim ke alamat email Anda.'
+                        : 'Email tidak dapat dikirim saat ini. Periksa konfigurasi email lalu coba kirim ulang kode.',
+                );
+            }
+
+            return redirect()->route('email.verification.form')
+                ->with('status', 'Masukkan kode yang telah dikirim atau minta kode baru.');
         }
 
         Auth::login($user, $request->boolean('remember'));
@@ -113,14 +124,12 @@ class AuthController extends Controller
         $request->session()->put(self::VERIFICATION_USER_SESSION_KEY, $user->id);
         $emailSent = $this->sendVerificationCode($user);
 
-        return redirect()
-            ->route('email.verification.form')
-            ->with(
-                $emailSent ? 'status' : 'error',
-                $emailSent
-                    ? 'Kode verifikasi telah dikirim ke alamat email Anda.'
-                    : 'Email tidak dapat dikirim saat ini. Periksa konfigurasi email lalu coba kirim ulang kode.',
-            );
+        return redirect()->route('email.verification.form')->with(
+            $emailSent ? 'status' : 'error',
+            $emailSent
+                ? 'Kode verifikasi telah dikirim ke alamat email Anda.'
+                : 'Email tidak dapat dikirim saat ini. Periksa konfigurasi email lalu coba kirim ulang kode.',
+        );
     }
 
     public function showEmailVerificationForm(Request $request): View|RedirectResponse
