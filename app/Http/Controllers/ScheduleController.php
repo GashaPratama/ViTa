@@ -12,7 +12,7 @@ class ScheduleController extends Controller
     {
         $user = $request->user();
         $tasks = $user->workTasks()
-            ->whereDoesntHave('recommendations', fn ($query) => $query->whereIn('status', ['pending', 'approved']))
+            ->where('status', 'completed')
             ->orderByDeadline()
             ->orderByDesc('id')
             ->get();

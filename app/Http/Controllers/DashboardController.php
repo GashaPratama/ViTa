@@ -38,7 +38,7 @@ class DashboardController extends Controller
         $mealTotalCost = (int) $mealPlans->sum('estimated_cost');
         $dailyFoodBudget = (int) ($profile?->daily_food_budget ?? 0);
         $priorityTasks = $user->workTasks()
-            ->whereIn('status', ['pending', 'scheduled'])
+            ->where('status', 'scheduled')
             ->withCount(['recommendations as pending_recommendations_count' => fn ($query) => $query
                 ->where('user_id', $user->id)->where('status', 'pending')])
             ->orderByDeadline()
