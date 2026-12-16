@@ -16,19 +16,23 @@
             ['title' => 'Efisiensi Anggaran Makan', 'value' => $dailyFoodBudget > 0 ? 'Rp'.number_format($mealTotalCost, 0, ',', '.').' / Rp'.number_format($dailyFoodBudget, 0, ',', '.') : 'Belum ada anggaran', 'caption' => $mealPlans->isEmpty() ? 'Belum ada menu hari ini.' : 'Estimasi menu terhadap anggaran.', 'percent' => $budgetPercent, 'color' => '#10B981', 'icon' => 'bi-wallet2'],
             ['title' => 'Pemulihan Fisik', 'value' => $completedSportCount.' / '.$sportPlanCount.' sesi', 'caption' => 'Selesai minggu ini / selesai + aktif.', 'percent' => $sportPercent, 'color' => '#F59E0B', 'icon' => 'bi-heart-pulse'],
         ];
-        $chartTotal = $chartMinutes['work'] + $chartMinutes['profile_work'] + $chartMinutes['sport'] + $chartMinutes['rest'];
-        $chartSegments = [
-            ['Deep Work / Tugas Terjadwal', '#1E293B', $chartMinutes['work']],
-            ['Jam Kerja Layar (Profil)', '#3B82F6', $chartMinutes['profile_work']],
-            ['Olahraga & Pemulihan', '#E42313', $chartMinutes['sport']],
-            ['Tidur, Istirahat & Makan', '#10B981', $chartMinutes['rest']],
-            ['Waktu Luang / Transisi', '#E2E8F0', $chartMinutes['unallocated']],
+        $formatDuration = static fn (int $minutes): string => intdiv($minutes, 60).'j '.($minutes % 60).'m';
+        $chartTotal = 1440 - $unallocatedMinutes;
+        $chartLabels = [
+            'Tugas Terjadwal (Dalam Jam Kerja)',
+            'Sisa Jam Kerja',
+            'Tugas di Luar Jam Kerja',
+            'Olahraga & Pemulihan',
+            'Tidur',
+            'Istirahat Makan',
+            'Waktu Luang / Transisi',
         ];
     @endphp
     <style>
         .dash { --dash-muted: #64748b; color: #1e293b; }
         .dash .dash-card { height: 100%; background: #fff; border: 1px solid #e8edf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(30,41,59,.045); }
-        .dash .dash-allocation-card, .dash .dash-timeline-card { height: 600px; min-height: 0; }
+        .dash-schedule-row > [class*="col-"] { display: flex; }
+        .dash .dash-allocation-card, .dash .dash-timeline-card { width: 100%; height: 100%; min-height: 600px; }
         .dash .dash-allocation-card { display: flex; flex-direction: column; padding: 1.25rem !important; }
         .dash-allocation-card .dash-chart { width: min(160px, 100%); margin: .35rem auto; }
         .dash-allocation-card .dash-legend-row { min-height: 1.45rem; font-size: .72rem; line-height: 1.25; }
@@ -76,7 +80,7 @@
         .dash-insight { border-radius: 12px; background: #fff5f3; color: #9f2d25; }
         @media (prefers-reduced-motion: reduce) { .dash-kpi { transition: none; } }
         @media (max-width: 1199.98px) {
-            .dash .dash-allocation-card, .dash .dash-timeline-card { height: auto; }
+            .dash .dash-allocation-card, .dash .dash-timeline-card { height: auto; min-height: 0; }
             .dash-timeline-scroll { max-height: 460px; }
         }
     </style>
@@ -149,19 +153,23 @@
             @endforeach
         </section>
 
-        <section class="row g-4 mb-4 align-items-start">
+        <section class="dash-schedule-row row g-4 mb-4 align-items-stretch">
             <div class="col-xl-5"><article class="dash-card dash-allocation-card p-4">
                 <div class="dash-eyebrow">Gambaran harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Alokasi Waktu &amp; Energi Harian</h2>
                 <p class="dash-subtle mb-3">Agenda aktif, jam tidur, dan tiga waktu makan hari ini; menit yang bertabrakan dihitung satu kali.</p>
                 <div class="dash-chart">
-                    <canvas id="vita-allocation-chart" role="img" aria-label="Alokasi waktu hari ini; rincian tersedia pada legenda di bawah." data-values="{{ implode(',', array_values($chartMinutes)) }}"></canvas>
+                    <canvas id="vita-allocation-chart" role="img" aria-label="Alokasi waktu hari ini; rincian tersedia pada legenda di bawah." data-values="{{ implode(',', array_values($chartMinutes)) }}" data-chart-labels='{{ json_encode($chartLabels) }}'></canvas>
                     <div class="dash-chart-center"><strong>{{ number_format($chartTotal / 60, 1, ',', '.') }}<small class="fs-6"> jam</small></strong><span class="dash-subtle">dialokasikan</span></div>
                 </div>
                 <div id="vita-chart-error" class="alert alert-warning small mt-3 mb-0" role="status" hidden>Grafik tidak tersedia; rincian waktu tetap terlihat di bawah.</div>
                 <div class="d-grid gap-1 mt-2">
-                    @foreach ($chartSegments as [$label, $color, $value])
-                        <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background: {{ $color }}"></span><span class="flex-grow-1 text-truncate" data-chart-label>{{ $label }}</span><strong class="text-dark text-nowrap">{{ intdiv($value, 60) }}j {{ $value % 60 }}m</strong></div>
-                    @endforeach
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#3B82F6"></span><span class="flex-grow-1">Jam Kerja (Profil)</span><strong class="text-dark text-nowrap">{{ $formatDuration($workHoursTotalMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle ps-3"><span class="dash-dot" style="background:#1E293B"></span><span class="flex-grow-1"><span class="me-1">↳</span>Tugas Terjadwal (Dalam Jam Kerja)</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledInWorkMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#F59E0B"></span><span class="flex-grow-1">Tugas di Luar Jam Kerja</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledOutsideWorkMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E42313"></span><span class="flex-grow-1">Olahraga &amp; Pemulihan</span><strong class="text-dark text-nowrap">{{ $formatDuration($recoveryMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#0D9488"></span><span class="flex-grow-1">Tidur</span><strong class="text-dark text-nowrap">{{ $formatDuration($sleepMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#10B981"></span><span class="flex-grow-1">Istirahat Makan</span><strong class="text-dark text-nowrap">{{ $formatDuration($mealMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E2E8F0"></span><span class="flex-grow-1">Waktu Luang / Transisi</span><strong class="text-dark text-nowrap">{{ $formatDuration($unallocatedMinutes) }}</strong></div>
                 </div>
             </article></div>
             <div class="col-xl-7"><article class="dash-card dash-timeline-card p-4">

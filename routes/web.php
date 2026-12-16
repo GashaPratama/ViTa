@@ -81,4 +81,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/agent/daily-meal-plan', [AgentController::class, 'dailyMealPlan'])
         ->middleware('throttle:10,1')
         ->name('agent.daily-meal-plan');
+    Route::post('/vita/burnout-override', [AgentController::class, 'burnoutOverride'])
+        ->middleware('throttle:10,1')
+        ->name('vita.burnout-override');
 });

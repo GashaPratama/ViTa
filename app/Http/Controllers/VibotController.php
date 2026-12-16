@@ -111,6 +111,7 @@ class VibotController extends Controller
                 'created_at' => $assistantMessage->created_at?->toIso8601String(),
             ],
             'user_message_id' => $userMessage->id,
+            'burnout_shield_prompt' => $result['burnout_shield_prompt'],
         ]);
     }
 

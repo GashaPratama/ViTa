@@ -91,73 +91,86 @@ class DashboardController extends Controller
             ];
         })->sortBy('start_time')->values();
 
-        $minutes = array_fill(0, 1440, null);
-        foreach ($activeSchedules as $schedule) {
-            [$hour, $minute] = array_map('intval', explode(':', substr($schedule->start_time, 0, 5)));
-            $start = $hour * 60 + $minute;
-            $category = match ($schedule->category) {
-                'deep_work' => 'work',
-                'gym' => 'sport',
-                default => 'rest',
-            };
-            for ($i = $start; $i < min(1440, $start + $schedule->duration_minutes); $i++) {
-                $minutes[$i] ??= $category;
+        $workProfileMask = array_fill(0, 1440, false);
+        $deepWorkMask = array_fill(0, 1440, false);
+        $outsideWorkMask = array_fill(0, 1440, false);
+        $recoveryMask = array_fill(0, 1440, false);
+        $sleepMask = array_fill(0, 1440, false);
+        $mealMask = array_fill(0, 1440, false);
+        $isProfileWorkDay = $profile !== null
+            && in_array($currentTime->format('D'), $profile->effectiveWorkDays(), true);
+
+        if ($isProfileWorkDay) {
+            [$screenStartHour, $screenStartMinute] = array_map('intval', explode(':', substr($profile->screen_start, 0, 5)));
+            [$screenEndHour, $screenEndMinute] = array_map('intval', explode(':', substr($profile->screen_end, 0, 5)));
+            $screenStart = ($screenStartHour * 60) + $screenStartMinute;
+            $screenEnd = ($screenEndHour * 60) + $screenEndMinute;
+            for ($offset = 0; $offset < ($screenEnd > $screenStart ? $screenEnd - $screenStart : (1440 - $screenStart) + $screenEnd); $offset++) {
+                $workProfileMask[($screenStart + $offset) % 1440] = true;
             }
         }
-        if ($profile !== null) {
-            foreach (['breakfast_time', 'lunch_time', 'dinner_time'] as $mealTimeField) {
-                [$hour, $minute] = array_map('intval', explode(':', substr($profile->{$mealTimeField}, 0, 5)));
-                $start = ($hour * 60) + $minute;
-                for ($i = $start; $i < min(1440, $start + self::MEAL_SLOT_MINUTES); $i++) {
-                    $minutes[$i] ??= 'meal';
+
+        $allocationSchedules = $activeSchedules->concat($completedToday)->unique('id')->values();
+        foreach ($allocationSchedules as $schedule) {
+            [$hour, $minute] = array_map('intval', explode(':', substr($schedule->start_time, 0, 5)));
+            $start = ($hour * 60) + $minute;
+            for ($offset = 0; $offset < $schedule->duration_minutes; $offset++) {
+                $index = ($start + $offset) % 1440;
+                if ($schedule->category === 'deep_work') {
+                    if ($workProfileMask[$index]) {
+                        $deepWorkMask[$index] = true;
+                    } else {
+                        $outsideWorkMask[$index] = true;
+                    }
+                } elseif (in_array($schedule->category, ['gym', 'eye_break'], true)) {
+                    $recoveryMask[$index] = true;
                 }
             }
+        }
 
+        if ($profile !== null) {
             [$sleepHour, $sleepMinute] = array_map('intval', explode(':', substr($profile->sleep_time, 0, 5)));
             [$wakeHour, $wakeMinute] = array_map('intval', explode(':', substr($profile->wake_time, 0, 5)));
             $sleepStart = ($sleepHour * 60) + $sleepMinute;
             $wakeStart = ($wakeHour * 60) + $wakeMinute;
-            if ($sleepStart < $wakeStart) {
-                for ($i = $sleepStart; $i < $wakeStart; $i++) {
-                    $minutes[$i] ??= 'sleep';
-                }
-            } elseif ($sleepStart > $wakeStart) {
-                for ($i = $sleepStart; $i < 1440; $i++) {
-                    $minutes[$i] ??= 'sleep';
-                }
-                for ($i = 0; $i < $wakeStart; $i++) {
-                    $minutes[$i] ??= 'sleep';
+            $sleepDuration = $sleepStart < $wakeStart ? $wakeStart - $sleepStart : (1440 - $sleepStart) + $wakeStart;
+            for ($offset = 0; $offset < $sleepDuration; $offset++) {
+                $sleepMask[($sleepStart + $offset) % 1440] = true;
+            }
+            foreach (['breakfast_time', 'lunch_time', 'dinner_time'] as $mealTimeField) {
+                [$mealHour, $mealMinute] = array_map('intval', explode(':', substr($profile->{$mealTimeField}, 0, 5)));
+                $mealStart = ($mealHour * 60) + $mealMinute;
+                for ($offset = 0; $offset < self::MEAL_SLOT_MINUTES; $offset++) {
+                    $mealMask[($mealStart + $offset) % 1440] = true;
                 }
             }
+        }
 
-            $isProfileWorkDay = in_array($currentTime->format('D'), $profile->effectiveWorkDays(), true);
-            if ($isProfileWorkDay) {
-                [$screenStartHour, $screenStartMinute] = array_map('intval', explode(':', substr($profile->screen_start, 0, 5)));
-                [$screenEndHour, $screenEndMinute] = array_map('intval', explode(':', substr($profile->screen_end, 0, 5)));
-                $screenStart = ($screenStartHour * 60) + $screenStartMinute;
-                $screenEnd = ($screenEndHour * 60) + $screenEndMinute;
-                if ($screenStart < $screenEnd) {
-                    for ($i = $screenStart; $i < $screenEnd; $i++) {
-                        $minutes[$i] ??= 'profile_work';
-                    }
-                } elseif ($screenStart > $screenEnd) {
-                    for ($i = $screenStart; $i < 1440; $i++) {
-                        $minutes[$i] ??= 'profile_work';
-                    }
-                    for ($i = 0; $i < $screenEnd; $i++) {
-                        $minutes[$i] ??= 'profile_work';
-                    }
-                }
-            }
-        }
-        $chartMinutes = ['work' => 0, 'profile_work' => 0, 'sport' => 0, 'rest' => 0, 'unallocated' => 0];
-        foreach ($minutes as $category) {
-            if (in_array($category, ['sleep', 'meal'], true)) {
-                $chartMinutes['rest']++;
-            } else {
-                $chartMinutes[$category ?? 'unallocated']++;
-            }
-        }
+        $workHoursTotalMinutes = count(array_filter($workProfileMask));
+        $scheduledInWorkMinutes = count(array_filter($deepWorkMask));
+        $workHoursRemainingMinutes = max(0, $workHoursTotalMinutes - $scheduledInWorkMinutes);
+        $scheduledOutsideWorkMinutes = count(array_filter($outsideWorkMask));
+        $recoveryMinutes = count(array_filter($recoveryMask));
+        $sleepMinutes = count(array_filter($sleepMask));
+        $mealMinutes = count(array_filter($mealMask));
+
+        $unallocatedMinutes = max(0, 1440 - (
+            $scheduledInWorkMinutes
+            + $workHoursRemainingMinutes
+            + $scheduledOutsideWorkMinutes
+            + $recoveryMinutes
+            + $sleepMinutes
+            + $mealMinutes
+        ));
+        $chartMinutes = [
+            'scheduled_in' => $scheduledInWorkMinutes,
+            'profile_work' => $workHoursRemainingMinutes,
+            'outside_work' => $scheduledOutsideWorkMinutes,
+            'recovery' => $recoveryMinutes,
+            'sleep' => $sleepMinutes,
+            'meal' => $mealMinutes,
+            'unallocated' => $unallocatedMinutes,
+        ];
         $completedSportCount = $user->activeSchedules()->where('category', 'gym')->finished()
             ->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
         $sportPlanCount = $completedSportCount + $user->activeSchedules()->where('category', 'gym')->unfinished()->count();
@@ -171,6 +184,14 @@ class DashboardController extends Controller
             'timelineNow' => $currentTime,
             'completedToday' => $completedToday,
             'chartMinutes' => $chartMinutes,
+            'workHoursTotalMinutes' => $workHoursTotalMinutes,
+            'workHoursRemainingMinutes' => $workHoursRemainingMinutes,
+            'scheduledInWorkMinutes' => $scheduledInWorkMinutes,
+            'scheduledOutsideWorkMinutes' => $scheduledOutsideWorkMinutes,
+            'recoveryMinutes' => $recoveryMinutes,
+            'sleepMinutes' => $sleepMinutes,
+            'mealMinutes' => $mealMinutes,
+            'unallocatedMinutes' => $unallocatedMinutes,
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,
             ...$metrics->forUser($user),

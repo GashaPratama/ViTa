@@ -103,7 +103,7 @@ class VitaAgentService
      * Run an OpenAI tool-calling interaction and persist its audit log.
      *
      * @param  list<array{role: 'user'|'assistant', content: string}>  $history
-     * @return array{response: string, tools_called: list<string>, refresh: bool, sport_draft_interaction: bool, active_schedule_updated: bool}
+     * @return array{response: string, tools_called: list<string>, refresh: bool, sport_draft_interaction: bool, active_schedule_updated: bool, burnout_shield_prompt: array<string, mixed>|null}
      */
     public function interact(
         User $user,
@@ -115,6 +115,7 @@ class VitaAgentService
         $calledTools = [];
         $toolCallsForLog = [];
         $pendingSportRecommendationId = null;
+        $burnoutShieldPrompt = null;
         $userStatements = array_column(array_filter($history, fn (array $message): bool => $message['role'] === 'user'), 'content');
         $userStatements[] = $prompt;
 
@@ -153,6 +154,8 @@ class VitaAgentService
             $systemPrompt .= ' Deteksi bentrok secara realistis: waktu makan profil berdurasi 15 menit, bukan satu jam. Jika tool mengembalikan status conflict, jelaskan agenda dan jam yang bertabrakan, lalu tawarkan tetap membuat slot yang diminta bila agenda tersebut wajib atau tetap, atau menggeser agenda fleksibel. Jika pengguna mengonfirmasi dengan "gpp", "tidak apa-apa", "tetap buat", "lanjutkan saja", atau menyatakan kuliah/jadwal wajib tidak dapat digeser, panggil ulang tool yang sama dengan force_override=true dan jelaskan konfirmasi beserta mitigasinya di ai_reasoning.';
             $systemPrompt .= ' Untuk perintah menyelesaikan, memundurkan/menggeser (reschedule), atau membatalkan jadwal aktif, cocokkan nama, kategori, hari, dan jam dengan daftar jadwal_aktif di konteks. Gunakan langsung complete_active_schedule, reschedule_active_schedule, atau cancel_active_schedule dengan schedule_id yang tepat; jika ada beberapa jadwal mirip, tanyakan jadwal mana. Setelah berhasil, jawab singkat 1–2 kalimat.';
             $systemPrompt .= ' Klasifikasi aktivitas dengan ketat: belajar, kuliah, coding, tugas, proyek, rapat, dan kegiatan akademik/pekerjaan WAJIB menggunakan draft_work_schedule. draft_gym_schedule hanya untuk aktivitas fisik atau pemulihan tubuh; jangan memasukkan judul akademik/pekerjaan ke kategori olahraga meskipun pengguna meminta blok waktu pada hari yang sama.';
+            $systemPrompt .= ' Aktifkan Burnout Shield untuk draft_work_schedule: cek hari kerja, jam layar profil, dan fatigue_score terbaru. Jika tool mengembalikan status burnout_shield_warning, jelaskan peringatannya dengan empatik dan tegas, tawarkan pindah ke hari/jam kerja aktif terdekat, lalu tanyakan apakah pengguna tetap ingin memaksakan jadwal karena mendesak. Hanya setelah konfirmasi eksplisit panggil ulang dengan force_override=true; alat juga akan menambahkan jeda pemulihan 15 menit setelah kerja.';
+            $systemPrompt .= ' Ketika tool mengembalikan burnout_shield_prompt, balasan AI harus hanya satu kalimat pengantar: jadwal perlu dikonfirmasi melalui jendela peringatan Burnout Shield. Jangan mengulang seluruh detail karena popup akan menampilkannya.';
             if ($triggerSource === 'voice') {
                 $systemPrompt .= ' Khusus suara, pilih frasa terpendek yang tetap jelas.';
             }
@@ -234,6 +237,7 @@ class VitaAgentService
                         'refresh' => $requiresRefresh,
                         'sport_draft_interaction' => $pendingSportRecommendationId !== null,
                         'active_schedule_updated' => $activeScheduleUpdated,
+                        'burnout_shield_prompt' => $burnoutShieldPrompt,
                     ];
                 }
 
@@ -271,8 +275,11 @@ class VitaAgentService
                             ['active', 'completed', 'cancelled'],
                             true,
                         );
+                        if (($toolResult['status'] ?? null) === 'burnout_shield_warning') {
+                            $burnoutShieldPrompt = $toolResult['burnout_shield_prompt'] ?? null;
+                        }
                         $requiresRefresh = $requiresRefresh || (! array_key_exists('error', $toolResult)
-                            && ($toolResult['status'] ?? null) !== 'conflict'
+                            && ! in_array($toolResult['status'] ?? null, ['conflict', 'burnout_shield_warning'], true)
                             && in_array($toolName, [
                                 'calculate_health_and_fatigue_metrics',
                                 'generate_budget_meal_plan',
@@ -707,7 +714,7 @@ class VitaAgentService
                 'type' => 'function',
                 'function' => [
                     'name' => 'draft_work_schedule',
-                    'description' => 'Buat draf kerja atau kuliah pending untuk satu atau beberapa hari. Untuk setiap hari/tiap hari, days wajib berisi Mon sampai Sun dalam satu pemanggilan. Berikan work_task_id untuk tugas yang ada atau title untuk tugas baru. Durasi dan prioritas yang tidak diketahui menggunakan nilai awal; pertimbangkan deadline, kelelahan digital, jadwal dan jam makan.',
+                    'description' => 'Buat draf kerja atau kuliah pending untuk satu atau beberapa hari. Tool menjalankan Burnout Shield berdasarkan hari kerja, jam layar, dan fatigue_score. Peringatan harus dikonfirmasi sebelum force_override; override otomatis menambahkan jeda pemulihan 15 menit. Untuk setiap hari/tiap hari, days wajib berisi Mon sampai Sun dalam satu pemanggilan. Berikan work_task_id atau title.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -1160,12 +1167,42 @@ class VitaAgentService
     }
 
     /**
-     * @param  array<string, mixed>  $arguments
-     * @param  list<string>  $userStatements
+     * @param  array<string, mixed>  $schedule
      * @return array<string, mixed>
      */
-    private function draftSchedule(User $user, array $arguments, string $category, array $userStatements = [], bool $isInitialPersonalization = false): array
+    public function resolveBurnoutShield(User $user, array $schedule, string $mode): array
     {
+        $isSuggested = $mode === 'suggested';
+        $day = $isSuggested ? $schedule['suggested_day'] : $schedule['day_of_week'];
+        $startTime = $isSuggested ? $schedule['suggested_time'] : $schedule['start_time'];
+
+        return $this->draftSchedule(
+            $user,
+            [
+                'title' => $schedule['title'],
+                'days' => [$day],
+                'start_time' => $startTime,
+                'duration_minutes' => $schedule['duration_minutes'],
+                'priority' => 'high',
+                'ai_reasoning' => $isSuggested
+                    ? 'Jadwal dipindahkan ke slot jam kerja normal yang disarankan Burnout Shield.'
+                    : 'Jadwal dipertahankan di luar pola kerja atas konfirmasi langsung pengguna karena dianggap mendesak.',
+                'force_override' => true,
+            ],
+            'deep_work',
+            ['Lanjutkan karena jadwal ini mendesak.'],
+            bypassBurnoutShieldWarning: $isSuggested,
+        );
+    }
+
+    private function draftSchedule(
+        User $user,
+        array $arguments,
+        string $category,
+        array $userStatements = [],
+        bool $isInitialPersonalization = false,
+        bool $bypassBurnoutShieldWarning = false,
+    ): array {
         $arguments = $this->normalizeScheduleArguments($arguments);
         $defaultDuration = $category === 'deep_work' && ! isset($arguments['duration_minutes']);
         $defaultPriority = $category === 'deep_work' && ! isset($arguments['priority']);
@@ -1225,7 +1262,7 @@ class VitaAgentService
             }
         }
         $confirmedOverride = preg_match(
-            '/\b(gpp|gapapa|gak\s*masalah|ga\s+masalah|nggak\s+masalah|tidak\s+masalah|ga\s*papa|nggak\s*papa|tidak\s+apa(?:-|\s+)apa|tetap\s+buat|lanjutkan\s+saja|tidak\s+bisa\s+digeser|tidak\s+dapat\s+digeser|jadwal\s+wajib|wajib|(?:kuliah|meeting)\s+(?:bersifat\s+)?tetap)\b/iu',
+            '/\b(gpp|gapapa|gak\s*masalah|ga\s+masalah|nggak\s+masalah|tidak\s+masalah|ga\s*papa|nggak\s*papa|tidak\s+apa(?:-|\s+)apa|tetap\s+buat|lembur\s+hari\s+ini|lanjutkan|tidak\s+bisa\s+digeser|tidak\s+dapat\s+digeser|jadwal\s+wajib|wajib|(?:kuliah|meeting)\s+(?:bersifat\s+)?tetap)\b/iu',
             $latestStatement,
         ) === 1;
         $forceOverrideRequested = (bool) ($validated['force_override'] ?? false);
@@ -1246,13 +1283,71 @@ class VitaAgentService
 
         $this->assertSportDetailsWereProvided($validated, $userStatements);
 
-        return DB::transaction(function () use ($user, $validated, $category, $defaultDuration, $defaultPriority, $forceOverride): array {
+        return DB::transaction(function () use ($user, $validated, $category, $defaultDuration, $defaultPriority, $forceOverride, $bypassBurnoutShieldWarning): array {
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $profile = $user->healthProfile()->first();
             if ($profile === null) {
                 throw ValidationException::withMessages([
                     'profile' => 'Lengkapi profil kesehatan agar waktu makan dan istirahat dapat diperiksa.',
                 ]);
+            }
+            $burnoutWarnings = $category === 'deep_work'
+                ? $this->evaluateBurnoutShield(
+                    $profile,
+                    $user->healthAssessments()->latest()->value('fatigue_score'),
+                    $validated['days'],
+                    $validated['start_time'],
+                    $validated['duration_minutes'],
+                )
+                : [];
+            if ($bypassBurnoutShieldWarning) {
+                $burnoutWarnings = [];
+            }
+            if ($burnoutWarnings !== [] && ! $forceOverride) {
+                $suggestedSlot = $this->suggestWorkSlot($profile, $validated['days'], $validated['duration_minutes']);
+                $fullDaysByCode = [
+                    'Mon' => 'Monday',
+                    'Tue' => 'Tuesday',
+                    'Wed' => 'Wednesday',
+                    'Thu' => 'Thursday',
+                    'Fri' => 'Friday',
+                    'Sat' => 'Saturday',
+                    'Sun' => 'Sunday',
+                ];
+                $warningDayCode = collect($burnoutWarnings)->firstWhere('type', 'outside_screen_time')
+                    ?? collect($burnoutWarnings)->firstWhere('type', 'day_off');
+                $warningDay = $fullDaysByCode[$warningDayCode['day'] ?? null] ?? ($validated['days'][0] ?? 'Monday');
+                $requestedTitle = $validated['title'] ?? $validated['workout_type'] ?? null;
+                if ($requestedTitle === null && isset($validated['work_task_id'])) {
+                    $requestedTitle = $user->workTasks()->whereKey($validated['work_task_id'])->value('title');
+                }
+                $warningType = match (true) {
+                    collect($burnoutWarnings)->contains('type', 'outside_screen_time') => 'Peringatan Burnout Shield: Di Luar Jam Kerja',
+                    collect($burnoutWarnings)->contains('type', 'day_off') => 'Peringatan Burnout Shield: Hari Libur',
+                    default => 'Peringatan Burnout Shield: Kelelahan Digital Tinggi',
+                };
+                $warningMessage = collect($burnoutWarnings)->pluck('message')->implode(' ')
+                    .' Jika dilanjutkan, VITA otomatis menyisipkan jeda pemulihan 15 menit setelah blok kerja.';
+                $burnoutShieldPrompt = [
+                    'title' => $requestedTitle ?? 'Blok Kerja',
+                    'day_of_week' => $warningDay,
+                    'start_time' => $validated['start_time'],
+                    'duration_minutes' => $validated['duration_minutes'],
+                    'category' => 'deep_work',
+                    'warning_title' => $warningType,
+                    'warning_message' => $warningMessage,
+                    'suggested_day' => $suggestedSlot['day'],
+                    'suggested_time' => $suggestedSlot['start_time'],
+                ];
+
+                return [
+                    'status' => 'burnout_shield_warning',
+                    'warnings' => $burnoutWarnings,
+                    'suggested_slot' => $suggestedSlot,
+                    'burnout_shield_prompt' => $burnoutShieldPrompt,
+                    'force_override' => false,
+                    'message' => 'Burnout Shield mendeteksi risiko: '.collect($burnoutWarnings)->pluck('message')->implode(' ').' Draf belum dibuat. Pindahkan ke slot kerja normal atau konfirmasi jika jadwal ini benar-benar mendesak.',
+                ];
             }
             $conflicts = [];
             foreach ($validated['days'] as $dayOfWeek) {
@@ -1332,6 +1427,10 @@ class VitaAgentService
                 $aiReasoning .= ' Tetap dijadwalkan sesuai konfirmasi pengguna meski beririsan dengan '.$conflictSummary
                     .'; geser kebiasaan atau agenda fleksibel bila memungkinkan.';
             }
+            if ($burnoutWarnings !== []) {
+                $aiReasoning = '[Burnout Shield] '.collect($burnoutWarnings)->pluck('message')->implode(' ')
+                    .' Jadwal dipertahankan atas konfirmasi pengguna. '.$aiReasoning;
+            }
 
             $recommendations = collect();
             foreach ($validated['days'] as $dayOfWeek) {
@@ -1352,11 +1451,30 @@ class VitaAgentService
                 }
                 $recommendations->push($user->gymRecommendations()->create($scheduleData));
             }
+            $recoveryRecommendations = collect();
+            if ($category === 'deep_work' && $forceOverride && $burnoutWarnings !== []) {
+                $endMinutes = $this->minutesAfterMidnight($validated['start_time']) + $validated['duration_minutes'];
+                if ($endMinutes + 15 <= 24 * 60) {
+                    $recoveryStartTime = $this->formatMinutesAsTime($endMinutes);
+                    foreach ($validated['days'] as $dayOfWeek) {
+                        $recoveryRecommendations->push($user->gymRecommendations()->create([
+                            'activity_category' => 'eye_break',
+                            'status' => 'pending',
+                            'day_of_week' => $dayOfWeek,
+                            'start_time' => $recoveryStartTime,
+                            'duration_minutes' => 15,
+                            'workout_type' => 'Jeda Pemulihan Burnout Shield (15 Menit)',
+                            'ai_reasoning' => '[Burnout Shield] Jeda 15 menit disisipkan otomatis setelah blok kerja untuk mencegah kelelahan mata dan stres akibat kerja di luar pola normal.',
+                        ]));
+                    }
+                }
+            }
             $recommendation = $recommendations->first();
 
             return [
                 'recommendation_id' => $recommendation->id,
                 'recommendation_ids' => $recommendations->pluck('id')->all(),
+                'recovery_recommendation_ids' => $recoveryRecommendations->pluck('id')->all(),
                 'status' => 'pending',
                 'activity_category' => $category,
                 'next_occurrence' => $recommendation->nextOccurrence()->format('Y-m-d H:i'),
@@ -1367,7 +1485,9 @@ class VitaAgentService
                     $defaultDuration ? 'durasi 90 menit' : null,
                     $taskCreated && $defaultPriority ? 'prioritas tinggi' : null,
                 ])) : [],
-                'message' => $recommendations->count().' draf menunggu persetujuan manusia dan belum menjadi jadwal aktif.',
+                'message' => $category === 'deep_work'
+                    ? $recommendations->count().' draf kerja dan '.$recoveryRecommendations->count().' draf pemulihan menunggu persetujuan manusia dan belum menjadi jadwal aktif.'
+                    : $recommendations->count().' draf menunggu persetujuan manusia dan belum menjadi jadwal aktif.',
             ];
         });
     }
@@ -1539,6 +1659,140 @@ class VitaAgentService
                 ]);
             }
         }
+    }
+
+    /**
+     * @param  list<string>  $days
+     * @return list<array{type: string, day: string, message: string}>
+     */
+    private function evaluateBurnoutShield(
+        HealthProfile $profile,
+        ?int $fatigueScore,
+        array $days,
+        string $startTime,
+        int $durationMinutes,
+    ): array {
+        $dayCodes = [
+            'Monday' => 'Mon',
+            'Tuesday' => 'Tue',
+            'Wednesday' => 'Wed',
+            'Thursday' => 'Thu',
+            'Friday' => 'Fri',
+            'Saturday' => 'Sat',
+            'Sunday' => 'Sun',
+        ];
+        $dayLabels = [
+            'Mon' => 'Senin',
+            'Tue' => 'Selasa',
+            'Wed' => 'Rabu',
+            'Thu' => 'Kamis',
+            'Fri' => 'Jumat',
+            'Sat' => 'Sabtu',
+            'Sun' => 'Minggu',
+        ];
+        $workDays = $profile->effectiveWorkDays();
+        $startMinutes = $this->minutesAfterMidnight($startTime);
+        $endMinutes = $startMinutes + $durationMinutes;
+        $screenStart = $this->minutesAfterMidnight($profile->screen_start);
+        $screenEnd = $this->minutesAfterMidnight($profile->screen_end);
+        $warnings = [];
+
+        foreach ($days as $day) {
+            $dayCode = $dayCodes[$day] ?? $day;
+            if (! in_array($dayCode, $workDays, true)) {
+                $warnings[] = [
+                    'type' => 'day_off',
+                    'day' => $dayCode,
+                    'message' => ($dayLabels[$dayCode] ?? $dayCode).' berada di luar hari kerja aktif profil.',
+                ];
+            }
+            if ($startMinutes < $screenStart || $endMinutes > $screenEnd) {
+                $warnings[] = [
+                    'type' => 'outside_screen_time',
+                    'day' => $dayCode,
+                    'message' => sprintf(
+                        'Slot %s–%s pada %s berada di luar jam kerja layar %s–%s.',
+                        $startTime,
+                        $this->formatMinutesAsTime($endMinutes),
+                        $dayLabels[$dayCode] ?? $dayCode,
+                        substr($profile->screen_start, 0, 5),
+                        substr($profile->screen_end, 0, 5),
+                    ),
+                ];
+            }
+        }
+        if ($fatigueScore !== null && $fatigueScore >= 70) {
+            $warnings[] = [
+                'type' => 'high_fatigue',
+                'day' => '*',
+                'message' => 'Skor kelelahan digital terbaru '.$fatigueScore.'/100 sudah tinggi.',
+            ];
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * @param  list<string>  $requestedDays
+     * @return array{day: string, start_time: string, duration_minutes: int}
+     */
+    private function suggestWorkSlot(HealthProfile $profile, array $requestedDays, int $durationMinutes): array
+    {
+        $orderedDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $dayCodes = [
+            'Monday' => 'Mon',
+            'Tuesday' => 'Tue',
+            'Wednesday' => 'Wed',
+            'Thursday' => 'Thu',
+            'Friday' => 'Fri',
+            'Saturday' => 'Sat',
+            'Sunday' => 'Sun',
+        ];
+        $startIndex = array_search($requestedDays[0] ?? 'Monday', $orderedDays, true);
+        $startIndex = $startIndex === false ? 0 : $startIndex;
+        $selectedDay = $orderedDays[$startIndex];
+        $workDays = $profile->effectiveWorkDays();
+        for ($offset = 0; $offset < 7; $offset++) {
+            $candidate = $orderedDays[($startIndex + $offset) % 7];
+            if (in_array($dayCodes[$candidate], $workDays, true)) {
+                $selectedDay = $candidate;
+                break;
+            }
+        }
+
+        $screenStart = $this->minutesAfterMidnight($profile->screen_start);
+        $screenEnd = $this->minutesAfterMidnight($profile->screen_end);
+        $suggestedStart = $screenEnd > $screenStart && $screenEnd - $screenStart >= $durationMinutes
+            ? $screenStart
+            : $this->minutesAfterMidnight($profile->screen_start);
+
+        return [
+            'day' => $selectedDay,
+            'start_time' => $this->formatMinutesAsTime($suggestedStart),
+            'duration_minutes' => $durationMinutes,
+        ];
+    }
+
+    public function hasBurnoutShieldWarning(User $user, GymRecommendation $recommendation): bool
+    {
+        if (str_contains($recommendation->ai_reasoning ?? '', '[Burnout Shield]')) {
+            return true;
+        }
+        if ($recommendation->activity_category !== 'deep_work') {
+            return false;
+        }
+        $profile = $user->healthProfile;
+        if ($profile === null) {
+            return false;
+        }
+
+        return $this->evaluateBurnoutShield(
+            $profile,
+            null,
+            [$recommendation->day_of_week],
+            substr($recommendation->start_time, 0, 5),
+            $recommendation->duration_minutes,
+        ) !== [];
     }
 
     private function looksLikeAcademicOrWorkActivity(string $title): bool

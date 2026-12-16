@@ -443,6 +443,9 @@
                     app.dataset.conversationId = conversationId;
                     window.history.replaceState({}, '', `${app.dataset.indexUrl}?conversation=${conversationId}`);
                     appendMessage('assistant', result.message.content, result.message.tool_action_summary || {});
+                    if (result.burnout_shield_prompt) {
+                        window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    }
                     if (isNewConversation || result.message.tool_action_summary?.refresh) {
                         refreshDynamicContainers().catch((error) => console.error('Ringkasan halaman belum diperbarui.', error));
                     }

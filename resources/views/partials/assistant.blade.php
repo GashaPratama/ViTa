@@ -352,6 +352,9 @@
                     if (result.conversation_id && result.user_message && result.assistant_message) {
                         window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
                     }
+                    if (result.burnout_shield_prompt) {
+                        window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    }
                     speakVitaResponse(cleanReply);
                 } catch (error) {
                     if (error.name !== 'AbortError' && requestSequence === chatRequestSequence) {

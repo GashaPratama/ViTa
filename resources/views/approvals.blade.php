@@ -70,6 +70,11 @@
                                     <span class="badge rounded-pill {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : 'bg-vita-red text-white' }} mb-2">
                                         {{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}
                                     </span>
+                                    @if ($group['burnout_shield'])
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis mb-2">
+                                            <i class="bi bi-shield-exclamation me-1"></i>Burnout Shield · Di Luar Jam/Hari Kerja
+                                        </span>
+                                    @endif
                                     @if ($recommendation->is_revision)
                                         <span class="badge rounded-pill text-bg-info mb-2">Perubahan jadwal aktif</span>
                                         <div class="small text-secondary mb-2">

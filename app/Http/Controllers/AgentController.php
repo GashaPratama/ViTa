@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ApprovalRecommendationGrouper;
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
 use Carbon\Carbon;
@@ -170,6 +171,37 @@ class AgentController extends Controller
                 'content' => $assistantMessage->content,
                 'tool_action_summary' => $assistantMessage->tool_action_summary,
             ],
+        ]);
+    }
+
+    public function burnoutOverride(
+        Request $request,
+        VitaAgentService $agent,
+        ApprovalRecommendationGrouper $approvalGrouper,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:120'],
+            'day_of_week' => ['required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'duration_minutes' => ['required', 'integer', 'between:15,180'],
+            'mode' => ['required', 'in:force,suggested'],
+            'suggested_day' => ['required_if:mode,suggested', 'nullable', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+            'suggested_time' => ['required_if:mode,suggested', 'nullable', 'date_format:H:i'],
+            'category' => ['sometimes', 'in:deep_work'],
+        ]);
+        $result = $agent->resolveBurnoutShield(
+            $request->user(),
+            $validated,
+            $validated['mode'],
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => $validated['mode'] === 'force'
+                ? 'Draf kerja dan jeda pemulihan 15 menit berhasil dibuat.'
+                : 'Draf dipindahkan ke jam kerja aman dan menunggu persetujuan.',
+            'result' => $result,
+            'pending_count' => $approvalGrouper->pendingCount($request->user()),
         ]);
     }
 }

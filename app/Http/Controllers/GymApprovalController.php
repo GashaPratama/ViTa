@@ -34,6 +34,12 @@ class GymApprovalController extends Controller
         $pendingGroups = $this->grouper->groups($pendingRecommendations)
             ->map(fn (array $group): array => [
                 ...$group,
+                'burnout_shield' => $group['items']->contains(
+                    fn (GymRecommendation $recommendation): bool => $agent->hasBurnoutShieldWarning(
+                        $request->user(),
+                        $recommendation,
+                    ),
+                ),
                 'conflict_messages' => $group['items']
                     ->flatMap(fn (GymRecommendation $recommendation): array => $agent->conflictMessagesForRecommendation(
                         $request->user(),

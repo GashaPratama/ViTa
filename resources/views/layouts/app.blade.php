@@ -120,6 +120,11 @@
         .assistant-answer-card { min-height: 6rem; max-height: min(32vh, 300px); overflow-y: auto; padding: .85rem .9rem; border: 1px solid #ECEEF2; border-radius: .95rem; background: white; box-shadow: 0 4px 12px rgba(30, 41, 59, .035); }
         .assistant-answer-heading { display: flex; align-items: center; gap: .4rem; margin-bottom: .45rem; color: var(--vita-red); font-size: .68rem; font-weight: 800; letter-spacing: .025em; }
         .assistant-message { color: #344256; font-size: .76rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .burnout-shield-dialog .modal-content { overflow: hidden; border: 0; border-radius: 1.25rem; box-shadow: 0 28px 80px rgba(15, 23, 42, .28); }
+        .burnout-shield-dialog .modal-header { border-top: 5px solid var(--vita-red); border-bottom: 1px solid #f1f5f9; }
+        .burnout-shield-icon { display: grid; width: 3rem; height: 3rem; place-items: center; flex-shrink: 0; border-radius: 1rem; color: var(--vita-red); background: #fff0ee; font-size: 1.35rem; }
+        .burnout-shield-summary { border: 1px solid #fed7aa; border-radius: .9rem; background: #fff7ed; }
+        .burnout-safe-slot { border: 1px solid #dbeafe; border-radius: .9rem; background: #eff6ff; }
         .landing-hero { min-height: calc(100vh - 92px); background: radial-gradient(circle at 82% 25%, #ffd8d3 0, transparent 30%), linear-gradient(135deg, #fff 0%, #fff8f7 65%, #fde9e6 100%); }
         .hero-visual { position: relative; display: grid; width: 100%; min-height: 20rem; place-items: center; }
         .hero-orb { width: 15rem; height: 15rem; display: grid; place-items: center; border-radius: 50%; color: white; background: linear-gradient(145deg, var(--vita-red), var(--vita-crimson)); box-shadow: 0 30px 70px #b71c1c30; font-size: 5rem; }
@@ -253,6 +258,35 @@
         </div>
         @include('partials.assistant')
     </div>
+    <div class="modal fade burnout-shield-dialog" id="burnoutShieldModal" tabindex="-1" aria-labelledby="burnoutShieldModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header px-4 py-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="burnout-shield-icon"><i class="bi bi-shield-exclamation"></i></span>
+                        <div><div class="section-eyebrow">Perlindungan VITA</div><h2 class="modal-title h5 fw-bold mt-1 mb-0" id="burnoutShieldModalTitle">Peringatan Burnout Shield</h2></div>
+                    </div>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body px-4 py-4">
+                    <div class="burnout-shield-summary p-3 mb-3">
+                        <div class="fw-bold" id="burnoutShieldScheduleTitle"></div>
+                        <div class="small text-secondary mt-1" id="burnoutShieldScheduleMeta"></div>
+                    </div>
+                    <p class="mb-3" id="burnoutShieldMessage"></p>
+                    <div class="burnout-safe-slot p-3">
+                        <div class="small fw-bold text-primary mb-1"><i class="bi bi-calendar-check me-1"></i>Alternatif jam kerja aman</div>
+                        <div id="burnoutShieldSuggestedSlot" class="fw-semibold"></div>
+                    </div>
+                </div>
+                <div class="modal-footer flex-wrap gap-2 px-4 py-3">
+                    <button class="btn btn-light border me-auto" type="button" data-bs-dismiss="modal">Batalkan</button>
+                    <button class="btn btn-outline-dark" id="burnoutShieldSuggested" type="button">Pindah ke Jam Kerja Aman</button>
+                    <button class="btn btn-danger" id="burnoutShieldForce" type="button"><i class="bi bi-shield-exclamation me-1"></i>Tetap Buat + Jeda 15 Menit</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div id="vita-notifications" class="position-fixed top-0 end-0 p-3" style="z-index: 1090" aria-live="polite"></div>
 @else
     <nav class="navbar bg-white border-bottom">
@@ -302,10 +336,12 @@
                 vitaDashboardChart = new window.Chart(canvas, {
                     type: 'doughnut',
                     data: {
-                        labels: Array.from(canvas.closest('article').querySelectorAll('[data-chart-label]'), (label) => label.textContent.trim()),
+                        labels: canvas.dataset.chartLabels
+                            ? JSON.parse(canvas.dataset.chartLabels)
+                            : Array.from(canvas.closest('article').querySelectorAll('[data-chart-label]'), (label) => label.textContent.trim()),
                         datasets: [{
                             data: canvas.dataset.values.split(',').map(Number),
-                            backgroundColor: ['#1E293B', '#3B82F6', '#E42313', '#10B981', '#E2E8F0'],
+                            backgroundColor: ['#1E293B', '#3B82F6', '#F59E0B', '#E42313', '#0D9488', '#10B981', '#E2E8F0'],
                             borderWidth: 0,
                             hoverOffset: 4,
                         }],
@@ -728,6 +764,80 @@
             document.getElementById('vita-notifications').append(alert);
             window.setTimeout(() => alert.remove(), 3000);
         }
+
+        let activeBurnoutShieldPrompt = null;
+        window.showVitaBurnoutShield = (prompt) => {
+            if (!prompt) return;
+            activeBurnoutShieldPrompt = prompt;
+            const dayLabels = {
+                Monday: 'Senin',
+                Tuesday: 'Selasa',
+                Wednesday: 'Rabu',
+                Thursday: 'Kamis',
+                Friday: 'Jumat',
+                Saturday: 'Sabtu',
+                Sunday: 'Minggu',
+            };
+            document.getElementById('burnoutShieldModalTitle').textContent = prompt.warning_title;
+            document.getElementById('burnoutShieldScheduleTitle').textContent = prompt.title;
+            document.getElementById('burnoutShieldScheduleMeta').textContent =
+                `${dayLabels[prompt.day_of_week] || prompt.day_of_week} · ${prompt.start_time} · ${prompt.duration_minutes} menit`;
+            document.getElementById('burnoutShieldMessage').textContent = prompt.warning_message;
+            const suggested = document.getElementById('burnoutShieldSuggestedSlot');
+            suggested.textContent =
+                `${dayLabels[prompt.suggested_day] || prompt.suggested_day} · ${prompt.suggested_time}`;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('burnoutShieldModal')).show();
+        };
+
+        async function submitBurnoutShieldMode(mode) {
+            if (!activeBurnoutShieldPrompt) return;
+            const forceButton = document.getElementById('burnoutShieldForce');
+            const suggestedButton = document.getElementById('burnoutShieldSuggested');
+            forceButton.disabled = true;
+            suggestedButton.disabled = true;
+            try {
+                const response = await fetch(@json(route('vita.burnout-override')), {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        title: activeBurnoutShieldPrompt.title,
+                        day_of_week: activeBurnoutShieldPrompt.day_of_week,
+                        start_time: activeBurnoutShieldPrompt.start_time,
+                        duration_minutes: activeBurnoutShieldPrompt.duration_minutes,
+                        suggested_day: activeBurnoutShieldPrompt.suggested_day,
+                        suggested_time: activeBurnoutShieldPrompt.suggested_time,
+                        category: activeBurnoutShieldPrompt.category || 'deep_work',
+                        mode,
+                    }),
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    const validation = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validation || result.message || 'Keputusan Burnout Shield belum dapat diproses.');
+                }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('burnoutShieldModal')).hide();
+                showVitaNotification(result.message);
+                if (Number.isInteger(result.pending_count)) {
+                    const sidebarBadge = document.getElementById('sidebar-pending-badge');
+                    const mobileBadge = document.getElementById('mobile-pending-badge');
+                    if (sidebarBadge) sidebarBadge.textContent = result.pending_count;
+                    if (mobileBadge) mobileBadge.textContent = result.pending_count;
+                }
+                await refreshDynamicContainers();
+            } catch (error) {
+                showVitaNotification(error.message, true);
+            } finally {
+                forceButton.disabled = false;
+                suggestedButton.disabled = false;
+            }
+        }
+
+        document.getElementById('burnoutShieldForce')?.addEventListener('click', () => submitBurnoutShieldMode('force'));
+        document.getElementById('burnoutShieldSuggested')?.addEventListener('click', () => submitBurnoutShieldMode('suggested'));
 
         document.addEventListener('submit', async (event) => {
             const form = event.target.closest('form[data-schedule-action]');
