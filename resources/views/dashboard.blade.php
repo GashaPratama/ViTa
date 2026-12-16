@@ -168,12 +168,8 @@
                                 <div class="d-flex flex-wrap align-items-start gap-2">
                                     <span data-timeline-status role="status" class="badge rounded-pill {{ $item['is_completed'] ? 'dash-status-done' : ($item['is_manual'] ? 'dash-status-overdue' : 'dash-status-past') }}" @if (! $item['is_completed'] && ! $item['is_past']) hidden @endif>{{ $item['is_completed'] ? 'Sudah dilakukan ✓' : ($item['is_manual'] ? 'Terlewat' : 'Sudah terlewat') }}</span>
                                     @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed'])
-                                        <div data-timeline-actions @if ($item['is_past']) hidden @endif>
-                                            @if ($schedule->category === 'deep_work')
-                                                <form method="post" action="{{ route('schedules.complete', $schedule) }}" data-timeline-complete>@csrf @method('PATCH')<button class="btn btn-sm btn-outline-primary" type="submit">Selesai</button></form>
-                                            @else
-                                                <details><summary class="btn btn-sm btn-outline-primary">Selesai</summary><form method="post" action="{{ route('schedules.complete', $schedule) }}" class="mt-2" data-timeline-complete>@csrf @method('PATCH')<label class="dash-subtle" for="dashboard-note-{{ $schedule->id }}">Catatan kondisi (opsional)</label><textarea class="form-control form-control-sm mt-1" id="dashboard-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea><p class="dash-subtle mt-1">Catatan dapat dikirim ke penyedia AI sebagai konteks VITA.</p><button class="btn btn-sm btn-primary" type="submit">Simpan &amp; selesaikan</button></form></details>
-                                            @endif
+                                        <div data-timeline-actions>
+                                            @include('partials.schedule-actions', ['schedule' => $schedule, 'compact' => true, 'canComplete' => ! $item['is_past']])
                                         </div>
                                     @endif
                                 </div>
@@ -204,7 +200,14 @@
                 </div>
                 <div class="d-flex flex-wrap justify-content-between gap-2 border-top mt-3 pt-3 small"><span class="text-secondary">Total · {{ $mealTotalCalories }} kkal</span><strong>Rp{{ number_format($mealTotalCost, 0, ',', '.') }}</strong></div>
                 @if ($dailyFoodBudget > 0)<div class="dash-subtle mt-1">Anggaran harian Rp{{ number_format($dailyFoodBudget, 0, ',', '.') }}{{ $mealTotalCost > $dailyFoodBudget ? ' · Melebihi anggaran' : '' }}</div>@endif
-                @if ($mealPlans->isEmpty())<button class="btn btn-sm btn-outline-primary mt-3" type="button" data-vita-prompt="Buat rencana makan hari ini yang sesuai anggaran harian saya.">Susun menu via VITA</button>@endif
+                @if ($hasProfile)<p class="dash-subtle mt-2 mb-0">Untuk menyusun menu otomatis, anggaran, tujuan kebugaran, dan rekomendasi kalori yang tersedia dikirim ke penyedia AI.</p>@endif
+                @if ($mealPlans->isEmpty() && $hasProfile)
+                    <p class="dash-subtle mt-3 mb-0" role="status" data-daily-meal-auto data-url="{{ route('agent.daily-meal-plan') }}" data-date="{{ today()->toDateString() }}">VITA sedang menyiapkan menu hari ini secara otomatis...</p>
+                @elseif ($mealPlans->isEmpty())
+                    <p class="dash-subtle mt-3 mb-0">Lengkapi <a class="vita-nav-link" href="{{ route('profile.edit') }}">profil kesehatan</a> agar VITA dapat menyusun menu harian.</p>
+                @elseif ($mealPlans->count() < 3)
+                    <p class="dash-subtle mt-3 mb-0">Menu yang tersimpan belum lengkap. Minta VITA menyusunnya kembali jika diperlukan.</p>
+                @endif
             </article></div>
             <div class="col-xl-6"><article class="dash-card p-4">
                 <div class="d-flex justify-content-between gap-2 mb-3"><div><div class="dash-eyebrow">Tetap pada prioritas</div><h2 class="h5 dash-section-title mt-2 mb-1">Radar Tugas Prioritas</h2><p class="dash-subtle mb-0">{{ number_format($activeWorkHours, 1, ',', '.') }} jam tugas aktif · diurutkan berdasarkan tenggat.</p></div><a class="vita-nav-link btn btn-sm btn-light border align-self-start" href="{{ route('schedules.work') }}">Lihat semua <i class="bi bi-arrow-right"></i></a></div>

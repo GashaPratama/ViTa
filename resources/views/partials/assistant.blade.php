@@ -66,10 +66,17 @@
             let recognition = null;
             let voiceEnabled = false;
             let isListening = false;
+            let isStartingRecognition = false;
             let isSpeaking = false;
             let isProcessing = false;
             let soundEnabled = true;
             let waitingForCommand = false;
+            let activeChatController = null;
+            let chatRequestSequence = 0;
+            let speechSequence = 0;
+            let currentSpeechText = '';
+            let recognitionStartTimer = null;
+            let isPersonalizing = false;
             let availableSpeechVoices = window.speechSynthesis?.getVoices() || [];
             let speechVoicesLoaded = availableSpeechVoices.length > 0;
 
@@ -143,8 +150,26 @@
                 utterance.volume = 0.95;
             }
 
-            async function speak(message, onComplete = null) {
+            function cancelVitaSpeech() {
+                speechSequence++;
                 window.speechSynthesis?.cancel();
+                isSpeaking = false;
+                currentSpeechText = '';
+            }
+
+            function interruptVitaForNewInput() {
+                cancelVitaSpeech();
+                if (activeChatController) {
+                    activeChatController.abort();
+                    activeChatController = null;
+                }
+                setVoiceStatus('Mendengarkan / Memproses perintah baru...');
+                answer.textContent = 'VITA menerima perintah baru...';
+            }
+
+            async function speak(message, onComplete = null) {
+                cancelVitaSpeech();
+                const sequence = speechSequence;
 
                 if (!('speechSynthesis' in window) || !soundEnabled) {
                     isSpeaking = false;
@@ -154,6 +179,7 @@
 
                 isSpeaking = true;
                 const voice = await waitForIndonesianVoice();
+                if (sequence !== speechSequence) return;
                 if (!voice) {
                     speechWarning.hidden = false;
                     isSpeaking = false;
@@ -166,17 +192,23 @@
                 isSpeaking = true;
                 const utterance = new SpeechSynthesisUtterance(message);
                 configureVitaVoice(utterance, voice);
+                currentSpeechText = message;
                 utterance.onend = () => {
+                    if (sequence !== speechSequence) return;
                     isSpeaking = false;
+                    currentSpeechText = '';
                     if (onComplete) onComplete();
                     resumeVoiceListening();
                 };
                 utterance.onerror = () => {
+                    if (sequence !== speechSequence) return;
                     isSpeaking = false;
+                    currentSpeechText = '';
                     if (onComplete) onComplete();
                     resumeVoiceListening();
                 };
                 window.speechSynthesis.speak(utterance);
+                resumeVoiceListening();
             }
 
             function cleanVitaResponse(text) {
@@ -194,7 +226,8 @@
             }
 
             async function speakVitaResponse(text) {
-                window.speechSynthesis?.cancel();
+                cancelVitaSpeech();
+                const sequence = speechSequence;
 
                 if (!('speechSynthesis' in window) || !soundEnabled) {
                     isSpeaking = false;
@@ -214,7 +247,7 @@
 
                 isSpeaking = true;
                 const voice = await waitForIndonesianVoice();
-                if (!soundEnabled) {
+                if (!soundEnabled || sequence !== speechSequence) {
                     isSpeaking = false;
                     return;
                 }
@@ -229,30 +262,42 @@
                 const utterance = new SpeechSynthesisUtterance(cleanText);
                 configureVitaVoice(utterance, voice);
                 isSpeaking = true;
+                currentSpeechText = cleanText;
 
                 return new Promise((resolve) => {
                     const finishSpeaking = () => {
+                        if (sequence !== speechSequence) {
+                            resolve();
+                            return;
+                        }
                         isSpeaking = false;
+                        currentSpeechText = '';
                         resolve();
                         resumeVoiceListening();
                     };
                     utterance.onend = finishSpeaking;
                     utterance.onerror = finishSpeaking;
                     window.speechSynthesis.speak(utterance);
+                    resumeVoiceListening();
                 });
             }
 
             function resumeVoiceListening() {
-                if (!voiceEnabled || isSpeaking || isProcessing || isListening || !recognition) return;
-                window.setTimeout(startRecognition, 350);
+                if (!voiceEnabled || isListening || isStartingRecognition || !recognition || recognitionStartTimer !== null) return;
+                recognitionStartTimer = window.setTimeout(startRecognition, 250);
             }
 
             function startRecognition() {
-                if (!voiceEnabled || isSpeaking || isProcessing || isListening || !recognition) return;
+                if (recognitionStartTimer !== null) {
+                    window.clearTimeout(recognitionStartTimer);
+                    recognitionStartTimer = null;
+                }
+                if (!voiceEnabled || isListening || isStartingRecognition || !recognition) return;
                 try {
+                    isStartingRecognition = true;
                     recognition.start();
-                    isListening = true;
                 } catch (error) {
+                    isStartingRecognition = false;
                     setVoiceEnabled(false);
                     setVoiceStatus('Mikrofon belum siap. Coba aktifkan kembali.');
                     answer.textContent = 'VITA belum dapat menerima suara. Periksa izin mikrofon browser, lalu coba lagi.';
@@ -261,12 +306,17 @@
 
             async function sendPrompt(prompt, source = 'chat') {
                 const trimmedPrompt = prompt.trim();
-                if (!trimmedPrompt || isProcessing) return;
+                if (!trimmedPrompt || isPersonalizing) {
+                    if (isPersonalizing) answer.textContent = 'Tunggu personalisasi VITA selesai.';
+                    return;
+                }
 
+                interruptVitaForNewInput();
+                const controller = new AbortController();
+                const requestSequence = ++chatRequestSequence;
+                activeChatController = controller;
                 isProcessing = true;
                 let redirectingToVerification = false;
-                if (recognition && isListening) recognition.abort();
-                answer.textContent = 'VITA sedang memproses permintaan...';
                 if ('speechSynthesis' in window && soundEnabled) void waitForIndonesianVoice();
 
                 try {
@@ -277,6 +327,7 @@
                             'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': token,
                         },
+                        signal: controller.signal,
                         body: JSON.stringify({
                             prompt: trimmedPrompt,
                             trigger_source: source,
@@ -300,23 +351,28 @@
                     answer.textContent = cleanReply;
                     speakVitaResponse(cleanReply);
                 } catch (error) {
-                    answer.textContent = error.message;
-                } finally {
-                    if (!redirectingToVerification) {
-                        refreshDynamicContainers().catch((error) => {
-                            console.error('Pembaruan tampilan VITA gagal.', error);
-                            showVitaNotification('Tampilan belum diperbarui. Periksa koneksi atau muat ulang halaman.', true);
-                        });
+                    if (error.name !== 'AbortError' && requestSequence === chatRequestSequence) {
+                        answer.textContent = error.message;
                     }
-                    isProcessing = false;
-                    resumeVoiceListening();
+                } finally {
+                    if (requestSequence === chatRequestSequence) {
+                        if (!redirectingToVerification && !controller.signal.aborted) {
+                            refreshDynamicContainers().catch((error) => {
+                                console.error('Pembaruan tampilan VITA gagal.', error);
+                                showVitaNotification('Tampilan belum diperbarui. Periksa koneksi atau muat ulang halaman.', true);
+                            });
+                        }
+                        activeChatController = null;
+                        isProcessing = false;
+                        resumeVoiceListening();
+                    }
                 }
             }
 
             form.addEventListener('submit', (event) => {
                 event.preventDefault();
                 const prompt = promptInput.value;
-                if (!prompt.trim() || isProcessing) return;
+                if (!prompt.trim()) return;
 
                 promptInput.value = '';
                 sendPrompt(prompt, 'chat');
@@ -328,10 +384,6 @@
                     const panel = document.getElementById('vitaAssistantPanel');
                     if (!panel.classList.contains('show')) {
                         bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
-                    }
-                    if (isProcessing) {
-                        answer.textContent = 'Tunggu sampai permintaan VITA sebelumnya selesai.';
-                        return;
                     }
                     promptInput.value = button.dataset.vitaPrompt;
                     form.requestSubmit();
@@ -348,6 +400,7 @@
                     return;
                 }
 
+                isPersonalizing = true;
                 isProcessing = true;
                 if (recognition && isListening) recognition.abort();
                 const button = personalizeForm.querySelector('button[type="submit"]');
@@ -376,6 +429,7 @@
                     }
                     await refreshDynamicContainers();
                     isProcessing = false;
+                    isPersonalizing = false;
                     resumeVoiceListening();
                 } catch (error) {
                     status.textContent = error instanceof TypeError || error instanceof SyntaxError
@@ -384,6 +438,7 @@
                     button.disabled = false;
                     button.innerHTML = buttonLabel;
                     isProcessing = false;
+                    isPersonalizing = false;
                     resumeVoiceListening();
                 }
             });
@@ -417,6 +472,24 @@
                 });
             }
 
+            function normalizeSpeechText(text) {
+                return text.toLowerCase()
+                    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+            }
+
+            function looksLikeVitaEcho(transcript) {
+                if (!isSpeaking || !currentSpeechText) return false;
+                const transcriptWords = normalizeSpeechText(transcript).split(' ').filter(Boolean);
+                const spokenWords = normalizeSpeechText(currentSpeechText).split(' ').filter(Boolean);
+                if (transcriptWords.length < 2) return false;
+                const spokenSet = new Set(spokenWords);
+                const matchingWords = transcriptWords.filter((word) => spokenSet.has(word)).length;
+
+                return matchingWords / transcriptWords.length >= 0.6;
+            }
+
             soundButton.addEventListener('click', () => {
                 soundEnabled = !soundEnabled;
                 soundButton.setAttribute('aria-pressed', String(soundEnabled));
@@ -426,8 +499,7 @@
                     : '<i class="bi bi-volume-mute-fill"></i>';
 
                 if (!soundEnabled) {
-                    window.speechSynthesis?.cancel();
-                    isSpeaking = false;
+                    cancelVitaSpeech();
                     resumeVoiceListening();
                 }
             });
@@ -441,8 +513,12 @@
                 if (voiceEnabled) {
                     setVoiceEnabled(false);
                     waitingForCommand = false;
+                    if (recognitionStartTimer !== null) {
+                        window.clearTimeout(recognitionStartTimer);
+                        recognitionStartTimer = null;
+                    }
                     if (recognition) recognition.stop();
-                    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                    cancelVitaSpeech();
                     setVoiceStatus(`Siap membantu, ${userName}`);
                     return;
                 }
@@ -452,19 +528,36 @@
                 recognition.continuous = false;
                 recognition.interimResults = false;
                 recognition.onstart = () => {
+                    isStartingRecognition = false;
                     isListening = true;
                     setVoiceStatus('Mendengarkan perintah Anda...');
                 };
                 recognition.onresult = (event) => {
                     const results = Array.from(event.results);
-                    const finalTranscript = results
-                        .filter((result) => result.isFinal)
+                    const finalResults = results
+                        .filter((result) => result.isFinal && result[0]);
+                    const finalTranscript = finalResults
                         .map((result) => result[0].transcript.trim())
                         .filter(Boolean)
                         .join(' ');
-                    if (finalTranscript) handleTranscript(finalTranscript);
+                    const confidence = finalResults.length > 0
+                        ? Math.min(...finalResults.map((result) => Number(result[0].confidence)))
+                        : 0;
+                    if (!finalTranscript) return;
+                    const isInterruption = isSpeaking || activeChatController !== null;
+                    if (isInterruption && (!Number.isFinite(confidence) || confidence < 0.45)) {
+                        setVoiceStatus('Suara kurang jelas. Ucapkan perintah kembali...');
+                        return;
+                    }
+                    if (looksLikeVitaEcho(finalTranscript)) return;
+                    interruptVitaForNewInput();
+                    handleTranscript(finalTranscript);
+                };
+                recognition.onspeechstart = () => {
+                    if (isSpeaking) setVoiceStatus('Mendeteksi perintah baru...');
                 };
                 recognition.onerror = (event) => {
+                    isStartingRecognition = false;
                     if (event.error !== 'no-speech' && event.error !== 'aborted') {
                         setVoiceEnabled(false);
                         waitingForCommand = false;
@@ -473,6 +566,7 @@
                     }
                 };
                 recognition.onend = () => {
+                    isStartingRecognition = false;
                     isListening = false;
                     resumeVoiceListening();
                 };

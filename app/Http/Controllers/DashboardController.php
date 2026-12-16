@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ApprovalRecommendationGrouper;
 use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, WorkBalanceMetrics $metrics): View
-    {
+    public function index(
+        Request $request,
+        WorkBalanceMetrics $metrics,
+        ApprovalRecommendationGrouper $approvalGrouper,
+    ): View {
         $user = $request->user();
         $currentTime = now(config('app.timezone'));
         $today = $currentTime->format('l');
@@ -126,9 +130,7 @@ class DashboardController extends Controller
             'budgetEfficiency' => $dailyFoodBudget > 0
                 ? (int) min(100, round(($mealTotalCost / $dailyFoodBudget) * 100))
                 : 0,
-            'pendingGymCount' => $user->gymRecommendations()
-                ->where('status', 'pending')
-                ->count(),
+            'pendingGymCount' => $approvalGrouper->pendingCount($user),
             'hasProfile' => $hasProfile,
             'hasAssessment' => $hasAssessment,
             'needsPersonalization' => $needsPersonalization,

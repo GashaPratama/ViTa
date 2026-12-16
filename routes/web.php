@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActiveScheduleController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\AuthController;
@@ -41,9 +42,15 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/schedules/work', [ScheduleController::class, 'work'])->name('schedules.work');
     Route::get('/schedules/sport', [ScheduleController::class, 'sport'])->name('schedules.sport');
-    Route::patch('/schedules/{schedule}/complete', [ScheduleController::class, 'complete'])->name('schedules.complete');
+    Route::patch('/schedules/{schedule}/complete', [ActiveScheduleController::class, 'complete'])->name('schedules.complete');
+    Route::patch('/schedules/{schedule}/reschedule', [ActiveScheduleController::class, 'reschedule'])->name('schedules.reschedule');
+    Route::delete('/schedules/{schedule}', [ActiveScheduleController::class, 'cancel'])->name('schedules.cancel');
     Route::get('/schedules/sport/calendar.ics', [GymApprovalController::class, 'downloadSportCalendar'])->name('schedules.sport.calendar');
     Route::get('/approvals', [GymApprovalController::class, 'index'])->name('approvals.index');
+    Route::post('/approvals/batch-approve', [GymApprovalController::class, 'batchApprove'])
+        ->name('approvals.batch-approve');
+    Route::post('/approvals/batch-reject', [GymApprovalController::class, 'batchReject'])
+        ->name('approvals.batch-reject');
     Route::post('/work-tasks', [WorkTaskController::class, 'store'])->name('work-tasks.store');
     Route::patch('/work-tasks/{workTask}/toggle', [WorkTaskController::class, 'toggle'])->name('work-tasks.toggle');
     Route::delete('/work-tasks/{workTask}', [WorkTaskController::class, 'destroy'])->name('work-tasks.destroy');
@@ -64,4 +71,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/agent/personalize', [AgentController::class, 'personalize'])
         ->middleware('throttle:5,1')
         ->name('agent.personalize');
+    Route::post('/agent/daily-meal-plan', [AgentController::class, 'dailyMealPlan'])
+        ->middleware('throttle:10,1')
+        ->name('agent.daily-meal-plan');
 });

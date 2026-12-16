@@ -7,9 +7,23 @@ use App\Services\VitaAgentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Throwable;
 
 class AgentController extends Controller
 {
+    public function dailyMealPlan(Request $request, VitaAgentService $agent): JsonResponse
+    {
+        try {
+            $status = $agent->generateDailyMealPlan($request->user());
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'Menu otomatis belum berhasil dibuat. Muat ulang halaman untuk mencoba lagi.'], 502);
+        }
+
+        return response()->json(['status' => $status]);
+    }
+
     public function personalize(Request $request, VitaAgentService $agent): JsonResponse|RedirectResponse
     {
         $user = $request->user();

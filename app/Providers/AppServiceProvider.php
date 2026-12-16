@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Services\ApprovalRecommendationGrouper;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\View as ViewContract;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,8 +21,11 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void
+    public function boot(ApprovalRecommendationGrouper $approvalGrouper): void
     {
-        //
+        View::composer('layouts.app', function (ViewContract $view) use ($approvalGrouper): void {
+            $user = Auth::user();
+            $view->with('pendingCount', $user ? $approvalGrouper->pendingCount($user) : 0);
+        });
     }
 }

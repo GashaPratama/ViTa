@@ -3,18 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\GymRecommendation;
+use App\Services\ApprovalRecommendationGrouper;
 use App\Services\VitaAgentService;
 use App\Services\WeeklySchedule;
 use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class GymApprovalController extends Controller
 {
-    public function index(Request $request, WorkBalanceMetrics $metrics): View
+    public function __construct(private ApprovalRecommendationGrouper $grouper) {}
+
+    public function index(Request $request, WorkBalanceMetrics $metrics, VitaAgentService $agent): View
     {
         $filter = $request->validate([
             'category' => ['nullable', 'in:deep_work,gym,eye_break,meal_reminder'],
@@ -24,10 +29,24 @@ class GymApprovalController extends Controller
             ->with('replacedSchedule')
             ->latest()
             ->get();
+        $pendingRecommendations = $recommendations->where('status', 'pending')
+            ->when($filter, fn ($items) => $items->where('activity_category', $filter));
+        $pendingGroups = $this->grouper->groups($pendingRecommendations)
+            ->map(fn (array $group): array => [
+                ...$group,
+                'conflict_messages' => $group['items']
+                    ->flatMap(fn (GymRecommendation $recommendation): array => $agent->conflictMessagesForRecommendation(
+                        $request->user(),
+                        $recommendation,
+                    ))
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ]);
 
         return view('approvals', [
-            'pendingRecommendations' => $recommendations->where('status', 'pending')
-                ->when($filter, fn ($items) => $items->where('activity_category', $filter)),
+            'pendingGroups' => $pendingGroups,
+            'pendingRecommendationCount' => $pendingGroups->count(),
             'reviewedRecommendations' => $recommendations->whereIn('status', ['approved', 'rejected']),
             'agentLogs' => $request->user()->agentLogs()->latest()->limit(50)->get(),
             'selectedCategory' => $filter,
@@ -71,13 +90,79 @@ class GymApprovalController extends Controller
         return $this->decisionResponse($request, 'Rekomendasi ditolak dan tidak ditambahkan ke jadwal aktif.');
     }
 
+    public function batchApprove(Request $request, VitaAgentService $agent): JsonResponse|RedirectResponse
+    {
+        $ids = $this->validatedBatchIds($request);
+
+        DB::transaction(function () use ($request, $ids, $agent): void {
+            $recommendations = $this->lockedPendingRecommendations($request, $ids);
+
+            foreach ($recommendations as $recommendation) {
+                $agent->approveGymRecommendation($recommendation);
+            }
+        });
+
+        return $this->decisionResponse($request, count($ids).' rekomendasi disetujui dan diterapkan ke jadwal aktif.');
+    }
+
+    public function batchReject(Request $request, VitaAgentService $agent): JsonResponse|RedirectResponse
+    {
+        $ids = $this->validatedBatchIds($request);
+
+        DB::transaction(function () use ($request, $ids, $agent): void {
+            $recommendations = $this->lockedPendingRecommendations($request, $ids);
+
+            foreach ($recommendations as $recommendation) {
+                $agent->rejectGymRecommendation($recommendation);
+            }
+        });
+
+        return $this->decisionResponse($request, count($ids).' rekomendasi ditolak.');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function validatedBatchIds(Request $request): array
+    {
+        $ids = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required', 'integer', 'distinct'],
+        ])['ids'];
+
+        return array_map('intval', $ids);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, GymRecommendation>
+     */
+    private function lockedPendingRecommendations(Request $request, array $ids): Collection
+    {
+        $request->user()->newQuery()
+            ->whereKey($request->user()->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+        $recommendations = $request->user()
+            ->gymRecommendations()
+            ->whereIn('id', $ids)
+            ->where('status', 'pending')
+            ->lockForUpdate()
+            ->orderBy('id')
+            ->get();
+
+        abort_unless($recommendations->count() === count($ids), 404);
+
+        return $recommendations;
+    }
+
     private function decisionResponse(Request $request, string $message): JsonResponse|RedirectResponse
     {
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
-                'pending_count' => $request->user()->gymRecommendations()->where('status', 'pending')->count(),
+                'pending_count' => $this->grouper->pendingCount($request->user()),
             ]);
         }
 

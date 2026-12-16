@@ -2,13 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ActiveSchedule;
 use App\Services\WorkBalanceMetrics;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ScheduleController extends Controller
@@ -53,44 +48,5 @@ class ScheduleController extends Controller
             'completedThisWeek' => $request->user()->activeSchedules()->where('category', 'gym')
                 ->finished()->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
         ]);
-    }
-
-    public function complete(Request $request, ActiveSchedule $schedule): JsonResponse|RedirectResponse
-    {
-        $user = $request->user();
-        $owned = $user->activeSchedules()->whereIn('category', ['gym', 'deep_work'])->findOrFail($schedule->getKey());
-        $validated = $request->validate([
-            'health_note' => [$owned->category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:1000'],
-        ]);
-        $schedule = DB::transaction(function () use ($user, $owned, $validated): ActiveSchedule {
-            $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
-            $current = $user->activeSchedules()->lockForUpdate()->findOrFail($owned->getKey());
-            if ($current->is_completed || $current->completed_at !== null) {
-                throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah selesai dan tersimpan di riwayat.']);
-            }
-            if ($current->missed_at !== null) {
-                throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah terlewat dan tersimpan di riwayat.']);
-            }
-            if ($current->isMissedToday()) {
-                throw ValidationException::withMessages(['schedule' => 'Jadwal hari ini sudah terlewat dan tidak dapat ditandai selesai.']);
-            }
-            $current->update([
-                'is_completed' => true,
-                'completed_at' => now(),
-                'health_note' => $validated['health_note'] ?? null,
-            ]);
-
-            return $current;
-        });
-
-        $message = $schedule->category === 'gym'
-            ? 'Sesi olahraga selesai dan tersimpan di riwayat.'
-            : 'Blok kerja selesai dan tersimpan di riwayat.';
-
-        if ($request->expectsJson()) {
-            return response()->json(['success' => true, 'message' => $message]);
-        }
-
-        return back()->with('status', $message);
     }
 }

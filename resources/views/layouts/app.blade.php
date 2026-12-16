@@ -80,6 +80,12 @@
         .mobile-bar { background: white; border-bottom: 1px solid var(--vita-border); }
         .page-content { max-width: 1440px; }
         .vita-card { border: 1px solid var(--vita-border); border-radius: 1rem; background: var(--vita-card); box-shadow: 0 8px 24px rgba(30, 41, 59, .045); }
+        .schedule-day-filter { width: 100%; }
+        .schedule-day-filter-track { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: .45rem; width: 100%; }
+        .schedule-day-chip { display: inline-flex; min-width: 0; min-height: 2.5rem; align-items: center; justify-content: center; gap: .45rem; padding: .48rem .55rem; border: 1px solid #E2E8F0; border-radius: .8rem; background: white; color: #64748B; font: inherit; font-size: .8rem; font-weight: 700; line-height: 1; white-space: nowrap; box-shadow: 0 1px 2px rgba(30, 41, 59, .025); transition: color .16s ease, background .16s ease, border-color .16s ease, box-shadow .16s ease; }
+        .schedule-day-chip:hover { color: var(--vita-red); border-color: #F0BBB6; background: #FFF7F6; }
+        .schedule-day-chip:focus-visible { outline: 3px solid #F7B8B2; outline-offset: 1px; }
+        .schedule-day-chip.is-active { color: white; border-color: var(--vita-red); background: var(--vita-red); box-shadow: 0 5px 14px #e4231326; }
         .kpi-icon { width: 2.8rem; height: 2.8rem; display: inline-grid; place-items: center; border-radius: .9rem; color: var(--vita-red); background: #fff0ee; font-size: 1.2rem; }
         .kpi-value { color: var(--vita-slate); font-size: clamp(1.65rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -.05em; }
         .soft-crimson { color: var(--vita-crimson); background: #FCE8E8; }
@@ -122,6 +128,9 @@
         .hero-floating-card-right { right: 0; bottom: 0; }
         .section-eyebrow { color: var(--vita-red); font-size: .75rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
         .table > :not(caption) > * > * { vertical-align: middle; }
+        @media (max-width: 991.98px) {
+            .schedule-day-filter-track { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+        }
         @media (min-width: 992px) {
             .sidebar.offcanvas-lg { position: fixed; inset: 0 auto 0 0; width: 260px; border-right: 1px solid var(--vita-border); background-color: var(--bs-offcanvas-bg) !important; visibility: visible; transform: none; transition: width .25s ease; }
             .sidebar-header { position: relative; z-index: 1; }
@@ -143,6 +152,8 @@
             #vita-navigation-progress::before { width: 100%; animation: none; }
         }
         @media (max-width: 575.98px) {
+            .schedule-day-filter-track { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+            .schedule-day-chip { min-height: 2.45rem; font-size: .78rem; }
             .assistant-widget { right: .6rem; bottom: .6rem; }
             .assistant-panel { width: min(420px, calc(100vw - 1.2rem)); }
             .hero-orb { width: 10rem; height: 10rem; font-size: 3.5rem; }
@@ -158,7 +169,6 @@
 @auth
     <div id="vita-navigation-progress" role="progressbar" aria-label="Memuat halaman" hidden></div>
     <div class="app-shell">
-        @php($pendingCount = auth()->user()->gymRecommendations()->where('status', 'pending')->count())
         <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="vitaSidebar" aria-labelledby="vitaSidebarLabel">
             <div class="sidebar-inner d-flex flex-column vh-100 sticky-top">
                 <div class="offcanvas-header sidebar-header border-bottom px-3 py-3">
@@ -262,6 +272,9 @@
         let vitaDashboardChart = null;
         let vitaTimelineTimer = null;
         let vitaArchiveTimer = null;
+        let vitaMealRequest = null;
+        let vitaMealRetryTimer = null;
+        const vitaMealFailures = new Set();
 
         function redirectToEmailVerification(response, result) {
             if (response.status !== 403 || result.verification_url !== @json(route('email.verification.form'))) return false;
@@ -352,7 +365,12 @@
             status.className = `badge rounded-pill ${completed ? 'dash-status-done' : manual ? 'dash-status-overdue' : 'dash-status-past'}`;
             status.textContent = completed ? 'Sudah dilakukan ✓' : manual ? 'Terlewat' : 'Sudah terlewat';
             const actions = event.querySelector('[data-timeline-actions]');
-            if (actions) actions.hidden = past || completed;
+            if (actions) {
+                actions.hidden = completed;
+                actions.querySelectorAll('[data-schedule-complete-action]').forEach((action) => {
+                    action.hidden = manual && past;
+                });
+            }
         }
 
         function initializeVitaTimeline() {
@@ -407,11 +425,100 @@
             }, delay);
         }
 
+        function applyVitaScheduleDayFilter(container, selectedDay) {
+            const filter = container.querySelector('[data-schedule-day-filter]');
+            if (!filter) return;
+            const day = selectedDay === 'today' ? filter.dataset.todayDay : selectedDay;
+            let visibleCount = 0;
+            container.querySelectorAll('[data-schedule-card]').forEach((card) => {
+                const visible = selectedDay === 'all' || card.dataset.day === day;
+                card.hidden = false;
+                card.classList.toggle('d-none', !visible);
+                if (visible) visibleCount++;
+            });
+            filter.querySelectorAll('[data-schedule-filter-day]').forEach((button) => {
+                const active = button.dataset.scheduleFilterDay === selectedDay;
+                button.classList.toggle('is-active', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+            const empty = container.querySelector('[data-schedule-filter-empty]');
+            if (empty) {
+                empty.hidden = false;
+                empty.classList.toggle('d-none', visibleCount > 0);
+            }
+        }
+
+        function initializeVitaScheduleDayFilters() {
+            document.querySelectorAll('[data-schedule-day-container]').forEach((container) => {
+                applyVitaScheduleDayFilter(container, 'today');
+            });
+        }
+
+        function initializeVitaDailyMeals() {
+            const status = document.querySelector('[data-daily-meal-auto]');
+            if (!status) return;
+            if (vitaMealFailures.has(status.dataset.date)) {
+                status.textContent = 'Menu otomatis belum berhasil dibuat. Muat ulang halaman untuk mencoba lagi.';
+                return;
+            }
+            if (vitaMealRequest || vitaMealRetryTimer) return;
+
+            vitaMealRequest = (async () => {
+                const response = await fetch(status.dataset.url, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                });
+                const result = await response.json();
+                if (redirectToEmailVerification(response, result)) return;
+                if (!response.ok) throw new Error(result.message || 'Menu otomatis belum berhasil dibuat.');
+                if (result.status === 'in_progress') {
+                    vitaMealRetryTimer = window.setTimeout(() => {
+                        vitaMealRetryTimer = null;
+                        initializeVitaDailyMeals();
+                    }, 15000);
+                    return;
+                }
+                if (!['available', 'missing_profile', 'date_changed'].includes(result.status)) {
+                    throw new Error('Status menu otomatis tidak dikenal.');
+                }
+                if (document.querySelector('[data-daily-meal-auto]')) {
+                    await refreshDynamicContainers();
+                }
+                const currentStatus = document.querySelector('[data-daily-meal-auto]');
+                if (currentStatus && (result.status === 'date_changed' || currentStatus.dataset.date !== status.dataset.date)) {
+                    window.setTimeout(initializeVitaDailyMeals, 0);
+                } else if (currentStatus && result.status !== 'date_changed') {
+                    throw new Error('Menu terbaru belum tersedia pada dashboard.');
+                }
+            })().catch((error) => {
+                console.error('Menu harian otomatis gagal.', error);
+                vitaMealFailures.add(status.dataset.date);
+                const currentStatus = document.querySelector('[data-daily-meal-auto]');
+                if (currentStatus?.dataset.date === status.dataset.date) {
+                    currentStatus.textContent = 'Menu otomatis belum berhasil dibuat. Muat ulang halaman untuk mencoba lagi.';
+                }
+            }).finally(() => {
+                vitaMealRequest = null;
+            });
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             initializeVitaDashboardChart();
             initializeVitaProfilePreview();
             initializeVitaTimeline();
             initializeVitaAutoArchive();
+            initializeVitaScheduleDayFilters();
+            initializeVitaDailyMeals();
+        });
+        document.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-schedule-filter-day]');
+            if (!button) return;
+            const container = button.closest('[data-schedule-day-container]');
+            if (container) applyVitaScheduleDayFilter(container, button.dataset.scheduleFilterDay);
         });
         ['input', 'change'].forEach((eventName) => {
             document.addEventListener(eventName, (event) => {
@@ -494,6 +601,8 @@
                 initializeVitaProfilePreview();
                 initializeVitaTimeline();
                 initializeVitaAutoArchive();
+                initializeVitaScheduleDayFilters();
+                initializeVitaDailyMeals();
                 currentNav.replaceChildren(...nextNav.childNodes);
                 currentAccount.replaceWith(nextAccount);
                 mobileBadge.innerHTML = nextMobileBadge.innerHTML;
@@ -572,6 +681,8 @@
             initializeVitaProfilePreview();
             initializeVitaTimeline();
             initializeVitaAutoArchive();
+            initializeVitaScheduleDayFilters();
+            initializeVitaDailyMeals();
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);
                 if (replacement && currentMain.contains(replacement)) {
@@ -599,6 +710,56 @@
             document.getElementById('vita-notifications').append(alert);
             window.setTimeout(() => alert.remove(), 3000);
         }
+
+        document.addEventListener('submit', async (event) => {
+            const form = event.target.closest('form[data-schedule-action]');
+            if (!form || event.defaultPrevented) return;
+            event.preventDefault();
+            if (form.dataset.submitting === 'true') return;
+
+            form.dataset.submitting = 'true';
+            const button = event.submitter || form.querySelector('button[type="submit"]');
+            const originalLabel = button.innerHTML;
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Memproses...';
+            let saved = false;
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new FormData(form),
+                });
+                const result = await response.json();
+                if (redirectToEmailVerification(response, result)) return;
+                if (!response.ok || !result.success) {
+                    const validationMessage = result.errors ? Object.values(result.errors).flat()[0] : null;
+                    throw new Error(validationMessage || result.message || 'Perubahan jadwal belum dapat disimpan.');
+                }
+                saved = true;
+                const modal = form.closest('.modal');
+                if (modal?.classList.contains('show')) {
+                    await new Promise((resolve) => {
+                        modal.addEventListener('hidden.bs.modal', resolve, { once: true });
+                        bootstrap.Modal.getOrCreateInstance(modal).hide();
+                    });
+                }
+                await refreshDynamicContainers();
+                showVitaNotification(result.message);
+            } catch (error) {
+                console.error('Aksi jadwal gagal.', error);
+                const message = saved
+                    ? 'Perubahan tersimpan, tetapi tampilan belum diperbarui. Muat ulang halaman.'
+                    : error.message;
+                showVitaNotification(message, true);
+            } finally {
+                if (!saved && button.isConnected) {
+                    button.disabled = false;
+                    button.innerHTML = originalLabel;
+                    delete form.dataset.submitting;
+                }
+            }
+        });
 
         document.addEventListener('submit', async (event) => {
             const form = event.target.closest('form[data-timeline-complete]');

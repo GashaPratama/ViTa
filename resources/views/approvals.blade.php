@@ -45,7 +45,7 @@
     <section class="vita-card p-3 p-lg-4 mb-4">
         <div class="d-flex align-items-center justify-content-between mb-3">
             <div><div class="section-eyebrow">Butuh keputusanmu</div><h2 class="h5 fw-bold mt-1 mb-0">Draf rekomendasi aktivitas</h2></div>
-            <span class="badge rounded-pill text-bg-danger">{{ $pendingRecommendations->count() }} pending</span>
+            <span class="badge rounded-pill text-bg-danger">{{ $pendingRecommendationCount }} pending</span>
         </div>
 
         <nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Filter draf rekomendasi">
@@ -56,7 +56,11 @@
             <a class="btn btn-sm {{ $selectedCategory === 'meal_reminder' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'meal_reminder']) }}" @if ($selectedCategory === 'meal_reminder') aria-current="page" @endif>Pengingat Makan</a>
         </nav>
         <div class="row g-3">
-            @forelse ($pendingRecommendations as $recommendation)
+            @forelse ($pendingGroups as $group)
+                @php
+                    $recommendation = $group['recommendation'];
+                    $collapseId = 'routine-'.$recommendation->id;
+                @endphp
                 <div class="col-12">
                     <article class="border rounded-4 p-3 p-lg-4">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
@@ -78,14 +82,25 @@
                                     @endif
                                     <h3 class="h6 fw-bold mb-1">{{ $recommendation->workout_type }}</h3>
                                     <div class="small text-secondary">
-                                        <i class="bi bi-calendar3 me-1"></i>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }}
+                                        <i class="bi bi-calendar3 me-1"></i>{{ $group['day_summary'] }}
                                         <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ substr($recommendation->start_time, 0, 5) }}
                                         <span class="mx-1">·</span>{{ $recommendation->duration_minutes }} menit
                                     </div>
-                                    @if (isset($weekdays[$recommendation->day_of_week]))
+                                    @if (! $group['is_routine'] && isset($weekdays[$recommendation->day_of_week]))
                                         <div class="small text-secondary mt-1">Jadwal berikutnya jika disetujui: {{ $recommendation->nextOccurrence()->locale('id')->isoFormat('dddd, D MMM YYYY') }}{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? ' · berulang mingguan' : '' }}</div>
-                                    @else
+                                    @elseif (! isset($weekdays[$recommendation->day_of_week]))
                                         <div class="small text-danger mt-1">Hari jadwal tidak dikenal. Edit detail sebelum menyetujui.</div>
+                                    @endif
+                                    @if ($group['conflict_messages'] !== [])
+                                        <div class="mt-2">
+                                            <span class="badge rounded-pill text-bg-warning text-wrap text-start fw-normal">
+                                                <i class="bi bi-info-circle me-1"></i>
+                                                Info bentrok: {{ \Illuminate\Support\Str::limit($group['conflict_messages'][0], 90) }}
+                                                @if (count($group['conflict_messages']) > 1)
+                                                    · +{{ count($group['conflict_messages']) - 1 }} lainnya
+                                                @endif
+                                            </span>
+                                        </div>
                                     @endif
                                     @if ($recommendation->activity_category === 'deep_work')
                                         <div class="small fw-semibold mt-2">Beban fokus draf: {{ number_format($recommendation->duration_minutes / 60, 2, ',', '.') }} jam · belum disetujui</div>
@@ -102,7 +117,12 @@
                                     @endif
                                 </div>
                             </div>
-                            <span class="badge rounded-pill text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Menunggu persetujuan</span>
+                            <div class="d-flex flex-column align-items-end gap-2">
+                                @if ($group['is_routine'])
+                                    <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis"><i class="bi bi-repeat me-1"></i>Rangkaian Rutin · {{ $group['days_count'] }} Hari</span>
+                                @endif
+                                <span class="badge rounded-pill text-bg-warning"><i class="bi bi-hourglass-split me-1"></i>Menunggu persetujuan</span>
+                            </div>
                         </div>
 
                         <div class="alert alert-danger-subtle border-0 mt-3 mb-3">
@@ -111,70 +131,117 @@
                         </div>
 
                         <div class="d-flex flex-wrap gap-2">
-                            <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
-                                @csrf
-                                <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Setujui &amp; Terapkan</button>
-                            </form>
-                            <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editGym{{ $recommendation->id }}">
-                                <i class="bi bi-pencil-square me-2"></i>{{ $recommendation->activity_category === 'gym' ? 'Edit Detail' : 'Edit Hari/Jam' }}
-                            </button>
-                            <form method="post" action="{{ route('gym-approvals.reject', $recommendation) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi aktivitas ini?')">
-                                @csrf
-                                <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-2"></i>Tolak</button>
-                            </form>
+                            @if ($group['is_routine'])
+                                <form method="post" action="{{ route('approvals.batch-approve') }}" data-approval-form>
+                                    @csrf
+                                    @foreach ($group['item_ids'] as $itemId)
+                                        <input type="hidden" name="ids[]" value="{{ $itemId }}">
+                                    @endforeach
+                                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Setujui &amp; Terapkan Semua ({{ $group['days_count'] }} Hari)</button>
+                                </form>
+                                <form method="post" action="{{ route('approvals.batch-reject') }}" data-approval-form onsubmit="return confirm('Tolak seluruh rangkaian ini?')">
+                                    @csrf
+                                    @foreach ($group['item_ids'] as $itemId)
+                                        <input type="hidden" name="ids[]" value="{{ $itemId }}">
+                                    @endforeach
+                                    <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-2"></i>Tolak Semua</button>
+                                </form>
+                                <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#{{ $collapseId }}" aria-expanded="false" aria-controls="{{ $collapseId }}">
+                                    <i class="bi bi-list-ul me-1"></i>Rincian per Hari
+                                </button>
+                            @else
+                                <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
+                                    @csrf
+                                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Setujui &amp; Terapkan</button>
+                                </form>
+                                <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editGym{{ $recommendation->id }}">
+                                    <i class="bi bi-pencil-square me-2"></i>{{ $recommendation->activity_category === 'gym' ? 'Edit Detail' : 'Edit Hari/Jam' }}
+                                </button>
+                                <form method="post" action="{{ route('gym-approvals.reject', $recommendation) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi aktivitas ini?')">
+                                    @csrf
+                                    <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-2"></i>Tolak</button>
+                                </form>
+                            @endif
                         </div>
+
+                        @if ($group['is_routine'])
+                            <div class="collapse mt-3" id="{{ $collapseId }}">
+                                <div class="vstack gap-2 border-top pt-3">
+                                    @foreach ($group['items'] as $item)
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-light rounded-3 p-2 p-lg-3">
+                                            <div class="small">
+                                                <span class="fw-semibold">{{ $weekdays[$item->day_of_week] ?? $item->day_of_week }}</span>
+                                                <span class="text-secondary"> · {{ substr($item->start_time, 0, 5) }} · {{ $item->duration_minutes }} menit</span>
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <form method="post" action="{{ route('gym-approvals.approve', $item) }}" data-approval-form>
+                                                    @csrf
+                                                    <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Setujui</button>
+                                                </form>
+                                                <form method="post" action="{{ route('gym-approvals.reject', $item) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi hari ini?')">
+                                                    @csrf
+                                                    <button class="btn btn-sm btn-outline-danger" type="submit">Tolak</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
                     </article>
                 </div>
 
-                <div class="modal fade" id="editGym{{ $recommendation->id }}" tabindex="-1" aria-labelledby="editGymLabel{{ $recommendation->id }}" aria-hidden="true">
-                    <div class="modal-dialog modal-dialog-centered">
-                        <div class="modal-content border-0 shadow">
-                            <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
-                                @csrf
-                                <div class="modal-header">
-                                    <div><div class="section-eyebrow">Tinjau rekomendasi</div><h2 class="modal-title fs-5 fw-bold" id="editGymLabel{{ $recommendation->id }}">Edit sebelum menyetujui</h2></div>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <div class="mb-3">
-                                        <label class="form-label fw-semibold" for="day{{ $recommendation->id }}">Hari</label>
-                                        <select class="form-select" id="day{{ $recommendation->id }}" name="day_of_week" required>
-                                            @foreach ($weekdays as $day => $label)
-                                                <option value="{{ $day }}" @selected($recommendation->day_of_week === $day)>{{ $label }}</option>
-                                            @endforeach
-                                        </select>
+                @if (! $group['is_routine'])
+                    <div class="modal fade" id="editGym{{ $recommendation->id }}" tabindex="-1" aria-labelledby="editGymLabel{{ $recommendation->id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content border-0 shadow">
+                                <form method="post" action="{{ route('gym-approvals.approve', $recommendation) }}" data-approval-form>
+                                    @csrf
+                                    <div class="modal-header">
+                                        <div><div class="section-eyebrow">Tinjau rekomendasi</div><h2 class="modal-title fs-5 fw-bold" id="editGymLabel{{ $recommendation->id }}">Edit sebelum menyetujui</h2></div>
+                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                                     </div>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-semibold" for="time{{ $recommendation->id }}">Jam mulai</label>
-                                        <input class="form-control" id="time{{ $recommendation->id }}" name="start_time" type="time" value="{{ substr($recommendation->start_time, 0, 5) }}" required>
-                                    </div>
-                                    <div class="mb-3">
-                                        <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi (menit)</label>
-                                        <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}" required>
-                                    </div>
-                                    <div @class(['mb-3' => $recommendation->activity_category === 'gym'])>
-                                        <label class="form-label fw-semibold" for="workout{{ $recommendation->id }}">Nama aktivitas</label>
-                                        <input class="form-control" id="workout{{ $recommendation->id }}" name="workout_type" type="text" maxlength="120" value="{{ $recommendation->workout_type }}" required>
-                                    </div>
-                                    @if ($recommendation->activity_category === 'gym')
+                                    <div class="modal-body">
                                         <div class="mb-3">
-                                            <label class="form-label fw-semibold" for="focus{{ $recommendation->id }}">Fokus Latihan <span class="text-secondary fw-normal">(opsional)</span></label>
-                                            <input class="form-control" id="focus{{ $recommendation->id }}" name="focus_area" type="text" maxlength="255" value="{{ $recommendation->focus_area }}" placeholder="Contoh: Back & Biceps">
+                                            <label class="form-label fw-semibold" for="day{{ $recommendation->id }}">Hari</label>
+                                            <select class="form-select" id="day{{ $recommendation->id }}" name="day_of_week" required>
+                                                @foreach ($weekdays as $day => $label)
+                                                    <option value="{{ $day }}" @selected($recommendation->day_of_week === $day)>{{ $label }}</option>
+                                                @endforeach
+                                            </select>
                                         </div>
-                                        <div>
-                                            <label class="form-label fw-semibold" for="location{{ $recommendation->id }}">Lokasi <span class="text-secondary fw-normal">(opsional)</span></label>
-                                            <input class="form-control" id="location{{ $recommendation->id }}" name="location" type="text" maxlength="255" value="{{ $recommendation->location }}" placeholder="Contoh: Gym Kampus">
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold" for="time{{ $recommendation->id }}">Jam mulai</label>
+                                            <input class="form-control" id="time{{ $recommendation->id }}" name="start_time" type="time" value="{{ substr($recommendation->start_time, 0, 5) }}" required>
                                         </div>
-                                    @endif
-                                </div>
-                                <div class="modal-footer">
-                                    <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
-                                    <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Simpan, Setujui &amp; Terapkan</button>
-                                </div>
-                            </form>
+                                        <div class="mb-3">
+                                            <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi (menit)</label>
+                                            <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}" required>
+                                        </div>
+                                        <div @class(['mb-3' => $recommendation->activity_category === 'gym'])>
+                                            <label class="form-label fw-semibold" for="workout{{ $recommendation->id }}">Nama aktivitas</label>
+                                            <input class="form-control" id="workout{{ $recommendation->id }}" name="workout_type" type="text" maxlength="120" value="{{ $recommendation->workout_type }}" required>
+                                        </div>
+                                        @if ($recommendation->activity_category === 'gym')
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold" for="focus{{ $recommendation->id }}">Fokus Latihan <span class="text-secondary fw-normal">(opsional)</span></label>
+                                                <input class="form-control" id="focus{{ $recommendation->id }}" name="focus_area" type="text" maxlength="255" value="{{ $recommendation->focus_area }}" placeholder="Contoh: Back & Biceps">
+                                            </div>
+                                            <div>
+                                                <label class="form-label fw-semibold" for="location{{ $recommendation->id }}">Lokasi <span class="text-secondary fw-normal">(opsional)</span></label>
+                                                <input class="form-control" id="location{{ $recommendation->id }}" name="location" type="text" maxlength="255" value="{{ $recommendation->location }}" placeholder="Contoh: Gym Kampus">
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button class="btn btn-light" type="button" data-bs-dismiss="modal">Batal</button>
+                                        <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Simpan, Setujui &amp; Terapkan</button>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
                     </div>
-                </div>
+                @endif
             @empty
                 <div class="col-12 text-center py-5">
                     <i class="bi bi-check2-circle display-5 text-success"></i>

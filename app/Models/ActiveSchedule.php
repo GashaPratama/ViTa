@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\WeeklySchedule;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -101,6 +102,28 @@ class ActiveSchedule extends Model
         $reference = ($this->updated_at ?? $this->created_at)->copy()->startOfDay()->subSecond();
 
         return WeeklySchedule::nextOccurrence($this->day_of_week, $this->start_time, $reference);
+    }
+
+    public function currentOccurrence(?CarbonInterface $reference = null): CarbonImmutable
+    {
+        if ($this->scheduled_at !== null) {
+            return CarbonImmutable::instance($this->scheduled_at);
+        }
+
+        $now = $reference === null
+            ? CarbonImmutable::now(config('app.timezone'))
+            : CarbonImmutable::instance($reference)->setTimezone(config('app.timezone'));
+
+        return WeeklySchedule::nextOccurrence(
+            $this->day_of_week,
+            $this->start_time,
+            $now->startOfWeek(CarbonInterface::MONDAY)->subSecond(),
+        );
+    }
+
+    public function nextOccurrence(?CarbonInterface $reference = null): CarbonImmutable
+    {
+        return $this->currentOccurrence($reference)->addWeek();
     }
 
     public function estimatedWorkValue(): ?int

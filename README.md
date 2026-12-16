@@ -7,6 +7,18 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Menu harian VITA
+
+VITA menyusun menu makan otomatis untuk pengguna terverifikasi yang telah mengisi profil. Anggaran, tujuan kebugaran, dan rekomendasi kalori yang tersedia dikirim ke penyedia AI; pemakaian API dapat menimbulkan biaya. Menu yang sudah tersimpan tidak ditimpa oleh proses otomatis.
+
+Scheduler Laravel memeriksa menu yang belum tersedia setiap jam. Untuk menjalankannya di server, tambahkan satu entri cron (sesuaikan direktori aplikasi):
+
+```cron
+* * * * * cd /path/to/vita-app && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Untuk pengembangan lokal, jalankan `php artisan schedule:work`. Jika scheduler tidak berjalan, menu tetap dicoba secara otomatis saat dashboard dibuka. Server yang menjalankan scheduler dan aplikasi harus menggunakan cache bersama yang mendukung atomic lock.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

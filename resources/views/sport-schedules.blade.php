@@ -28,39 +28,38 @@
         <p class="small text-secondary mb-0">Indikator kebiasaan ini bukan diagnosis medis atau ukuran langsung pemulihan fisik.</p>
     </section>
 
-    <section class="vita-card p-3 p-lg-4 mb-4" data-vita-auto-archive data-server-now="{{ now(config('app.timezone'))->toIso8601String() }}">
+    <section class="vita-card p-3 p-lg-4 mb-4" data-vita-auto-archive data-server-now="{{ now(config('app.timezone'))->toIso8601String() }}" data-schedule-day-container>
         <div class="section-eyebrow">Disetujui</div>
         <h2 class="h5 fw-bold mt-1 mb-3">Jadwal Olahraga Aktif</h2>
+        @include('partials.schedule-day-filter', ['schedules' => $sportSchedules])
         @forelse ($sportSchedules as $schedule)
-            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}">
+            @php
+                $currentOccurrence = $schedule->currentOccurrence();
+                $nextOccurrence = $schedule->nextOccurrence();
+                $isPast = $currentOccurrence->lessThan(now(config('app.timezone')));
+            @endphp
+            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3 {{ $schedule->day_of_week !== now(config('app.timezone'))->format('l') ? 'd-none' : '' }}" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}" data-schedule-card data-day="{{ $schedule->day_of_week }}">
                 <span class="kpi-icon"><i class="bi bi-heart-pulse"></i></span>
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
-                    <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
+                    <div class="small text-secondary">{{ $currentOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }} · {{ $currentOccurrence->format('H:i') }} · {{ $schedule->duration_minutes }} menit</div>
+                    <div class="text-muted small mt-1"><i class="bi bi-calendar-event me-1"></i>Jadwal berikutnya: {{ $nextOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }}</div>
                     <div class="d-flex flex-wrap gap-2 mt-2 small">
                         <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-bullseye text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Fokus Latihan:</span> {{ $schedule->focus_area ?? 'Belum ditentukan' }}</div>
                         <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-geo-alt-fill text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Lokasi:</span> {{ $schedule->location ?? 'Belum ditentukan' }}</div>
                     </div>
                 </div>
-                @if ($schedule->isMissedToday())
-                    <span class="badge rounded-pill text-bg-warning">Terlewat hari ini</span>
-                @else
-                    <details class="w-100">
-                        <summary class="btn btn-outline-primary btn-sm">Tandai selesai</summary>
-                        <form method="post" action="{{ route('schedules.complete', $schedule) }}">
-                            @csrf
-                            @method('PATCH')
-                            <label class="form-label small fw-semibold mt-3" for="health-note-{{ $schedule->id }}">Kondisi atau keluhan setelah olahraga (opsional)</label>
-                            <textarea class="form-control" id="health-note-{{ $schedule->id }}" name="health_note" rows="2" maxlength="1000"></textarea>
-                            <p class="small text-secondary mt-2">Jika diisi, catatan disimpan dan dapat dikirim ke penyedia AI sebagai konteks VITA pribadi kamu.</p>
-                            <button class="btn btn-primary btn-sm" type="submit">Simpan dan selesaikan</button>
-                        </form>
-                    </details>
-                @endif
+                <span class="badge rounded-pill {{ $schedule->is_completed ? 'text-bg-success' : ($isPast ? 'text-bg-warning' : 'text-bg-light text-secondary') }}">
+                    {{ $schedule->is_completed ? 'Selesai dilakukan ✓' : ($isPast ? 'Sudah terlewat' : 'Terjadwal') }}
+                </span>
+                @include('partials.schedule-actions', ['schedule' => $schedule, 'compact' => true, 'canComplete' => ! $isPast && ! $schedule->is_completed])
             </article>
         @empty
             <p class="small text-secondary mb-0">Belum ada sesi olahraga yang disetujui. <a href="{{ route('approvals.index') }}">Tinjau draf</a>.</p>
         @endforelse
+        @if ($sportSchedules->isNotEmpty())
+            <p class="small text-secondary text-center py-3 mb-0" data-schedule-filter-empty hidden>Tidak ada jadwal aktif pada hari terpilih.</p>
+        @endif
         <p class="small text-secondary mt-3 mb-0">Kalender yang sudah diimpor sebelumnya tidak otomatis diperbarui saat sesi selesai.</p>
     </section>
     <section class="vita-card p-3 p-lg-4 mb-4" aria-labelledby="sport-history-heading">

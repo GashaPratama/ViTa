@@ -113,30 +113,35 @@
         </div>
     </section>
 
-    <section class="vita-card p-3 p-lg-4 mb-4" data-vita-auto-archive data-server-now="{{ now(config('app.timezone'))->toIso8601String() }}">
+    <section class="vita-card p-3 p-lg-4 mb-4" data-vita-auto-archive data-server-now="{{ now(config('app.timezone'))->toIso8601String() }}" data-schedule-day-container>
         <div class="section-eyebrow">Disetujui</div>
         <h2 class="h5 fw-bold mt-1 mb-2">Jadwal Blok Kerja Aktif</h2>
         <p class="small text-secondary">Blok yang melewati waktu mulai dipindahkan ke riwayat sebagai terlewat.</p>
+        @include('partials.schedule-day-filter', ['schedules' => $workSchedules])
         @forelse ($workSchedules as $schedule)
-            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}">
+            @php
+                $currentOccurrence = $schedule->currentOccurrence();
+                $nextOccurrence = $schedule->nextOccurrence();
+                $isPast = $currentOccurrence->lessThan(now(config('app.timezone')));
+            @endphp
+            <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3 {{ $schedule->day_of_week !== now(config('app.timezone'))->format('l') ? 'd-none' : '' }}" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}" data-schedule-card data-day="{{ $schedule->day_of_week }}">
                 <span class="kpi-icon"><i class="bi bi-briefcase"></i></span>
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
-                    <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
+                    <div class="small text-secondary">{{ $currentOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }} · {{ $currentOccurrence->format('H:i') }} · {{ $schedule->duration_minutes }} menit</div>
+                    <div class="text-muted small mt-1"><i class="bi bi-calendar-event me-1"></i>Jadwal berikutnya: {{ $nextOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }}</div>
                 </div>
-                @if ($schedule->isMissedToday())
-                    <span class="badge rounded-pill text-bg-warning">Terlewat hari ini</span>
-                @else
-                    <form method="post" action="{{ route('schedules.complete', $schedule) }}">
-                        @csrf
-                        @method('PATCH')
-                        <button class="btn btn-outline-primary btn-sm" type="submit">Tandai selesai</button>
-                    </form>
-                @endif
+                <span class="badge rounded-pill {{ $schedule->is_completed ? 'text-bg-success' : ($isPast ? 'text-bg-warning' : 'text-bg-light text-secondary') }}">
+                    {{ $schedule->is_completed ? 'Selesai dilakukan ✓' : ($isPast ? 'Sudah terlewat' : 'Terjadwal') }}
+                </span>
+                @include('partials.schedule-actions', ['schedule' => $schedule, 'compact' => true, 'canComplete' => ! $isPast && ! $schedule->is_completed])
             </article>
         @empty
             <p class="small text-secondary mb-0">Belum ada blok kerja yang disetujui. <a href="{{ route('approvals.index') }}">Tinjau draf</a>.</p>
         @endforelse
+        @if ($workSchedules->isNotEmpty())
+            <p class="small text-secondary text-center py-3 mb-0" data-schedule-filter-empty hidden>Tidak ada jadwal aktif pada hari terpilih.</p>
+        @endif
     </section>
     <section class="vita-card p-3 p-lg-4" aria-labelledby="work-history-heading">
         <div class="section-eyebrow">Riwayat</div>
