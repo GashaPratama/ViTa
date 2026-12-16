@@ -192,6 +192,9 @@
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
                             <i class="bi bi-heart-pulse-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
                         </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('vibot.*') ? 'active' : '' }}" href="{{ route('vibot.index') }}" title="ViBOT" aria-label="ViBOT, ruang obrolan AI" @if (request()->routeIs('vibot.*')) aria-current="page" @endif>
+                            <i class="bi bi-stars sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">ViBOT</span>
+                        </a>
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*') ? 'active' : '' }}" href="{{ route('approvals.index') }}" title="Pusat Persetujuan · {{ $pendingCount }} draf menunggu" aria-label="Pusat Persetujuan, {{ $pendingCount }} draf menunggu" @if (request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*')) aria-current="page" @endif>
                             <i class="bi bi-shield-check sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Pusat Persetujuan</span>
                             <span id="sidebar-pending-badge" class="sidebar-badge badge rounded-pill">{{ $pendingCount }}</span>
@@ -454,6 +457,15 @@
             });
         }
 
+        function executeVitaPageScripts(page) {
+            page.querySelectorAll('script[data-vita-page-script]').forEach((source) => {
+                const script = document.createElement('script');
+                script.textContent = source.textContent;
+                document.body.append(script);
+                script.remove();
+            });
+        }
+
         function initializeVitaDailyMeals() {
             const status = document.querySelector('[data-daily-meal-auto]');
             if (!status) return;
@@ -602,12 +614,14 @@
                 initializeVitaTimeline();
                 initializeVitaAutoArchive();
                 initializeVitaScheduleDayFilters();
+                executeVitaPageScripts(page);
                 initializeVitaDailyMeals();
                 currentNav.replaceChildren(...nextNav.childNodes);
                 currentAccount.replaceWith(nextAccount);
                 mobileBadge.innerHTML = nextMobileBadge.innerHTML;
                 document.title = page.title;
                 vitaDisplayedUrl = finalUrl.href;
+                window.minimizeVitaAssistantOnVibot?.();
                 window.bootstrap?.Offcanvas.getInstance(document.getElementById('vitaSidebar'))?.hide();
                 if (pushState) window.scrollTo(0, 0);
 
@@ -682,6 +696,7 @@
             initializeVitaTimeline();
             initializeVitaAutoArchive();
             initializeVitaScheduleDayFilters();
+            executeVitaPageScripts(page);
             initializeVitaDailyMeals();
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);

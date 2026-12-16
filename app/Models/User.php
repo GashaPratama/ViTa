@@ -73,4 +73,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(WorkTask::class);
     }
+
+    public function vibotConversations(): HasMany
+    {
+        return $this->hasMany(VibotConversation::class);
+    }
 }

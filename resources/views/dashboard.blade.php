@@ -20,8 +20,8 @@
         $chartSegments = [
             ['Deep Work / Tugas Digital', '#1E293B', $chartMinutes['work']],
             ['Olahraga & Pemulihan', '#E42313', $chartMinutes['sport']],
-            ['Istirahat & Makan', '#10B981', $chartMinutes['rest']],
-            ['Belum teralokasi (termasuk tidur)', '#E2E8F0', $chartMinutes['unallocated']],
+            ['Tidur, Istirahat & Makan', '#10B981', $chartMinutes['rest']],
+            ['Belum teralokasi', '#E2E8F0', $chartMinutes['unallocated']],
         ];
     @endphp
     <style>
@@ -135,10 +135,10 @@
         <section class="row g-4 mb-4">
             <div class="col-xl-5"><article class="dash-card p-4">
                 <div class="dash-eyebrow">Gambaran harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Alokasi Waktu &amp; Energi Harian</h2>
-                <p class="dash-subtle mb-3">Durasi agenda aktif hari ini, tanpa menghitung waktu yang bertumpang tindih dua kali.</p>
+                <p class="dash-subtle mb-3">Agenda aktif, jam tidur, dan tiga waktu makan hari ini; menit yang bertabrakan dihitung satu kali.</p>
                 <div class="dash-chart">
                     <canvas id="vita-allocation-chart" role="img" aria-label="Alokasi waktu hari ini; rincian tersedia pada legenda di bawah." data-values="{{ implode(',', array_values($chartMinutes)) }}"></canvas>
-                    <div class="dash-chart-center"><strong>{{ number_format($chartTotal / 60, 1, ',', '.') }}<small class="fs-6"> jam</small></strong><span class="dash-subtle">terjadwal</span></div>
+                    <div class="dash-chart-center"><strong>{{ number_format($chartTotal / 60, 1, ',', '.') }}<small class="fs-6"> jam</small></strong><span class="dash-subtle">dialokasikan</span></div>
                 </div>
                 <div id="vita-chart-error" class="alert alert-warning small mt-3 mb-0" role="status" hidden>Grafik tidak tersedia; rincian waktu tetap terlihat di bawah.</div>
                 <div class="d-grid gap-2 mt-4">
@@ -146,6 +146,12 @@
                         <div class="d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background: {{ $color }}"></span><span class="flex-grow-1" data-chart-label>{{ $label }}</span><strong class="text-dark">{{ intdiv($value, 60) }}j {{ $value % 60 }}m</strong></div>
                     @endforeach
                 </div>
+                @if ($profile)
+                    <div class="dash-subtle mt-3 d-flex flex-wrap gap-3">
+                        <span><i class="bi bi-moon-stars me-1 text-primary"></i>Tidur {{ intdiv($chartSleepMinutes, 60) }}j {{ $chartSleepMinutes % 60 }}m</span>
+                        <span><i class="bi bi-cup-hot me-1 text-primary"></i>Makan {{ $chartMealMinutes }}m</span>
+                    </div>
+                @endif
                 <div class="dash-insight p-3 mt-4 small"><i class="bi bi-lightbulb me-1"></i> Sisihkan jeda di antara sesi fokus. Waktu belum teralokasi mencakup tidur dan aktivitas lain, bukan ukuran waktu luang.</div>
             </article></div>
             <div class="col-xl-7"><article class="dash-card p-4">

@@ -46,7 +46,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
             <div>
                 <h2 class="h5 fw-bold mb-1" id="work-tasks-heading">Daftar Tugas Kerja Digital</h2>
-                <p class="small text-secondary mb-0">Daftar memuat semua tugas, termasuk tugas dari hari sebelumnya.</p>
+                <p class="small text-secondary mb-0">Tugas yang sudah memiliki draf ditinjau langsung di Pusat Persetujuan.</p>
             </div>
             <button class="btn btn-outline-primary" type="button" data-vita-prompt="Analisis tugas kerja pending, prioritas, deadline, durasi, kelelahan digital, jam makan, dan jadwal aktif saya. Gunakan draft_work_schedule untuk menyusun blok kerja sebagai draf yang menunggu persetujuan saya.">
                 <i class="bi bi-stars me-2"></i>Susun Blok Kerja via VITA

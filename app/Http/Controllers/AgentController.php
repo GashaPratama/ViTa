@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,9 +95,28 @@ class AgentController extends Controller
             'trigger_source' => ['sometimes', 'in:voice,chat'],
         ]);
         $user = $request->user();
-        $historyKey = 'vita_agent_conversation.'.$user->getKey();
-        $history = $request->session()->get($historyKey, []);
         $prompt = trim($validated['prompt']);
+        $dailyAgentTitle = 'VITA Agent · '.Carbon::now(config('app.timezone'))
+            ->locale('id')
+            ->translatedFormat('d M');
+        $conversation = $user->vibotConversations()
+            ->firstOrCreate(['title' => $dailyAgentTitle]);
+        $conversationCreated = $conversation->wasRecentlyCreated;
+        $history = $conversation->messages()
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->reverse()
+            ->map(fn ($message): array => [
+                'role' => $message->role,
+                'content' => $message->content,
+            ])
+            ->values()
+            ->all();
+        $userMessage = $conversation->messages()->create([
+            'role' => 'user',
+            'content' => $prompt,
+        ]);
 
         try {
             $result = $agent->interact(
@@ -112,18 +132,44 @@ class AgentController extends Controller
                 'message' => $exception->getMessage(),
                 'tools_called' => [],
                 'refresh' => false,
+                'conversation_id' => $conversation->id,
+                'user_message_id' => $userMessage->id,
             ], 502);
         }
 
-        $request->session()->put($historyKey, array_slice([
-            ...$history,
-            ['role' => 'user', 'content' => $prompt],
-            ['role' => 'assistant', 'content' => mb_substr($result['response'], 0, 6000)],
-        ], -12));
+        $assistantMessage = $conversation->messages()->create([
+            'role' => 'assistant',
+            'content' => $result['response'],
+            'tool_action_summary' => [
+                'tools_called' => $result['tools_called'],
+                'refresh' => $result['refresh'],
+                'sport_draft_interaction' => $result['sport_draft_interaction'],
+                'active_schedule_updated' => $result['active_schedule_updated'],
+            ],
+        ]);
+        $conversation->touch();
 
         return response()->json([
             ...$result,
             'reply' => $result['response'],
+            'conversation_id' => $conversation->id,
+            'conversation_created' => $conversationCreated,
+            'conversation' => [
+                'id' => $conversation->id,
+                'title' => $conversation->title,
+                'is_pinned' => $conversation->is_pinned,
+            ],
+            'user_message' => [
+                'id' => $userMessage->id,
+                'role' => 'user',
+                'content' => $userMessage->content,
+            ],
+            'assistant_message' => [
+                'id' => $assistantMessage->id,
+                'role' => 'assistant',
+                'content' => $assistantMessage->content,
+                'tool_action_summary' => $assistantMessage->tool_action_summary,
+            ],
         ]);
     }
 }

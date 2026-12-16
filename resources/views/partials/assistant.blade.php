@@ -349,6 +349,9 @@
                         throw new Error('VITA tidak mengirim jawaban yang bisa ditampilkan.');
                     }
                     answer.textContent = cleanReply;
+                    if (result.conversation_id && result.user_message && result.assistant_message) {
+                        window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
+                    }
                     speakVitaResponse(cleanReply);
                 } catch (error) {
                     if (error.name !== 'AbortError' && requestSequence === chatRequestSequence) {
@@ -573,6 +576,15 @@
                 setVoiceEnabled(true);
                 startRecognition();
             });
+
+            window.minimizeVitaAssistantOnVibot = () => {
+                if (window.location.pathname !== @json(parse_url(route('vibot.index'), PHP_URL_PATH))) return;
+                const panel = document.getElementById('vitaAssistantPanel');
+                if (panel?.classList.contains('show')) {
+                    bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).hide();
+                }
+            };
+            window.minimizeVitaAssistantOnVibot();
         })();
     </script>
 @endpush

@@ -9,6 +9,8 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    private const MEAL_SLOT_MINUTES = 15;
+
     public function index(
         Request $request,
         WorkBalanceMetrics $metrics,
@@ -102,9 +104,45 @@ class DashboardController extends Controller
                 $minutes[$i] ??= $category;
             }
         }
+        if ($profile !== null) {
+            foreach (['breakfast_time', 'lunch_time', 'dinner_time'] as $mealTimeField) {
+                [$hour, $minute] = array_map('intval', explode(':', substr($profile->{$mealTimeField}, 0, 5)));
+                $start = ($hour * 60) + $minute;
+                for ($i = $start; $i < min(1440, $start + self::MEAL_SLOT_MINUTES); $i++) {
+                    $minutes[$i] ??= 'meal';
+                }
+            }
+
+            [$sleepHour, $sleepMinute] = array_map('intval', explode(':', substr($profile->sleep_time, 0, 5)));
+            [$wakeHour, $wakeMinute] = array_map('intval', explode(':', substr($profile->wake_time, 0, 5)));
+            $sleepStart = ($sleepHour * 60) + $sleepMinute;
+            $wakeStart = ($wakeHour * 60) + $wakeMinute;
+            if ($sleepStart < $wakeStart) {
+                for ($i = $sleepStart; $i < $wakeStart; $i++) {
+                    $minutes[$i] ??= 'sleep';
+                }
+            } elseif ($sleepStart > $wakeStart) {
+                for ($i = $sleepStart; $i < 1440; $i++) {
+                    $minutes[$i] ??= 'sleep';
+                }
+                for ($i = 0; $i < $wakeStart; $i++) {
+                    $minutes[$i] ??= 'sleep';
+                }
+            }
+        }
         $chartMinutes = ['work' => 0, 'sport' => 0, 'rest' => 0, 'unallocated' => 0];
+        $chartSleepMinutes = 0;
+        $chartMealMinutes = 0;
         foreach ($minutes as $category) {
-            $chartMinutes[$category ?? 'unallocated']++;
+            if ($category === 'sleep') {
+                $chartSleepMinutes++;
+                $chartMinutes['rest']++;
+            } elseif ($category === 'meal') {
+                $chartMealMinutes++;
+                $chartMinutes['rest']++;
+            } else {
+                $chartMinutes[$category ?? 'unallocated']++;
+            }
         }
         $completedSportCount = $user->activeSchedules()->where('category', 'gym')->finished()
             ->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
@@ -119,6 +157,8 @@ class DashboardController extends Controller
             'timelineNow' => $currentTime,
             'completedToday' => $completedToday,
             'chartMinutes' => $chartMinutes,
+            'chartSleepMinutes' => $chartSleepMinutes,
+            'chartMealMinutes' => $chartMealMinutes,
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,
             ...$metrics->forUser($user),

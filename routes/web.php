@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GymApprovalController;
 use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\VibotController;
 use App\Http\Controllers\WorkTaskController;
 use App\Http\Middleware\ArchiveMissedSchedules;
 use App\Http\Middleware\EnsureEmailIsVerified;
@@ -47,6 +48,12 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::delete('/schedules/{schedule}', [ActiveScheduleController::class, 'cancel'])->name('schedules.cancel');
     Route::get('/schedules/sport/calendar.ics', [GymApprovalController::class, 'downloadSportCalendar'])->name('schedules.sport.calendar');
     Route::get('/approvals', [GymApprovalController::class, 'index'])->name('approvals.index');
+    Route::get('/vibot', [VibotController::class, 'index'])->name('vibot.index');
+    Route::post('/vibot/send', [VibotController::class, 'send'])
+        ->middleware('throttle:20,1')->name('vibot.send');
+    Route::delete('/vibot/{conversation}', [VibotController::class, 'destroy'])->name('vibot.destroy');
+    Route::patch('/vibot/{conversation}/rename', [VibotController::class, 'rename'])->name('vibot.rename');
+    Route::patch('/vibot/{conversation}/pin', [VibotController::class, 'togglePin'])->name('vibot.pin');
     Route::post('/approvals/batch-approve', [GymApprovalController::class, 'batchApprove'])
         ->name('approvals.batch-approve');
     Route::post('/approvals/batch-reject', [GymApprovalController::class, 'batchReject'])
