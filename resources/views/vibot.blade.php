@@ -166,11 +166,17 @@
                                 @if ($tools !== [])
                                     <div class="vibot-action-card">
                                         <div class="fw-bold mb-1"><i class="bi bi-lightning-charge-fill me-1"></i>{{ count($tools) }} aksi ViBOT dijalankan</div>
-                                        @if (array_intersect($tools, ['draft_work_schedule', 'draft_gym_schedule']))
+                                        @if (array_intersect($tools, ['draft_work_schedule', 'draft_gym_schedule', 'draft_leisure_schedule']))
                                             <a class="vita-nav-link btn btn-sm btn-outline-primary mt-1" href="{{ route('approvals.index') }}">Tinjau di Pusat Persetujuan</a>
                                         @elseif (array_intersect($tools, ['complete_active_schedule', 'reschedule_active_schedule', 'cancel_active_schedule']))
                                             <a class="vita-nav-link btn btn-sm btn-outline-primary mt-1" href="{{ route('dashboard') }}">Lihat jadwal aktif</a>
                                         @endif
+                                    </div>
+                                @endif
+                                @if ($message->role === 'assistant')
+                                    <div class="d-flex flex-wrap gap-3 mt-2 small text-muted">
+                                        <button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" type="button" data-vibot-listen><i class="bi bi-volume-up me-1"></i><span>Dengarkan</span></button>
+                                        <button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" type="button" data-vibot-copy><i class="bi bi-clipboard me-1"></i><span>Salin</span></button>
                                     </div>
                                 @endif
                             </div>
@@ -187,7 +193,7 @@
                         <button class="vibot-input-control vibot-mic" id="vibotMic" type="button" aria-label="Dikte suara"><i class="bi bi-mic-fill"></i></button>
                         <button class="vibot-input-control vibot-send" id="vibotSend" type="submit" aria-label="Kirim pesan"><i class="bi bi-arrow-up"></i></button>
                     </div>
-                    <div class="small text-secondary mt-2">Enter untuk kirim · Shift+Enter untuk baris baru · Data konteks dikirim ke penyedia AI</div>
+                    <div class="small text-secondary mt-2">Enter untuk kirim · Shift+Enter untuk baris baru · Data konteks dan teks suara AI dikirim ke OpenAI</div>
                 </form>
             </footer>
         </section>
@@ -238,6 +244,8 @@
             let conversationId = app.dataset.conversationId || '';
             let sending = false;
             let renameUrl = '';
+            let spokenMessage = null;
+            let isReadingMessage = false;
 
             const escapeHtml = (value) => String(value)
                 .replaceAll('&', '&amp;')
@@ -293,6 +301,60 @@
 
             document.querySelectorAll('[data-vibot-markdown]').forEach(renderMarkdown);
 
+            function addMessageActions(wrapper) {
+                const actions = document.createElement('div');
+                actions.className = 'd-flex flex-wrap gap-3 mt-2 small text-muted';
+                actions.innerHTML = '<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" type="button" data-vibot-listen><i class="bi bi-volume-up me-1"></i><span>Dengarkan</span></button>'
+                    + '<button class="btn btn-link btn-sm p-0 text-muted text-decoration-none" type="button" data-vibot-copy><i class="bi bi-clipboard me-1"></i><span>Salin</span></button>';
+                wrapper.append(actions);
+            }
+
+            function clearSpokenMessage() {
+                const hadSpeech = isReadingMessage;
+                if (spokenMessage) spokenMessage.querySelector('[data-vibot-listen] span').textContent = 'Dengarkan';
+                spokenMessage = null;
+                isReadingMessage = false;
+                if (hadSpeech) window.dispatchEvent(new Event('vita:external-speech-end'));
+            }
+
+            messages.addEventListener('click', async (event) => {
+                const button = event.target.closest('[data-vibot-listen], [data-vibot-copy]');
+                if (!button) return;
+                const article = button.closest('.vibot-message');
+                const text = article.querySelector('.vibot-message-content').innerText
+                    .replace(/[*#_`~]/g, '')
+                    .trim();
+                if (!text) return;
+
+                if (button.hasAttribute('data-vibot-copy')) {
+                    try {
+                        if (!navigator.clipboard?.writeText) throw new Error('Clipboard tidak tersedia.');
+                        await navigator.clipboard.writeText(text);
+                        const label = button.querySelector('span');
+                        label.textContent = '✓ Tersalin';
+                        window.clearTimeout(button.vibotCopyTimer);
+                        button.vibotCopyTimer = window.setTimeout(() => { label.textContent = 'Salin'; }, 2000);
+                    } catch (error) {
+                        showVitaNotification('Pesan belum dapat disalin. Periksa izin clipboard browser.', true);
+                    }
+                    return;
+                }
+
+                const wasSpeaking = spokenMessage === article && isReadingMessage;
+                window.stopVitaVoice();
+                clearSpokenMessage();
+                if (wasSpeaking) return;
+                window.dispatchEvent(new Event('vita:external-speech-start'));
+                spokenMessage = article;
+                isReadingMessage = true;
+                button.querySelector('span').textContent = 'Hentikan';
+                window.speakVitaNatural(text, clearSpokenMessage);
+            }, { signal: pageEvents.signal });
+
+            window.addEventListener('vita:voice-stop', () => {
+                if (isReadingMessage) clearSpokenMessage();
+            }, { signal: pageEvents.signal });
+
             function resizeInput() {
                 input.style.height = 'auto';
                 input.style.height = Math.min(input.scrollHeight, 176) + 'px';
@@ -327,7 +389,7 @@
                 if (role === 'assistant' && tools.length) {
                     const action = document.createElement('div');
                     action.className = 'vibot-action-card';
-                    const hasDraft = tools.some((tool) => ['draft_work_schedule', 'draft_gym_schedule'].includes(tool));
+                    const hasDraft = tools.some((tool) => ['draft_work_schedule', 'draft_gym_schedule', 'draft_leisure_schedule'].includes(tool));
                     action.innerHTML = `<div class="fw-bold mb-1"><i class="bi bi-lightning-charge-fill me-1"></i>${tools.length} aksi ViBOT dijalankan</div>`;
                     const link = document.createElement('a');
                     link.className = 'vita-nav-link btn btn-sm btn-outline-primary mt-1';
@@ -337,6 +399,7 @@
                     wrapper.append(action);
                 }
 
+                if (role === 'assistant') addMessageActions(wrapper);
                 article.append(avatar, wrapper);
                 messages.append(article);
                 scrollToEnd();
@@ -604,11 +667,22 @@
 
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
             let recognition = null;
+            document.getElementById('burnoutShieldModal').addEventListener('show.bs.modal', () => {
+                if (recognition) recognition.abort();
+            }, { signal: pageEvents.signal });
+            pageEvents.signal.addEventListener('abort', () => {
+                if (recognition) recognition.abort();
+                if (isReadingMessage) {
+                    window.stopVitaVoice();
+                    clearSpokenMessage();
+                }
+            }, { once: true });
             if (!SpeechRecognition) {
                 micButton.disabled = true;
                 micButton.title = 'Pengenalan suara tidak didukung browser ini.';
             } else {
                 micButton.addEventListener('click', () => {
+                    window.stopVitaVoice();
                     if (recognition) {
                         recognition.stop();
                         return;
@@ -620,6 +694,7 @@
                         micButton.classList.add('is-listening');
                         micButton.setAttribute('aria-label', 'Hentikan dikte');
                     };
+                    recognition.onspeechstart = () => window.stopVitaVoice();
                     recognition.onresult = (event) => {
                         const transcript = Array.from(event.results)
                             .filter((result) => result.isFinal)

@@ -22,7 +22,7 @@ class GymApprovalController extends Controller
     public function index(Request $request, WorkBalanceMetrics $metrics, VitaAgentService $agent): View
     {
         $filter = $request->validate([
-            'category' => ['nullable', 'in:deep_work,gym,eye_break,meal_reminder'],
+            'category' => ['nullable', 'in:deep_work,gym,leisure,eye_break,meal_reminder'],
         ])['category'] ?? null;
         $recommendations = $request->user()
             ->gymRecommendations()
@@ -74,7 +74,7 @@ class GymApprovalController extends Controller
             'duration_minutes' => ['sometimes', 'required', 'integer', in_array($ownedRecommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 'between:1,180' : 'between:15,180'],
             'workout_type' => ['sometimes', 'required', 'string', 'max:120'],
             'focus_area' => ['sometimes', $ownedRecommendation->activity_category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:255'],
-            'location' => ['sometimes', $ownedRecommendation->activity_category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:255'],
+            'location' => ['sometimes', in_array($ownedRecommendation->activity_category, ['gym', 'leisure'], true) ? 'nullable' : 'prohibited', 'string', 'max:255'],
         ]);
 
         $agent->approveGymRecommendation($ownedRecommendation, $overrides);
@@ -217,7 +217,7 @@ class GymApprovalController extends Controller
                 continue;
             }
 
-            $start = in_array($schedule->category, ['gym', 'deep_work'], true)
+            $start = in_array($schedule->category, ['gym', 'deep_work', 'leisure'], true)
                 ? $schedule->plannedOccurrence()
                 : WeeklySchedule::nextOccurrence($schedule->day_of_week, $schedule->start_time);
             $end = $start->addMinutes($schedule->duration_minutes);

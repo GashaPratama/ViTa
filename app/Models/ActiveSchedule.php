@@ -45,7 +45,7 @@ class ActiveSchedule extends Model
     protected function unfinished(Builder $query): void
     {
         $query->where(function (Builder $query): void {
-            $query->whereNotIn('category', ['gym', 'deep_work'])
+            $query->whereNotIn('category', ['gym', 'deep_work', 'leisure'])
                 ->orWhere(function (Builder $query): void {
                     $query->where('is_completed', false)->whereNull('completed_at')->whereNull('missed_at');
                 });

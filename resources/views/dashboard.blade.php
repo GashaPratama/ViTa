@@ -23,6 +23,7 @@
             'Sisa Jam Kerja',
             'Tugas di Luar Jam Kerja',
             'Olahraga & Pemulihan',
+            'Jadwal Santai',
             'Tidur',
             'Istirahat Makan',
             'Waktu Luang / Transisi',
@@ -30,15 +31,12 @@
     @endphp
     <style>
         .dash { --dash-muted: #64748b; color: #1e293b; }
-        .dash .dash-card { height: 100%; background: #fff; border: 1px solid #e8edf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(30,41,59,.045); }
-        .dash-schedule-row > [class*="col-"] { display: flex; }
-        .dash .dash-allocation-card, .dash .dash-timeline-card { width: 100%; height: 100%; min-height: 600px; }
-        .dash .dash-allocation-card { display: flex; flex-direction: column; padding: 1.25rem !important; }
+        .dash .dash-card { background: #fff; border: 1px solid #e8edf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(30,41,59,.045); }
+        .dash .dash-allocation-card { height: auto; display: flex; flex-direction: column; padding: 1.25rem !important; }
         .dash-allocation-card .dash-chart { width: min(160px, 100%); margin: .35rem auto; }
         .dash-allocation-card .dash-legend-row { min-height: 1.45rem; font-size: .72rem; line-height: 1.25; }
-        .dash-timeline-card { display: flex; flex-direction: column; overflow: hidden; }
-        .dash-timeline-card > .dash-timeline-header { flex-shrink: 0; }
-        .dash-timeline-scroll { min-height: 0; flex: 1 1 auto; max-height: 460px; overflow-y: auto; overflow-x: hidden; padding-right: .5rem; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .dash-timeline-card { overflow: hidden; }
+        .dash-timeline-scroll { min-height: 0; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
         .dash-timeline-scroll::-webkit-scrollbar { width: 6px; }
         .dash-timeline-scroll::-webkit-scrollbar-track { background: transparent; }
         .dash-timeline-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
@@ -79,7 +77,7 @@
         .dash-meal { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; border: 1px solid #edf1f5; border-radius: 12px; background: #fbfcfe; }
         .dash-insight { border-radius: 12px; background: #fff5f3; color: #9f2d25; }
         @media (prefers-reduced-motion: reduce) { .dash-kpi { transition: none; } }
-        @media (max-width: 1199.98px) {
+        @media (max-width: 991.98px) {
             .dash .dash-allocation-card, .dash .dash-timeline-card { height: auto; min-height: 0; }
             .dash-timeline-scroll { max-height: 460px; }
         }
@@ -96,6 +94,10 @@
                     <p class="text-secondary mb-2">{{ $assessment?->ai_summary ? \Illuminate\Support\Str::limit($assessment->ai_summary, 150) : 'Atur fokus, makan, dan pemulihanmu dalam satu tempat.' }}</p>
                     <div class="small fw-semibold text-secondary"><i class="bi bi-heart-pulse me-1 text-primary"></i>Status Keseimbangan Energi: Data belum cukup
                         @if ($assessment) · Digital Fatigue {{ $fatigue }}/100 @endif
+                    </div>
+                    <div class="small fw-semibold text-primary mt-2">
+                        <i class="bi bi-shield-check me-1"></i>Burnout Shield: Aktif ·
+                        {{ $burnoutShieldCount > 0 ? $burnoutShieldCount.' sesi perlindungan dalam 7 hari terakhir' : 'Siap melindungi jam istirahatmu' }}
                     </div>
                 </div>
                 <span class="rounded-circle bg-white p-3 shadow-sm text-primary fs-3 d-none d-md-inline-flex"><i class="bi bi-activity"></i></span>
@@ -140,7 +142,7 @@
 
         <section class="row g-3 mb-4" aria-label="Ringkasan kesehatan dan produktivitas">
             @foreach ($rings as $ring)
-                <div class="col-sm-6 col-xl-3"><article class="dash-card dash-kpi p-3 p-lg-4" style="--ring-color: {{ $ring['color'] }}">
+                <div class="col-sm-6 col-xl-3"><article class="dash-card dash-kpi h-100 p-3 p-lg-4" style="--ring-color: {{ $ring['color'] }}">
                     <div class="d-flex justify-content-between gap-2">
                         <div class="flex-grow-1 min-w-0"><span class="dash-icon mb-3"><i class="bi {{ $ring['icon'] }}"></i></span><div class="dash-subtle fw-semibold">{{ $ring['title'] }}</div><div class="dash-kpi-value mt-1">{{ $ring['value'] }}</div></div>
                         <div class="dash-ring" aria-label="{{ $ring['title'] }}: {{ $ring['percent'] === null ? 'belum ada data' : ($loop->first ? $ring['percent'].' dari 100' : $ring['percent'].'%') }}">
@@ -154,7 +156,7 @@
         </section>
 
         <section class="dash-schedule-row row g-4 mb-4 align-items-stretch">
-            <div class="col-xl-5"><article class="dash-card dash-allocation-card p-4">
+            <div class="col-xl-5"><article id="donutAllocationCard" class="dash-card dash-allocation-card p-4">
                 <div class="dash-eyebrow">Gambaran harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Alokasi Waktu &amp; Energi Harian</h2>
                 <p class="dash-subtle mb-3">Agenda aktif, jam tidur, dan tiga waktu makan hari ini; menit yang bertabrakan dihitung satu kali.</p>
                 <div class="dash-chart">
@@ -167,14 +169,15 @@
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle ps-3"><span class="dash-dot" style="background:#1E293B"></span><span class="flex-grow-1"><span class="me-1">↳</span>Tugas Terjadwal (Dalam Jam Kerja)</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledInWorkMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#F59E0B"></span><span class="flex-grow-1">Tugas di Luar Jam Kerja</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledOutsideWorkMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E42313"></span><span class="flex-grow-1">Olahraga &amp; Pemulihan</span><strong class="text-dark text-nowrap">{{ $formatDuration($recoveryMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#8B5CF6"></span><span class="flex-grow-1">Jadwal Santai</span><strong class="text-dark text-nowrap">{{ $formatDuration($leisureMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#0D9488"></span><span class="flex-grow-1">Tidur</span><strong class="text-dark text-nowrap">{{ $formatDuration($sleepMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#10B981"></span><span class="flex-grow-1">Istirahat Makan</span><strong class="text-dark text-nowrap">{{ $formatDuration($mealMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E2E8F0"></span><span class="flex-grow-1">Waktu Luang / Transisi</span><strong class="text-dark text-nowrap">{{ $formatDuration($unallocatedMinutes) }}</strong></div>
                 </div>
             </article></div>
-            <div class="col-xl-7"><article class="dash-card dash-timeline-card p-4">
-                <div class="dash-timeline-header d-flex flex-wrap justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
-                <div class="dash-timeline-scroll">
+            <div class="col-xl-7"><article id="timelineScheduleCard" class="dash-card dash-timeline-card d-flex flex-column p-4">
+                <div class="dash-timeline-header flex-shrink-0 d-flex flex-wrap justify-content-between gap-2 mb-3"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
+                <div class="dash-timeline-scroll flex-grow-1 overflow-y-auto pe-2 pb-2">
                 @if ($activeSchedules->isEmpty() && $completedToday->isEmpty())
                     <div class="text-center py-4"><div class="fs-1 text-secondary opacity-50"><i class="bi bi-calendar2-heart"></i></div><p class="text-secondary mt-2">Belum ada agenda disetujui untuk hari ini.</p><button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Bantu rancang jadwal hari ini dengan mempertimbangkan tugas, olahraga, dan waktu makan. Buat draf untuk persetujuan saya.">Minta VITA Rancang Jadwal Hari Ini</button></div>
                 @endif
@@ -182,8 +185,8 @@
                         @foreach ($timeline as $item)
                             @php
                                 $schedule = $item['schedule'];
-                                $eventColor = match($item['category']) { 'deep_work' => '#2563EB', 'gym' => '#E42313', default => '#10B981' };
-                                $eventLabel = match($item['category']) { 'deep_work' => 'Blok Kerja', 'gym' => 'Olahraga & Pemulihan', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
+                                $eventColor = match($item['category']) { 'deep_work' => '#2563EB', 'gym' => '#E42313', 'leisure' => '#8B5CF6', default => '#10B981' };
+                                $eventLabel = match($item['category']) { 'deep_work' => 'Blok Kerja', 'gym' => 'Olahraga & Pemulihan', 'leisure' => 'Jadwal Santai', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
                             @endphp
                             <div class="dash-event" style="--event-color: {{ $eventColor }}" data-timeline-event data-start-at="{{ $item['starts_at']->toIso8601String() }}" data-manual="{{ $item['is_manual'] ? 'true' : 'false' }}" data-completed="{{ $item['is_completed'] ? 'true' : 'false' }}" @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed']) data-archive-at="{{ $item['starts_at']->toIso8601String() }}" @endif>
                                 <span class="small fw-bold pt-1">{{ $item['start_time'] }}</span><span class="dash-event-dot"></span>
@@ -248,4 +251,28 @@
             </article></div>
         </section>
     </div>
+    <script data-vita-page-script="dashboard-timeline-height">
+        (() => {
+            window.vitaDashboardHeightObserver?.disconnect();
+            const donutAllocationCard = document.getElementById('donutAllocationCard');
+            const timelineScheduleCard = document.getElementById('timelineScheduleCard');
+            if (!donutAllocationCard || !timelineScheduleCard) return;
+
+            const syncHeight = () => {
+                if (window.innerWidth >= 992) {
+                    timelineScheduleCard.style.height = `${donutAllocationCard.offsetHeight}px`;
+                } else {
+                    timelineScheduleCard.style.height = 'auto';
+                }
+            };
+
+            syncHeight();
+            if (typeof ResizeObserver === 'function') {
+                const observer = new ResizeObserver(syncHeight);
+                observer.observe(donutAllocationCard);
+                window.vitaDashboardHeightObserver = observer;
+            }
+            window.addEventListener('resize', syncHeight, { passive: true });
+        })();
+    </script>
 @endsection

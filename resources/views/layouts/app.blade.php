@@ -197,6 +197,9 @@
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
                             <i class="bi bi-heart-pulse-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
                         </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.leisure') }}" title="Jadwal Santai" aria-label="Jadwal Santai" @if (request()->routeIs('schedules.leisure')) aria-current="page" @endif>
+                            <i class="bi bi-cup-hot sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Santai</span>
+                        </a>
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('vibot.*') ? 'active' : '' }}" href="{{ route('vibot.index') }}" title="ViBOT" aria-label="ViBOT, ruang obrolan AI" @if (request()->routeIs('vibot.*')) aria-current="page" @endif>
                             <i class="bi bi-stars sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">ViBOT</span>
                         </a>
@@ -274,6 +277,7 @@
                         <div class="small text-secondary mt-1" id="burnoutShieldScheduleMeta"></div>
                     </div>
                     <p class="mb-3" id="burnoutShieldMessage"></p>
+                    <p class="small text-secondary mb-3" id="burnoutShieldVoiceStatus" role="status" aria-live="polite"></p>
                     <div class="burnout-safe-slot p-3">
                         <div class="small fw-bold text-primary mb-1"><i class="bi bi-calendar-check me-1"></i>Alternatif jam kerja aman</div>
                         <div id="burnoutShieldSuggestedSlot" class="fw-semibold"></div>
@@ -341,7 +345,7 @@
                             : Array.from(canvas.closest('article').querySelectorAll('[data-chart-label]'), (label) => label.textContent.trim()),
                         datasets: [{
                             data: canvas.dataset.values.split(',').map(Number),
-                            backgroundColor: ['#1E293B', '#3B82F6', '#F59E0B', '#E42313', '#0D9488', '#10B981', '#E2E8F0'],
+                            backgroundColor: ['#1E293B', '#3B82F6', '#F59E0B', '#E42313', '#8B5CF6', '#0D9488', '#10B981', '#E2E8F0'],
                             borderWidth: 0,
                             hoverOffset: 4,
                         }],
@@ -644,6 +648,7 @@
                 } else if (finalUrl.href !== window.location.href) {
                     window.history.replaceState({ url: finalUrl.href }, '', finalUrl.href);
                 }
+                window.vibotPageEvents?.abort();
                 currentMain.replaceChildren(...nextMain.childNodes);
                 initializeVitaDashboardChart();
                 initializeVitaProfilePreview();
@@ -764,6 +769,182 @@
             document.getElementById('vita-notifications').append(alert);
             window.setTimeout(() => alert.remove(), 3000);
         }
+
+        let vitaVoicePlayback = null;
+
+        function releaseVitaAudio(playback) {
+            if (playback.audio) {
+                playback.audio.onended = null;
+                playback.audio.onerror = null;
+                playback.audio.pause();
+                playback.audio.removeAttribute('src');
+                playback.audio = null;
+            }
+            if (playback.url) {
+                URL.revokeObjectURL(playback.url);
+                playback.url = null;
+            }
+        }
+
+        window.stopVitaVoice = () => {
+            const playback = vitaVoicePlayback;
+            vitaVoicePlayback = null;
+            if (playback) {
+                playback.controller?.abort();
+                releaseVitaAudio(playback);
+                playback.resolveAudio?.(false);
+            }
+            window.speechSynthesis?.cancel();
+            if (playback) window.dispatchEvent(new Event('vita:voice-stop'));
+        };
+
+        window.playVitaAudioBase64 = (base64Audio, fallbackText, onEndedCallback = null) => {
+            if (typeof base64Audio !== 'string' || !base64Audio) {
+                window.speakVitaNatural(fallbackText, onEndedCallback);
+                return;
+            }
+            window.stopVitaVoice();
+            const playback = { controller: null, audio: null, url: null, resolveAudio: null };
+            vitaVoicePlayback = playback;
+            const fallback = () => {
+                if (vitaVoicePlayback !== playback) return;
+                console.warn('Audio instan tidak dapat diputar; mencoba suara VITA.');
+                releaseVitaAudio(playback);
+                vitaVoicePlayback = null;
+                window.speakVitaNatural(fallbackText, onEndedCallback);
+            };
+            try {
+                playback.audio = new Audio('data:audio/mpeg;base64,' + base64Audio);
+                playback.audio.onended = () => {
+                    if (vitaVoicePlayback !== playback) return;
+                    releaseVitaAudio(playback);
+                    vitaVoicePlayback = null;
+                    window.dispatchEvent(new Event('vita:voice-stop'));
+                    onEndedCallback?.();
+                };
+                playback.audio.onerror = fallback;
+                playback.audio.play().catch(fallback);
+            } catch (error) {
+                console.warn('Audio instan tidak tersedia.', error);
+                fallback();
+            }
+        };
+
+        window.speakVitaNatural = async (text, onEndedCallback = null) => {
+            window.stopVitaVoice();
+            const cleanText = String(text).replace(/[*#`_~>\-]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!cleanText) {
+                onEndedCallback?.();
+                return;
+            }
+
+            const playback = { controller: null, audio: null, url: null, resolveAudio: null };
+            vitaVoicePlayback = playback;
+            const finish = () => {
+                if (vitaVoicePlayback !== playback) return;
+                releaseVitaAudio(playback);
+                vitaVoicePlayback = null;
+                window.dispatchEvent(new Event('vita:voice-stop'));
+                onEndedCallback?.();
+            };
+            const fallback = async (remainingText, error) => {
+                if (vitaVoicePlayback !== playback) return;
+                console.warn('Suara AI tidak tersedia; menggunakan suara browser.', error);
+                showVitaNotification('Suara AI tidak tersedia. Menggunakan suara browser.');
+                if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+                    showVitaNotification('Browser ini tidak mendukung pembacaan suara.', true);
+                    finish();
+                    return;
+                }
+                const utterance = new SpeechSynthesisUtterance(remainingText);
+                utterance.lang = 'id-ID';
+                let voices = window.speechSynthesis.getVoices();
+                if (!voices.length) {
+                    voices = await new Promise((resolve) => {
+                        const finishWaiting = () => {
+                            window.clearTimeout(timer);
+                            window.speechSynthesis.removeEventListener('voiceschanged', finishWaiting);
+                            resolve(window.speechSynthesis.getVoices());
+                        };
+                        const timer = window.setTimeout(finishWaiting, 1000);
+                        window.speechSynthesis.addEventListener('voiceschanged', finishWaiting);
+                    });
+                }
+                if (vitaVoicePlayback !== playback) return;
+                const indonesianVoice = voices.find((voice) => /^id(?:[-_]|$)/i.test(voice.lang));
+                if (indonesianVoice) {
+                    utterance.voice = indonesianVoice;
+                } else {
+                    showVitaNotification('Suara Indonesia tidak ditemukan di browser. Periksa pengaturan suara perangkat.', true);
+                }
+                utterance.onend = finish;
+                utterance.onerror = (event) => {
+                    if (vitaVoicePlayback !== playback) return;
+                    console.error('Suara browser gagal diputar.', event.error);
+                    showVitaNotification('Suara browser tidak dapat diputar.', true);
+                    finish();
+                };
+                window.speechSynthesis.speak(utterance);
+            };
+
+            const characters = Array.from(cleanText);
+            const chunks = [];
+            while (characters.length) {
+                let length = Math.min(600, characters.length);
+                if (length < characters.length) {
+                    const space = characters.slice(0, length).lastIndexOf(' ');
+                    if (space > 0) length = space;
+                }
+                const chunk = characters.splice(0, length).join('').trim();
+                if (chunk) chunks.push(chunk);
+            }
+
+            for (let index = 0; index < chunks.length; index++) {
+                if (vitaVoicePlayback !== playback) return;
+                playback.controller = new AbortController();
+                const timeout = window.setTimeout(() => playback.controller?.abort(), 22000);
+                try {
+                    const response = await fetch(@json(route('vita.speak')), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'audio/mpeg, application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({ text: chunks[index] }),
+                        signal: playback.controller.signal,
+                    });
+                    if (!response.ok || !(response.headers.get('content-type') || '').startsWith('audio/')) {
+                        throw new Error(`Layanan suara merespons ${response.status}.`);
+                    }
+                    const blob = await response.blob();
+                    if (!blob.size) throw new Error('Audio yang diterima kosong.');
+                    if (vitaVoicePlayback !== playback) return;
+                    window.clearTimeout(timeout);
+                    playback.controller = null;
+                    playback.url = URL.createObjectURL(blob);
+                    playback.audio = new Audio(playback.url);
+                    const played = await new Promise((resolve) => {
+                        playback.resolveAudio = resolve;
+                        playback.audio.onended = () => resolve(true);
+                        playback.audio.onerror = () => resolve(false);
+                        playback.audio.play().catch(() => resolve(false));
+                    });
+                    playback.resolveAudio = null;
+                    if (vitaVoicePlayback !== playback) return;
+                    releaseVitaAudio(playback);
+                    if (!played) throw new Error('Audio AI tidak dapat diputar.');
+                } catch (error) {
+                    if (vitaVoicePlayback !== playback) return;
+                    playback.controller = null;
+                    fallback(chunks.slice(index).join(' '), error);
+                    return;
+                } finally {
+                    window.clearTimeout(timeout);
+                }
+            }
+            finish();
+        };
 
         let activeBurnoutShieldPrompt = null;
         window.showVitaBurnoutShield = (prompt) => {

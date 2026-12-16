@@ -22,6 +22,7 @@
         $categoryLabels = [
             'deep_work' => 'Blok Fokus Pekerjaan',
             'gym' => 'Jadwal Olahraga & Pemulihan',
+            'leisure' => 'Jadwal Santai',
             'eye_break' => 'Jeda Mata',
             'meal_reminder' => 'Pengingat Makan',
         ];
@@ -52,6 +53,7 @@
             <a class="btn btn-sm {{ $selectedCategory === null ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index') }}" @if ($selectedCategory === null) aria-current="page" @endif>Semua</a>
             <a class="btn btn-sm {{ $selectedCategory === 'deep_work' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'deep_work']) }}" @if ($selectedCategory === 'deep_work') aria-current="page" @endif>Pekerjaan</a>
             <a class="btn btn-sm {{ $selectedCategory === 'gym' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'gym']) }}" @if ($selectedCategory === 'gym') aria-current="page" @endif>Olahraga</a>
+            <a class="btn btn-sm {{ $selectedCategory === 'leisure' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'leisure']) }}" @if ($selectedCategory === 'leisure') aria-current="page" @endif>Santai</a>
             <a class="btn btn-sm {{ $selectedCategory === 'eye_break' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'eye_break']) }}" @if ($selectedCategory === 'eye_break') aria-current="page" @endif>Jeda Mata</a>
             <a class="btn btn-sm {{ $selectedCategory === 'meal_reminder' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'meal_reminder']) }}" @if ($selectedCategory === 'meal_reminder') aria-current="page" @endif>Pengingat Makan</a>
         </nav>
@@ -65,9 +67,9 @@
                     <article class="border rounded-4 p-3 p-lg-4">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
                             <div class="d-flex align-items-start gap-3">
-                                <span class="kpi-icon flex-shrink-0"><i class="bi {{ $recommendation->activity_category === 'deep_work' ? 'bi-laptop' : 'bi-activity' }}"></i></span>
+                                <span class="kpi-icon flex-shrink-0"><i class="bi {{ $recommendation->activity_category === 'deep_work' ? 'bi-laptop' : ($recommendation->activity_category === 'leisure' ? 'bi-cup-hot' : 'bi-activity') }}"></i></span>
                                 <div>
-                                    <span class="badge rounded-pill {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : 'bg-vita-red text-white' }} mb-2">
+                                    <span class="badge rounded-pill {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : ($recommendation->activity_category === 'leisure' ? 'text-white' : 'bg-vita-red text-white') }} mb-2" @if ($recommendation->activity_category === 'leisure') style="background-color: #8B5CF6;" @endif>
                                         {{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}
                                     </span>
                                     @if ($group['burnout_shield'])
@@ -223,7 +225,7 @@
                                             <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi (menit)</label>
                                             <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}" required>
                                         </div>
-                                        <div @class(['mb-3' => $recommendation->activity_category === 'gym'])>
+                                        <div @class(['mb-3' => in_array($recommendation->activity_category, ['gym', 'leisure'], true)])>
                                             <label class="form-label fw-semibold" for="workout{{ $recommendation->id }}">Nama aktivitas</label>
                                             <input class="form-control" id="workout{{ $recommendation->id }}" name="workout_type" type="text" maxlength="120" value="{{ $recommendation->workout_type }}" required>
                                         </div>
@@ -232,9 +234,11 @@
                                                 <label class="form-label fw-semibold" for="focus{{ $recommendation->id }}">Fokus Latihan <span class="text-secondary fw-normal">(opsional)</span></label>
                                                 <input class="form-control" id="focus{{ $recommendation->id }}" name="focus_area" type="text" maxlength="255" value="{{ $recommendation->focus_area }}" placeholder="Contoh: Back & Biceps">
                                             </div>
+                                        @endif
+                                        @if (in_array($recommendation->activity_category, ['gym', 'leisure'], true))
                                             <div>
                                                 <label class="form-label fw-semibold" for="location{{ $recommendation->id }}">Lokasi <span class="text-secondary fw-normal">(opsional)</span></label>
-                                                <input class="form-control" id="location{{ $recommendation->id }}" name="location" type="text" maxlength="255" value="{{ $recommendation->location }}" placeholder="Contoh: Gym Kampus">
+                                                <input class="form-control" id="location{{ $recommendation->id }}" name="location" type="text" maxlength="255" value="{{ $recommendation->location }}" placeholder="{{ $recommendation->activity_category === 'leisure' ? 'Contoh: Kafe Soeharto' : 'Contoh: Gym Kampus' }}">
                                             </div>
                                         @endif
                                     </div>
@@ -270,7 +274,7 @@
                         <tr>
                             <td class="fw-semibold">
                                 {{ $recommendation->workout_type }}
-                                <div><span class="badge {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : 'bg-vita-red text-white' }}">{{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}</span></div>
+                                <div><span class="badge {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : ($recommendation->activity_category === 'leisure' ? 'text-white' : 'bg-vita-red text-white') }}" @if ($recommendation->activity_category === 'leisure') style="background-color: #8B5CF6;" @endif>{{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}</span></div>
                             </td>
                             <td>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }} · {{ substr($recommendation->start_time, 0, 5) }}</td>
                             <td><span class="badge rounded-pill {{ $recommendation->status === 'approved' ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $recommendation->status === 'approved' ? 'Disetujui' : 'Ditolak' }}</span></td>

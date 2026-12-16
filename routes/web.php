@@ -43,6 +43,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/schedules/work', [ScheduleController::class, 'work'])->name('schedules.work');
     Route::get('/schedules/sport', [ScheduleController::class, 'sport'])->name('schedules.sport');
+    Route::get('/schedules/leisure', [ScheduleController::class, 'leisure'])->name('schedules.leisure');
     Route::patch('/schedules/{schedule}/complete', [ActiveScheduleController::class, 'complete'])->name('schedules.complete');
     Route::patch('/schedules/{schedule}/reschedule', [ActiveScheduleController::class, 'reschedule'])->name('schedules.reschedule');
     Route::delete('/schedules/{schedule}', [ActiveScheduleController::class, 'cancel'])->name('schedules.cancel');
@@ -84,4 +85,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/vita/burnout-override', [AgentController::class, 'burnoutOverride'])
         ->middleware('throttle:10,1')
         ->name('vita.burnout-override');
+    Route::post('/vita/speak', [AgentController::class, 'speak'])
+        ->middleware('throttle:30,1')
+        ->name('vita.speak');
 });

@@ -53,4 +53,24 @@ class ScheduleController extends Controller
                 ->finished()->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
         ]);
     }
+
+    public function leisure(Request $request): View
+    {
+        $leisureSchedules = $request->user()->activeSchedules()
+            ->where('category', 'leisure')
+            ->unfinished()
+            ->orderByRaw("CASE day_of_week WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3 WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 WHEN 'Saturday' THEN 6 ELSE 7 END")
+            ->orderBy('start_time')
+            ->get();
+
+        return view('schedules.leisure', [
+            'leisureSchedules' => $leisureSchedules,
+            'leisureHistory' => $request->user()->activeSchedules()->where('category', 'leisure')
+                ->archived()->orderByRaw('COALESCE(missed_at, completed_at) DESC')->orderByDesc('id')
+                ->paginate(20, ['*'], 'history_page'),
+            'completedThisWeek' => $request->user()->activeSchedules()->where('category', 'leisure')
+                ->finished()->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count(),
+            'weeklyLeisureMinutes' => (int) $leisureSchedules->sum('duration_minutes'),
+        ]);
+    }
 }

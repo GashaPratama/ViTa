@@ -6,13 +6,230 @@ use App\Services\ApprovalRecommendationGrouper;
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
 use Carbon\Carbon;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response as ClientResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AgentController extends Controller
 {
+    public function speak(Request $request): StreamedResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'max:600'],
+        ]);
+        $text = $this->normalizeTextForIndonesianTts($validated['text']);
+        if ($text === '') {
+            throw ValidationException::withMessages(['text' => 'Teks suara tidak boleh kosong.']);
+        }
+
+        $audio = $this->requestSpeech($text, 20, true);
+        if ($audio === null) {
+            return response()->json(['message' => 'Layanan suara belum tersedia.'], 502);
+        }
+
+        $stream = $audio->toPsrResponse()->getBody();
+        try {
+            $firstChunk = $stream->read(8192);
+        } catch (RuntimeException) {
+            $stream->close();
+            Log::warning('Audio OpenAI tidak dapat dibaca.');
+
+            return response()->json(['message' => 'Layanan suara belum tersedia.'], 502);
+        }
+        if ($firstChunk === '') {
+            $stream->close();
+            Log::warning('Audio OpenAI kosong.');
+
+            return response()->json(['message' => 'Layanan suara belum tersedia.'], 502);
+        }
+
+        return response()->stream(function () use ($stream, $firstChunk): void {
+            try {
+                echo $firstChunk;
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+                flush();
+                while (! $stream->eof() && ! connection_aborted()) {
+                    $chunk = $stream->read(8192);
+                    if ($chunk === '' && ! $stream->eof()) {
+                        Log::warning('Streaming audio OpenAI terputus.');
+                        break;
+                    }
+                    echo $chunk;
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
+                    flush();
+                }
+            } catch (RuntimeException) {
+                Log::warning('Streaming audio OpenAI terputus.');
+            } finally {
+                $stream->close();
+            }
+        }, 200, [
+            'Content-Type' => 'audio/mpeg',
+            'Cache-Control' => 'no-store',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    private function cleanSpeechText(string $text): string
+    {
+        return trim(str_replace(['*', '#', '`', '_', '~', '>', '-'], ' ', $text));
+    }
+
+    private function normalizeTextForIndonesianTts(string $text): string
+    {
+        $text = preg_replace_callback(
+            '/(?<![\p{L}\d.,:])(?:rp\.?\s*(?<currency>\d+(?:\.\d{3})*)(?:\s*(?<currency_unit>rb|ribu|k))?|(?<grouped>\d{1,3}(?:\.\d{3})+)|(?<short>\d+)\s*(?<short_unit>rb|ribu|k))(?:\s*rupiah)?(?![\p{L}\d.,:])/iu',
+            function (array $matches): string {
+                $number = $matches['currency'] ?: ($matches['grouped'] ?: $matches['short']);
+                $digits = ltrim(str_replace('.', '', $number), '0');
+                if ($digits === '') {
+                    return 'nol rupiah';
+                }
+                if (($matches['currency_unit'] ?? '') !== '' || ($matches['short'] ?? '') !== '') {
+                    $digits .= '000';
+                }
+                $groups = str_split(str_pad($digits, (int) (ceil(strlen($digits) / 3) * 3), '0', STR_PAD_LEFT), 3);
+                $scales = ['', 'ribu', 'juta', 'miliar', 'triliun'];
+                if (count($groups) > count($scales)) {
+                    return $digits.' rupiah';
+                }
+                $words = [];
+                foreach ($groups as $index => $group) {
+                    $value = (int) $group;
+                    if ($value > 0) {
+                        $scale = $scales[count($groups) - $index - 1];
+                        $words[] = $value === 1 && $scale === 'ribu'
+                            ? 'seribu'
+                            : $this->spellIndonesianNumber($value).($scale === '' ? '' : ' '.$scale);
+                    }
+                }
+
+                return implode(' ', $words).' rupiah';
+            },
+            $text,
+        );
+        $text = preg_replace_callback(
+            '/(?<![\d:])(?:(?:jam|pukul)\s+)?([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/iu',
+            fn (array $matches): string => 'jam '.$this->spellIndonesianNumber((int) $matches[1])
+                .((int) $matches[2] === 0 ? '' : ' lewat '.$this->spellIndonesianNumber((int) $matches[2])),
+            $text,
+        );
+
+        return trim(preg_replace('/\s+/u', ' ', str_replace(
+            ['*', '#', '_', '`', '~', '>', '-', '•', '·', '/'],
+            [' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' atau '],
+            $text,
+        )));
+    }
+
+    private function spellIndonesianNumber(int $number): string
+    {
+        $units = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+        if ($number < 12) {
+            return $units[$number];
+        }
+        if ($number < 20) {
+            return $units[$number - 10].' belas';
+        }
+        if ($number < 100) {
+            return $units[intdiv($number, 10)].' puluh'
+                .($number % 10 === 0 ? '' : ' '.$units[$number % 10]);
+        }
+
+        $hundreds = intdiv($number, 100);
+        $remainder = $number % 100;
+
+        return ($hundreds === 1 ? 'seratus' : $units[$hundreds].' ratus')
+            .($remainder === 0 ? '' : ' '.$this->spellIndonesianNumber($remainder));
+    }
+
+    private function requestSpeech(string $text, int $timeout, bool $stream = false): ?ClientResponse
+    {
+        $apiKey = config('services.openai.api_key');
+        if (blank($apiKey)) {
+            Log::warning('Layanan suara OpenAI belum dikonfigurasi.');
+
+            return null;
+        }
+
+        $model = config('services.openai.tts_model');
+        $payload = [
+            'model' => $model,
+            'voice' => config('services.openai.tts_voice'),
+            'input' => $text,
+            'response_format' => 'mp3',
+        ];
+        if (str_starts_with($model, 'gpt-4o-mini-tts')) {
+            $payload['instructions'] = 'Berbicaralah dengan tempo sedikit cepat, ringkas, dan suara pria muda yang modern, tenang, cerdas, serta berkelas seperti asisten AI ala JARVIS. Gunakan pelafalan Bahasa Indonesia sehari-hari yang 100% natural, tidak kaku, dan tidak terdengar tua. Lafalkan VITA sebagai "Vi-ta".';
+        }
+
+        try {
+            $audio = Http::withToken($apiKey)
+                ->withOptions(['stream' => $stream])
+                ->connectTimeout(min(3, $timeout))
+                ->timeout($timeout)
+                ->post(rtrim(config('services.openai.base_url'), '/').'/audio/speech', $payload);
+        } catch (ConnectionException) {
+            Log::warning('Koneksi layanan suara OpenAI gagal.');
+
+            return null;
+        }
+
+        if ($audio->failed()) {
+            Log::warning('OpenAI TTS failed', ['status' => $audio->status(), 'body' => $audio->body()]);
+            $audio->close();
+
+            return null;
+        }
+
+        $contentType = strtolower(trim(explode(';', $audio->header('Content-Type'), 2)[0]));
+        if (! $audio->successful() || (! str_starts_with($contentType, 'audio/') && $contentType !== 'application/octet-stream')) {
+            Log::warning('Layanan suara OpenAI mengembalikan respons tidak valid.', ['status' => $audio->status()]);
+            $audio->close();
+
+            return null;
+        }
+
+        return $audio;
+    }
+
+    private function synthesizeSpeechBase64(string $text): ?string
+    {
+        $cleanText = $this->cleanSpeechText($text);
+        if ($cleanText === '' || mb_strlen($cleanText) > 300) {
+            return null;
+        }
+        $text = $this->normalizeTextForIndonesianTts($text);
+        if ($text === '') {
+            return null;
+        }
+        $audio = $this->requestSpeech($text, 6);
+        if ($audio === null) {
+            return null;
+        }
+        $body = $audio->body();
+        $audio->close();
+        if ($body === '') {
+            Log::warning('Audio OpenAI kosong.');
+
+            return null;
+        }
+
+        return base64_encode($body);
+    }
+
     public function dailyMealPlan(Request $request, VitaAgentService $agent): JsonResponse
     {
         try {
@@ -94,6 +311,7 @@ class AgentController extends Controller
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'min:1', 'max:4000'],
             'trigger_source' => ['sometimes', 'in:voice,chat'],
+            'synthesize_audio' => ['sometimes', 'boolean'],
         ]);
         $user = $request->user();
         $prompt = trim($validated['prompt']);
@@ -153,6 +371,9 @@ class AgentController extends Controller
         return response()->json([
             ...$result,
             'reply' => $result['response'],
+            'audio_base64' => ($validated['synthesize_audio'] ?? true) && empty($result['burnout_shield_prompt'])
+                ? $this->synthesizeSpeechBase64($result['response'])
+                : null,
             'conversation_id' => $conversation->id,
             'conversation_created' => $conversationCreated,
             'conversation' => [
@@ -171,7 +392,7 @@ class AgentController extends Controller
                 'content' => $assistantMessage->content,
                 'tool_action_summary' => $assistantMessage->tool_action_summary,
             ],
-        ]);
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function burnoutOverride(

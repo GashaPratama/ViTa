@@ -23,7 +23,7 @@ class ArchiveMissedSchedules
         DB::transaction(function () use ($user, $now): void {
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $schedules = $user->activeSchedules()
-                ->whereIn('category', ['gym', 'deep_work'])
+                ->whereIn('category', ['gym', 'deep_work', 'leisure'])
                 ->unfinished()
                 ->lockForUpdate()
                 ->get();

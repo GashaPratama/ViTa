@@ -50,11 +50,11 @@ class DashboardController extends Controller
             ->where('day_of_week', $today)
             ->orderBy('start_time')
             ->get()
-            ->filter(fn ($schedule) => ! in_array($schedule->category, ['gym', 'deep_work'], true)
+            ->filter(fn ($schedule) => ! in_array($schedule->category, ['gym', 'deep_work', 'leisure'], true)
                 || $schedule->plannedOccurrence()->isSameDay($currentTime))
             ->values();
         $completedToday = $user->activeSchedules()
-            ->whereIn('category', ['gym', 'deep_work'])
+            ->whereIn('category', ['gym', 'deep_work', 'leisure'])
             ->archived()
             ->where('day_of_week', $today)
             ->where(function ($query) use ($currentTime): void {
@@ -79,7 +79,7 @@ class DashboardController extends Controller
         $timeline = $timeline->map(function (array $item) use ($currentTime): array {
             $start = $currentTime->copy()->startOfDay()->setTimeFromTimeString($item['start_time']);
             $schedule = $item['schedule'];
-            $isManual = $schedule !== null && in_array($schedule->category, ['gym', 'deep_work'], true);
+            $isManual = $schedule !== null && in_array($schedule->category, ['gym', 'deep_work', 'leisure'], true);
 
             return [
                 ...$item,
@@ -95,6 +95,7 @@ class DashboardController extends Controller
         $deepWorkMask = array_fill(0, 1440, false);
         $outsideWorkMask = array_fill(0, 1440, false);
         $recoveryMask = array_fill(0, 1440, false);
+        $leisureMask = array_fill(0, 1440, false);
         $sleepMask = array_fill(0, 1440, false);
         $mealMask = array_fill(0, 1440, false);
         $isProfileWorkDay = $profile !== null
@@ -124,6 +125,8 @@ class DashboardController extends Controller
                     }
                 } elseif (in_array($schedule->category, ['gym', 'eye_break'], true)) {
                     $recoveryMask[$index] = true;
+                } elseif ($schedule->category === 'leisure') {
+                    $leisureMask[$index] = true;
                 }
             }
         }
@@ -151,6 +154,7 @@ class DashboardController extends Controller
         $workHoursRemainingMinutes = max(0, $workHoursTotalMinutes - $scheduledInWorkMinutes);
         $scheduledOutsideWorkMinutes = count(array_filter($outsideWorkMask));
         $recoveryMinutes = count(array_filter($recoveryMask));
+        $leisureMinutes = count(array_filter($leisureMask));
         $sleepMinutes = count(array_filter($sleepMask));
         $mealMinutes = count(array_filter($mealMask));
 
@@ -159,6 +163,7 @@ class DashboardController extends Controller
             + $workHoursRemainingMinutes
             + $scheduledOutsideWorkMinutes
             + $recoveryMinutes
+            + $leisureMinutes
             + $sleepMinutes
             + $mealMinutes
         ));
@@ -167,6 +172,7 @@ class DashboardController extends Controller
             'profile_work' => $workHoursRemainingMinutes,
             'outside_work' => $scheduledOutsideWorkMinutes,
             'recovery' => $recoveryMinutes,
+            'leisure' => $leisureMinutes,
             'sleep' => $sleepMinutes,
             'meal' => $mealMinutes,
             'unallocated' => $unallocatedMinutes,
@@ -174,6 +180,11 @@ class DashboardController extends Controller
         $completedSportCount = $user->activeSchedules()->where('category', 'gym')->finished()
             ->whereBetween('completed_at', [now()->startOfWeek(), now()->endOfWeek()])->count();
         $sportPlanCount = $completedSportCount + $user->activeSchedules()->where('category', 'gym')->unfinished()->count();
+        $burnoutShieldCount = $user->gymRecommendations()
+            ->where('workout_type', 'Jeda Pemulihan Burnout Shield (15 Menit)')
+            ->where('status', '!=', 'rejected')
+            ->whereBetween('created_at', [$currentTime->copy()->subDays(7), $currentTime])
+            ->count();
 
         return view('dashboard', [
             'assessment' => $assessment,
@@ -189,11 +200,13 @@ class DashboardController extends Controller
             'scheduledInWorkMinutes' => $scheduledInWorkMinutes,
             'scheduledOutsideWorkMinutes' => $scheduledOutsideWorkMinutes,
             'recoveryMinutes' => $recoveryMinutes,
+            'leisureMinutes' => $leisureMinutes,
             'sleepMinutes' => $sleepMinutes,
             'mealMinutes' => $mealMinutes,
             'unallocatedMinutes' => $unallocatedMinutes,
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,
+            'burnoutShieldCount' => $burnoutShieldCount,
             ...$metrics->forUser($user),
             'approvedFocusMinutes' => (int) $activeSchedules->where('category', 'deep_work')->sum('duration_minutes'),
             'mealPlans' => $mealPlans,

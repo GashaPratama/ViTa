@@ -35,7 +35,7 @@
         @forelse ($sportSchedules as $schedule)
             @php
                 $currentOccurrence = $schedule->currentOccurrence();
-                $nextOccurrence = $schedule->nextOccurrence();
+                $isRecurring = $schedule->scheduled_at === null;
                 $isPast = $currentOccurrence->lessThan(now(config('app.timezone')));
             @endphp
             <article class="border rounded-3 p-3 mb-2 d-flex flex-wrap align-items-center gap-3 {{ $schedule->day_of_week !== now(config('app.timezone'))->format('l') ? 'd-none' : '' }}" data-archive-at="{{ $schedule->plannedOccurrence()->toIso8601String() }}" data-schedule-card data-day="{{ $schedule->day_of_week }}">
@@ -43,7 +43,9 @@
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
                     <div class="small text-secondary">{{ $currentOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }} · {{ $currentOccurrence->format('H:i') }} · {{ $schedule->duration_minutes }} menit</div>
-                    <div class="text-muted small mt-1"><i class="bi bi-calendar-event me-1"></i>Jadwal berikutnya: {{ $nextOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }}</div>
+                    @if ($isRecurring)
+                        <div class="text-muted small mt-1"><i class="bi bi-calendar-event me-1"></i>Jadwal berikutnya: {{ $schedule->nextOccurrence()->locale('id')->isoFormat('dddd, D MMM YYYY') }}</div>
+                    @endif
                     <div class="d-flex flex-wrap gap-2 mt-2 small">
                         <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-bullseye text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Fokus Latihan:</span> {{ $schedule->focus_area ?? 'Belum ditentukan' }}</div>
                         <div class="bg-light rounded-3 px-3 py-2 text-break"><i class="bi bi-geo-alt-fill text-primary me-2" aria-hidden="true"></i><span class="fw-semibold">Lokasi:</span> {{ $schedule->location ?? 'Belum ditentukan' }}</div>
@@ -52,6 +54,7 @@
                 <span class="badge rounded-pill {{ $schedule->is_completed ? 'text-bg-success' : ($isPast ? 'text-bg-warning' : 'text-bg-light text-secondary') }}">
                     {{ $schedule->is_completed ? 'Selesai dilakukan ✓' : ($isPast ? 'Sudah terlewat' : 'Terjadwal') }}
                 </span>
+                <span class="badge rounded-pill text-bg-light text-secondary">{{ $isRecurring ? 'Rutin Mingguan' : 'Sekali' }}</span>
                 @include('partials.schedule-actions', ['schedule' => $schedule, 'compact' => true, 'canComplete' => ! $isPast && ! $schedule->is_completed])
             </article>
         @empty
