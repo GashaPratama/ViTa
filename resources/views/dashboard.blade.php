@@ -16,17 +16,28 @@
             ['title' => 'Efisiensi Anggaran Makan', 'value' => $dailyFoodBudget > 0 ? 'Rp'.number_format($mealTotalCost, 0, ',', '.').' / Rp'.number_format($dailyFoodBudget, 0, ',', '.') : 'Belum ada anggaran', 'caption' => $mealPlans->isEmpty() ? 'Belum ada menu hari ini.' : 'Estimasi menu terhadap anggaran.', 'percent' => $budgetPercent, 'color' => '#10B981', 'icon' => 'bi-wallet2'],
             ['title' => 'Pemulihan Fisik', 'value' => $completedSportCount.' / '.$sportPlanCount.' sesi', 'caption' => 'Selesai minggu ini / selesai + aktif.', 'percent' => $sportPercent, 'color' => '#F59E0B', 'icon' => 'bi-heart-pulse'],
         ];
-        $chartTotal = $chartMinutes['work'] + $chartMinutes['sport'] + $chartMinutes['rest'];
+        $chartTotal = $chartMinutes['work'] + $chartMinutes['profile_work'] + $chartMinutes['sport'] + $chartMinutes['rest'];
         $chartSegments = [
-            ['Deep Work / Tugas Digital', '#1E293B', $chartMinutes['work']],
+            ['Deep Work / Tugas Terjadwal', '#1E293B', $chartMinutes['work']],
+            ['Jam Kerja Layar (Profil)', '#3B82F6', $chartMinutes['profile_work']],
             ['Olahraga & Pemulihan', '#E42313', $chartMinutes['sport']],
             ['Tidur, Istirahat & Makan', '#10B981', $chartMinutes['rest']],
-            ['Belum teralokasi', '#E2E8F0', $chartMinutes['unallocated']],
+            ['Waktu Luang / Transisi', '#E2E8F0', $chartMinutes['unallocated']],
         ];
     @endphp
     <style>
         .dash { --dash-muted: #64748b; color: #1e293b; }
         .dash .dash-card { height: 100%; background: #fff; border: 1px solid #e8edf3; border-radius: 16px; box-shadow: 0 8px 26px rgba(30,41,59,.045); }
+        .dash .dash-allocation-card, .dash .dash-timeline-card { height: 600px; min-height: 0; }
+        .dash .dash-allocation-card { display: flex; flex-direction: column; padding: 1.25rem !important; }
+        .dash-allocation-card .dash-chart { width: min(160px, 100%); margin: .35rem auto; }
+        .dash-allocation-card .dash-legend-row { min-height: 1.45rem; font-size: .72rem; line-height: 1.25; }
+        .dash-timeline-card { display: flex; flex-direction: column; overflow: hidden; }
+        .dash-timeline-card > .dash-timeline-header { flex-shrink: 0; }
+        .dash-timeline-scroll { min-height: 0; flex: 1 1 auto; max-height: 460px; overflow-y: auto; overflow-x: hidden; padding-right: .5rem; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        .dash-timeline-scroll::-webkit-scrollbar { width: 6px; }
+        .dash-timeline-scroll::-webkit-scrollbar-track { background: transparent; }
+        .dash-timeline-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
         .dash-hero { position: relative; overflow: hidden; background: linear-gradient(115deg,#fff 8%,#fff7f6 76%,#ffe8e5); }
         .dash-hero::after { content: ''; position: absolute; width: 280px; height: 280px; right: -80px; top: -150px; border: 45px solid #e4231309; border-radius: 50%; pointer-events: none; }
         .dash-eyebrow { font-size: .68rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #e42313; }
@@ -55,6 +66,8 @@
         .dash-event-dot { z-index: 1; width: .7rem; height: .7rem; margin: .35rem auto; border: 2px solid #fff; border-radius: 50%; background: var(--event-color); box-shadow: 0 0 0 2px var(--event-color); }
         .dash-event-body { border: 1px solid #edf1f5; border-radius: 12px; background: #fafbfd; }
         .dash-event-body.is-routine-past { opacity: .65; }
+        .dash-event-content { flex-direction: column; }
+        .dash-event-actions { width: 100%; }
         .dash-status-past { background: #e2e8f0; color: #475569; }
         .dash-status-overdue { background: #fff7ed; color: #9a3412; }
         .dash-status-done { background: #dcfce7; color: #166534; }
@@ -62,6 +75,10 @@
         .dash-meal { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; border: 1px solid #edf1f5; border-radius: 12px; background: #fbfcfe; }
         .dash-insight { border-radius: 12px; background: #fff5f3; color: #9f2d25; }
         @media (prefers-reduced-motion: reduce) { .dash-kpi { transition: none; } }
+        @media (max-width: 1199.98px) {
+            .dash .dash-allocation-card, .dash .dash-timeline-card { height: auto; }
+            .dash-timeline-scroll { max-height: 460px; }
+        }
     </style>
 
     <div class="dash">
@@ -132,8 +149,8 @@
             @endforeach
         </section>
 
-        <section class="row g-4 mb-4">
-            <div class="col-xl-5"><article class="dash-card p-4">
+        <section class="row g-4 mb-4 align-items-start">
+            <div class="col-xl-5"><article class="dash-card dash-allocation-card p-4">
                 <div class="dash-eyebrow">Gambaran harian</div><h2 class="h5 dash-section-title mt-2 mb-1">Alokasi Waktu &amp; Energi Harian</h2>
                 <p class="dash-subtle mb-3">Agenda aktif, jam tidur, dan tiga waktu makan hari ini; menit yang bertabrakan dihitung satu kali.</p>
                 <div class="dash-chart">
@@ -141,21 +158,15 @@
                     <div class="dash-chart-center"><strong>{{ number_format($chartTotal / 60, 1, ',', '.') }}<small class="fs-6"> jam</small></strong><span class="dash-subtle">dialokasikan</span></div>
                 </div>
                 <div id="vita-chart-error" class="alert alert-warning small mt-3 mb-0" role="status" hidden>Grafik tidak tersedia; rincian waktu tetap terlihat di bawah.</div>
-                <div class="d-grid gap-2 mt-4">
+                <div class="d-grid gap-1 mt-2">
                     @foreach ($chartSegments as [$label, $color, $value])
-                        <div class="d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background: {{ $color }}"></span><span class="flex-grow-1" data-chart-label>{{ $label }}</span><strong class="text-dark">{{ intdiv($value, 60) }}j {{ $value % 60 }}m</strong></div>
+                        <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background: {{ $color }}"></span><span class="flex-grow-1 text-truncate" data-chart-label>{{ $label }}</span><strong class="text-dark text-nowrap">{{ intdiv($value, 60) }}j {{ $value % 60 }}m</strong></div>
                     @endforeach
                 </div>
-                @if ($profile)
-                    <div class="dash-subtle mt-3 d-flex flex-wrap gap-3">
-                        <span><i class="bi bi-moon-stars me-1 text-primary"></i>Tidur {{ intdiv($chartSleepMinutes, 60) }}j {{ $chartSleepMinutes % 60 }}m</span>
-                        <span><i class="bi bi-cup-hot me-1 text-primary"></i>Makan {{ $chartMealMinutes }}m</span>
-                    </div>
-                @endif
-                <div class="dash-insight p-3 mt-4 small"><i class="bi bi-lightbulb me-1"></i> Sisihkan jeda di antara sesi fokus. Waktu belum teralokasi mencakup tidur dan aktivitas lain, bukan ukuran waktu luang.</div>
             </article></div>
-            <div class="col-xl-7"><article class="dash-card p-4">
-                <div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
+            <div class="col-xl-7"><article class="dash-card dash-timeline-card p-4">
+                <div class="dash-timeline-header d-flex flex-wrap justify-content-between gap-2 mb-4"><div><div class="dash-eyebrow">Rencana hari ini</div><h2 class="h5 dash-section-title mt-2 mb-1">Timeline Jadwal Terpadu</h2><p class="dash-subtle mb-0">Agenda disetujui dan kebiasaan makan dari profil.</p></div><a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start"><i class="bi bi-calendar-plus me-1"></i>Kalender</a></div>
+                <div class="dash-timeline-scroll">
                 @if ($activeSchedules->isEmpty() && $completedToday->isEmpty())
                     <div class="text-center py-4"><div class="fs-1 text-secondary opacity-50"><i class="bi bi-calendar2-heart"></i></div><p class="text-secondary mt-2">Belum ada agenda disetujui untuk hari ini.</p><button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Bantu rancang jadwal hari ini dengan mempertimbangkan tugas, olahraga, dan waktu makan. Buat draf untuk persetujuan saya.">Minta VITA Rancang Jadwal Hari Ini</button></div>
                 @endif
@@ -168,10 +179,10 @@
                             @endphp
                             <div class="dash-event" style="--event-color: {{ $eventColor }}" data-timeline-event data-start-at="{{ $item['starts_at']->toIso8601String() }}" data-manual="{{ $item['is_manual'] ? 'true' : 'false' }}" data-completed="{{ $item['is_completed'] ? 'true' : 'false' }}" @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed']) data-archive-at="{{ $item['starts_at']->toIso8601String() }}" @endif>
                                 <span class="small fw-bold pt-1">{{ $item['start_time'] }}</span><span class="dash-event-dot"></span>
-                                <div class="dash-event-body p-3 {{ ! $item['is_manual'] && $item['is_past'] ? 'is-routine-past' : '' }}"><span class="dash-tag">{{ $eventLabel }}</span><div class="d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
+                                <div class="dash-event-body p-3 {{ ! $item['is_manual'] && $item['is_past'] ? 'is-routine-past' : '' }}"><span class="dash-tag">{{ $eventLabel }}</span><div class="dash-event-content d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
                                     @if ($schedule)<div class="dash-subtle">{{ $schedule->duration_minutes }} menit @if ($schedule->focus_area) · Fokus: {{ $schedule->focus_area }} @endif @if ($schedule->location) · {{ $schedule->location }} @endif</div>@else<div class="dash-subtle">Waktu dari profil; durasi belum ditentukan.</div>@endif
                                 </div>
-                                <div class="d-flex flex-wrap align-items-start gap-2">
+                                <div class="dash-event-actions d-flex flex-wrap align-items-start gap-2">
                                     <span data-timeline-status role="status" class="badge rounded-pill {{ $item['is_completed'] ? 'dash-status-done' : ($item['is_manual'] ? 'dash-status-overdue' : 'dash-status-past') }}" @if (! $item['is_completed'] && ! $item['is_past']) hidden @endif>{{ $item['is_completed'] ? 'Sudah dilakukan ✓' : ($item['is_manual'] ? 'Terlewat' : 'Sudah terlewat') }}</span>
                                     @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed'])
                                         <div data-timeline-actions>
@@ -182,6 +193,7 @@
                                 </div></div>
                             </div>
                         @endforeach
+                </div>
                 </div>
             </article></div>
         </section>

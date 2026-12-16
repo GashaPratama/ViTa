@@ -305,7 +305,7 @@
                         labels: Array.from(canvas.closest('article').querySelectorAll('[data-chart-label]'), (label) => label.textContent.trim()),
                         datasets: [{
                             data: canvas.dataset.values.split(',').map(Number),
-                            backgroundColor: ['#1E293B', '#E42313', '#10B981', '#E2E8F0'],
+                            backgroundColor: ['#1E293B', '#3B82F6', '#E42313', '#10B981', '#E2E8F0'],
                             borderWidth: 0,
                             hoverOffset: 4,
                         }],
@@ -676,6 +676,7 @@
             if (sequence !== vitaRefreshSequence) return;
 
             const focusedId = currentMain.contains(document.activeElement) ? document.activeElement.id : null;
+            const timelineScrollTop = currentMain.querySelector('.dash-timeline-scroll')?.scrollTop ?? 0;
             currentMain.querySelectorAll('input[id], textarea[id], select[id]').forEach((input) => {
                 const nextInput = page.getElementById(input.id);
                 if (!nextInput || !nextMain.contains(nextInput) || input.type === 'file') return;
@@ -698,6 +699,8 @@
             initializeVitaScheduleDayFilters();
             executeVitaPageScripts(page);
             initializeVitaDailyMeals();
+            const refreshedTimeline = currentMain.querySelector('.dash-timeline-scroll');
+            if (refreshedTimeline) refreshedTimeline.scrollTop = timelineScrollTop;
             openModals.forEach((modal) => {
                 const replacement = document.getElementById(modal.id);
                 if (replacement && currentMain.contains(replacement)) {

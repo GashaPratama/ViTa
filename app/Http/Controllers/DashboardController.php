@@ -129,16 +129,30 @@ class DashboardController extends Controller
                     $minutes[$i] ??= 'sleep';
                 }
             }
+
+            $isProfileWorkDay = in_array($currentTime->format('D'), $profile->effectiveWorkDays(), true);
+            if ($isProfileWorkDay) {
+                [$screenStartHour, $screenStartMinute] = array_map('intval', explode(':', substr($profile->screen_start, 0, 5)));
+                [$screenEndHour, $screenEndMinute] = array_map('intval', explode(':', substr($profile->screen_end, 0, 5)));
+                $screenStart = ($screenStartHour * 60) + $screenStartMinute;
+                $screenEnd = ($screenEndHour * 60) + $screenEndMinute;
+                if ($screenStart < $screenEnd) {
+                    for ($i = $screenStart; $i < $screenEnd; $i++) {
+                        $minutes[$i] ??= 'profile_work';
+                    }
+                } elseif ($screenStart > $screenEnd) {
+                    for ($i = $screenStart; $i < 1440; $i++) {
+                        $minutes[$i] ??= 'profile_work';
+                    }
+                    for ($i = 0; $i < $screenEnd; $i++) {
+                        $minutes[$i] ??= 'profile_work';
+                    }
+                }
+            }
         }
-        $chartMinutes = ['work' => 0, 'sport' => 0, 'rest' => 0, 'unallocated' => 0];
-        $chartSleepMinutes = 0;
-        $chartMealMinutes = 0;
+        $chartMinutes = ['work' => 0, 'profile_work' => 0, 'sport' => 0, 'rest' => 0, 'unallocated' => 0];
         foreach ($minutes as $category) {
-            if ($category === 'sleep') {
-                $chartSleepMinutes++;
-                $chartMinutes['rest']++;
-            } elseif ($category === 'meal') {
-                $chartMealMinutes++;
+            if (in_array($category, ['sleep', 'meal'], true)) {
                 $chartMinutes['rest']++;
             } else {
                 $chartMinutes[$category ?? 'unallocated']++;
@@ -157,8 +171,6 @@ class DashboardController extends Controller
             'timelineNow' => $currentTime,
             'completedToday' => $completedToday,
             'chartMinutes' => $chartMinutes,
-            'chartSleepMinutes' => $chartSleepMinutes,
-            'chartMealMinutes' => $chartMealMinutes,
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,
             ...$metrics->forUser($user),
