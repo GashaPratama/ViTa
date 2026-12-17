@@ -183,7 +183,7 @@ class VitaAgentService
 
     private function isPureGreeting(string $message, array $history = []): bool
     {
-        $normalized = mb_strtolower(trim($message));
+        $normalized = rtrim(mb_strtolower(trim($message)), ".,!? \t\n\r");
         $greetings = [
             'halo', 'hai', 'hello', 'hi', 'tes', 'vita', 'hey vita', 'halo vita',
             'pagi', 'siang', 'sore', 'malam', 'selamat pagi', 'selamat siang', 'selamat sore', 'selamat malam',
@@ -229,17 +229,26 @@ class VitaAgentService
         $pendingSportRecommendationId = null;
         $burnoutShieldPrompt = null;
         $history = array_slice($history, -6);
+        $sleepInfo = $this->sleepScheduleAwareness($user);
+        $bedtimeCacheKey = 'vita:bedtime_greeted:'.$user->getKey();
+        $shouldMentionBedtime = $sleepInfo['is_past_bedtime'] && ! Cache::has($bedtimeCacheKey);
+
         $isPureGreeting = $this->isPureGreeting($prompt, $history);
         if ($isPureGreeting) {
-            $firstName = trim(explode(' ', trim((string) $user->name))[0] ?? '') ?: 'teman';
+            $firstName = $sleepInfo['first_name'];
             $normalizedGreeting = mb_strtolower(trim($prompt));
-            $reply = match (true) {
-                str_contains($normalizedGreeting, 'pagi') => "Selamat pagi, {$firstName}! Ada yang bisa aku bantu hari ini?",
-                str_contains($normalizedGreeting, 'siang') => "Selamat siang, {$firstName}! Ada yang bisa aku bantu hari ini?",
-                str_contains($normalizedGreeting, 'sore') => "Selamat sore, {$firstName}! Ada yang bisa aku bantu hari ini?",
-                str_contains($normalizedGreeting, 'malam') => "Selamat malam, {$firstName}! Ada yang bisa aku bantu?",
-                default => "Halo {$firstName}, ada yang bisa aku bantu hari ini?",
-            };
+            if ($shouldMentionBedtime) {
+                $reply = "Loh belum tidur, {$firstName}? Udah jam {$sleepInfo['current_time']} WIB nih, btw ada yang bisa aku bantu?";
+                Cache::put($bedtimeCacheKey, true, now()->addHours(3));
+            } else {
+                $reply = match (true) {
+                    str_contains($normalizedGreeting, 'pagi') => "Selamat pagi, {$firstName}! Ada yang bisa aku bantu hari ini?",
+                    str_contains($normalizedGreeting, 'siang') => "Selamat siang, {$firstName}! Ada yang bisa aku bantu hari ini?",
+                    str_contains($normalizedGreeting, 'sore') => "Selamat sore, {$firstName}! Ada yang bisa aku bantu hari ini?",
+                    str_contains($normalizedGreeting, 'malam') => "Selamat malam, {$firstName}! Ada yang bisa aku bantu?",
+                    default => "Halo {$firstName}, ada yang bisa aku bantu hari ini?",
+                };
+            }
 
             $this->writeInteractionLog($user, $triggerSource, $prompt, [], $reply, 'success');
 
@@ -258,7 +267,10 @@ class VitaAgentService
         $userStatements[] = $prompt;
 
         try {
-            $systemPrompt = $this->buildSystemPrompt($user, $triggerSource, $mode, $isPureGreeting);
+            $systemPrompt = $this->buildSystemPrompt($user, $triggerSource, $mode, $isPureGreeting, $shouldMentionBedtime);
+            if ($shouldMentionBedtime) {
+                Cache::put($bedtimeCacheKey, true, now()->addHours(3));
+            }
 
             if ($this->useGeminiProvider()) {
                 return $this->interactWithGemini(
@@ -483,7 +495,7 @@ class VitaAgentService
      */
     public function realtimeSessionConfig(User $user): array
     {
-        $instructions = $this->buildSystemPrompt($user, 'voice', 'voice', false)
+        $instructions = $this->buildSystemPrompt($user, 'voice', 'voice', false, true)
             .' Untuk sesi suara langsung (Realtime Voice), berbicaralah dalam Bahasa Indonesia sehari-hari yang natural, ramah, dan responsif ala asisten pribadi cerdas. Jawab singkat dan tidak terlalu panjang, serta lafalkan nominal uang dan jam secara natural dalam Bahasa Indonesia.';
 
         $tools = array_values(array_map(
@@ -580,7 +592,55 @@ class VitaAgentService
         ];
     }
 
-    private function buildSystemPrompt(User $user, string $triggerSource, string $mode, bool $isPureGreeting): string
+    /**
+     * @return array{is_past_bedtime: bool, current_time: string, sleep_time: string, wake_time: string, first_name: string, instruction: string|null}
+     */
+    private function sleepScheduleAwareness(User $user): array
+    {
+        $nowWib = Carbon::now('Asia/Jakarta');
+        $currentTime = $nowWib->format('H:i');
+        $profile = $user->healthProfile;
+        $sleepTime = $this->normalizeTimeString($profile?->sleep_start) ?? '22:00';
+        $wakeTime = $this->normalizeTimeString($profile?->wake_time) ?? '05:00';
+        $firstName = trim(explode(' ', trim((string) $user->name))[0] ?? '') ?: 'teman';
+
+        [$sleepHour, $sleepMinute] = array_map('intval', explode(':', $sleepTime));
+        [$wakeHour, $wakeMinute] = array_map('intval', explode(':', $wakeTime));
+        $sleepMinutes = $sleepHour * 60 + $sleepMinute;
+        $wakeMinutes = $wakeHour * 60 + $wakeMinute;
+        $nowMinutes = $nowWib->hour * 60 + $nowWib->minute;
+
+        $isPastBedtime = $sleepMinutes > $wakeMinutes
+            ? ($nowMinutes >= $sleepMinutes || $nowMinutes < $wakeMinutes)
+            : ($nowMinutes >= $sleepMinutes && $nowMinutes < $wakeMinutes);
+
+        $instruction = $isPastBedtime
+            ? "Saat ini sudah pukul {$currentTime} WIB, padahal jadwal tidur {$firstName} jam {$sleepTime}. Pada sapaan pertama atau awal percakapan, selipkan candaan singkat yang ramah dan natural seperti 'Loh belum tidur? Udah jam {$currentTime} nih, btw ada yang bisa aku bantu?' sebelum menjawab inti pertanyaan. Jangan mengulang candaan ini di balasan berikutnya dalam sesi yang sama."
+            : null;
+
+        return [
+            'is_past_bedtime' => $isPastBedtime,
+            'current_time' => $currentTime,
+            'sleep_time' => $sleepTime,
+            'wake_time' => $wakeTime,
+            'first_name' => $firstName,
+            'instruction' => $instruction,
+        ];
+    }
+
+    private function normalizeTimeString(?string $time): ?string
+    {
+        if (! is_string($time) || trim($time) === '') {
+            return null;
+        }
+        if (preg_match('/^([01]?\d|2[0-3]):([0-5]\d)/', trim($time), $matches) === 1) {
+            return sprintf('%02d:%02d', (int) $matches[1], (int) $matches[2]);
+        }
+
+        return null;
+    }
+
+    private function buildSystemPrompt(User $user, string $triggerSource, string $mode, bool $isPureGreeting, bool $isInitialTurn = true): string
     {
         $currentDateTime = now(config('app.timezone'))
             ->locale('id')
@@ -629,6 +689,13 @@ class VitaAgentService
         }
         if ($triggerSource === 'profile_update') {
             $systemPrompt .= ' Untuk personalisasi awal saja, usulkan hari dan jam draf berdasarkan profil karena pengguna meminta rencana awal; tetap biarkan fokus dan lokasi kosong jika belum disebutkan. Pilih kesempatan terdekat yang masih akan datang berdasarkan tanggal dan waktu lokal saat ini: bila memilih hari ini, jam mulai harus setelah waktu sekarang, bukan jam yang sudah lewat. Hari lain berarti kemunculan berikutnya pada minggu ini atau minggu depan. Jika tool menolak waktu yang sudah lewat, cari hari atau jam lain dan panggil kembali tool sebelum menjawab.';
+        }
+
+        if ($isInitialTurn) {
+            $sleepInfo = $this->sleepScheduleAwareness($user);
+            if ($sleepInfo['is_past_bedtime'] && $sleepInfo['instruction'] !== null) {
+                $systemPrompt .= ' '.$sleepInfo['instruction'];
+            }
         }
 
         return $systemPrompt;

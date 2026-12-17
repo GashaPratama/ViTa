@@ -156,6 +156,11 @@
             </div>
             <div class="assistant-answer-card">
                 <div class="assistant-answer-heading"><i class="bi bi-stars"></i>Jawaban VITA</div>
+                @php
+                    $assistantProfile = auth()->user()?->healthProfile;
+                    $assistantSleepStart = substr((string) ($assistantProfile?->sleep_start ?: '22:00'), 0, 5);
+                    $assistantWakeTime = substr((string) ($assistantProfile?->wake_time ?: '05:00'), 0, 5);
+                @endphp
                 <div id="vita-agent-response" class="assistant-message" role="status" aria-live="polite">
                     Hai, {{ auth()->user()->name }}! Silakan tanyakan sesuatu kepada VITA.
                 </div>
@@ -586,7 +591,22 @@
                     return;
                 }
 
-                const greeting = `Halo ${userName}, ada yang bisa VITA bantu hari ini?`;
+                const firstName = userName.trim().split(/\s+/)[0] || userName;
+                const nowWib = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+                const nowMinutes = nowWib.getHours() * 60 + nowWib.getMinutes();
+                const sleepStartStr = @json($assistantSleepStart ?? '22:00');
+                const wakeTimeStr = @json($assistantWakeTime ?? '05:00');
+                const [sleepH, sleepM] = sleepStartStr.split(':').map(Number);
+                const [wakeH, wakeM] = wakeTimeStr.split(':').map(Number);
+                const sleepMins = (sleepH || 22) * 60 + (sleepM || 0);
+                const wakeMins = (wakeH || 5) * 60 + (wakeM || 0);
+                const isPastBedtime = sleepMins > wakeMins
+                    ? (nowMinutes >= sleepMins || nowMinutes < wakeMins)
+                    : (nowMinutes >= sleepMins && nowMinutes < wakeMins);
+                const nowWibText = `${String(nowWib.getHours()).padStart(2, '0')}:${String(nowWib.getMinutes()).padStart(2, '0')}`;
+                const greeting = widgetHistory.length === 0 && isPastBedtime
+                    ? `Loh belum tidur, ${firstName}? Udah jam ${nowWibText} WIB nih, btw ada yang bisa aku bantu?`
+                    : `Halo ${firstName}, ada yang bisa VITA bantu hari ini?`;
                 answer.textContent = greeting;
                 if (recognition && isListening) recognition.abort();
                 speak(greeting, () => {

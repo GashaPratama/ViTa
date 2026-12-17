@@ -831,51 +831,44 @@
 
         window.unlockVitaAudio = () => {
             try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (AudioCtx) {
-                    if (!window.__vitaAudioCtx) {
-                        window.__vitaAudioCtx = new AudioCtx();
-                    }
-                    if (window.__vitaAudioCtx.state === 'suspended') {
-                        window.__vitaAudioCtx.resume().catch(() => {});
-                    }
+                if (!window.__vitaAudioEl) {
+                    window.__vitaAudioEl = new Audio();
+                    window.__vitaAudioEl.preload = 'auto';
+                }
+                const el = window.__vitaAudioEl;
+                if (el.paused && !el.src) {
+                    el.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+                    el.play().then(() => {
+                        el.pause();
+                        el.currentTime = 0;
+                    }).catch(() => {});
                 }
             } catch {}
         };
 
         async function playVitaArrayBuffer(arrayBuffer, playback) {
-            window.unlockVitaAudio?.();
-            const ctx = window.__vitaAudioCtx;
-            if (ctx && typeof ctx.decodeAudioData === 'function') {
-                try {
-                    if (ctx.state === 'suspended') {
-                        await ctx.resume();
-                    }
-                    const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
-                    if (vitaVoicePlayback !== playback) return false;
-                    return await new Promise((resolve) => {
-                        const source = ctx.createBufferSource();
-                        source.buffer = audioBuffer;
-                        source.connect(ctx.destination);
-                        playback.source = source;
-                        playback.resolveAudio = resolve;
-                        source.onended = () => resolve(true);
-                        source.start(0);
-                    });
-                } catch (err) {
-                    console.warn('WebAudio decode/play gagal, mencoba HTMLAudioElement.', err);
-                }
-            }
-
             if (vitaVoicePlayback !== playback) return false;
+            const el = window.__vitaAudioEl || new Audio();
+            window.__vitaAudioEl = el;
             const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
             playback.url = URL.createObjectURL(blob);
-            playback.audio = new Audio(playback.url);
+            playback.audio = el;
+            el.onended = null;
+            el.onerror = null;
+            el.src = playback.url;
             return await new Promise((resolve) => {
-                playback.resolveAudio = resolve;
-                playback.audio.onended = () => resolve(true);
-                playback.audio.onerror = () => resolve(false);
-                playback.audio.play().catch(() => resolve(false));
+                let settled = false;
+                const settle = (ok) => {
+                    if (settled) return;
+                    settled = true;
+                    window.clearTimeout(safetyTimer);
+                    resolve(ok);
+                };
+                const safetyTimer = window.setTimeout(() => settle(true), 15000);
+                playback.resolveAudio = settle;
+                el.onended = () => settle(true);
+                el.onerror = () => settle(false);
+                el.play().catch(() => settle(false));
             });
         }
 
