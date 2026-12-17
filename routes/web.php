@@ -92,7 +92,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/vita/burnout-override', [AgentController::class, 'burnoutOverride'])
         ->middleware('throttle:10,1')
         ->name('vita.burnout-override');
-    Route::post('/vita/speak', [AgentController::class, 'speak'])
+    Route::match(['get', 'post'], '/vita/speak', [AgentController::class, 'speak'])
         ->middleware('throttle:30,1')
         ->name('vita.speak');
 });

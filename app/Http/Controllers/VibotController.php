@@ -95,6 +95,7 @@ class VibotController extends Controller
                 'refresh' => $result['refresh'],
                 'sport_draft_interaction' => $result['sport_draft_interaction'],
                 'active_schedule_updated' => $result['active_schedule_updated'],
+                'profile_updated' => $result['profile_updated'] ?? false,
             ],
         ]);
         $conversation->touch();

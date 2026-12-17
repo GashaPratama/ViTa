@@ -4,39 +4,96 @@
 
 @section('content')
     <style>
-        .profile-page { background: #F8FAFC; }
         .profile-card { background: #fff; border: 1px solid #E2E8F0; border-radius: 16px; box-shadow: 0 8px 24px rgba(30, 41, 59, .045); }
-        .profile-avatar { width: 4.25rem; height: 4.25rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: #FEF2F2; color: #E42313; font-size: 1.65rem; font-weight: 800; }
-        .profile-icon { width: 2.75rem; height: 2.75rem; display: grid; place-items: center; flex-shrink: 0; border-radius: .85rem; background: #FEF2F2; color: #E42313; font-size: 1.2rem; }
+        .profile-avatar { width: 3.5rem; height: 3.5rem; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; background: #FEF2F2; color: #E42313; font-size: 1.35rem; font-weight: 800; }
+        .profile-icon { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; flex-shrink: 0; border-radius: .85rem; background: #FEF2F2; color: #E42313; font-size: 1.15rem; }
         .profile-metric { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; }
         .profile-info { background: #FEF2F2; border-radius: 12px; color: #7F1D1D; }
-        .profile-identity { overflow-wrap: anywhere; }
+        .profile-identity { min-width: 0; flex: 1; }
+        .profile-email { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .profile-day { border-color: #CBD5E1; color: #475569; }
         .btn-check:checked + .profile-day { background: #E42313; border-color: #E42313; color: #fff; }
         .btn-check:focus-visible + .profile-day { outline: 3px solid #FCA5A5; outline-offset: 2px; }
-        @media (min-width: 992px) { .profile-summary { position: sticky; top: 1.5rem; } }
-        @media (min-width: 1400px) { .profile-routine-label { display: block; min-height: 3em; } }
+        @media (min-width: 992px) {
+            body:has(.profile-page) { height: 100dvh; overflow: hidden; }
+            body:has(.profile-page) .app-main { height: 100dvh; overflow: hidden; }
+            body:has(.profile-page) .page-content {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                padding-top: 2rem !important;
+                padding-bottom: 2rem !important;
+            }
+            body:has(.profile-page) #vita-main-content {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .profile-page {
+                flex: 1 1 auto;
+                min-height: 0;
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .profile-header { flex-shrink: 0; }
+            .profile-layout-row {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow: hidden;
+            }
+            .profile-summary-col {
+                height: 100%;
+                min-height: 0;
+                overflow: hidden;
+            }
+            .profile-summary {
+                height: 100%;
+                overflow-y: auto;
+                scrollbar-width: thin;
+                scrollbar-color: #cbd5e1 transparent;
+            }
+            .profile-form-col {
+                height: 100%;
+                min-height: 0;
+                overflow-y: auto;
+                padding-right: 6px;
+                overscroll-behavior: contain;
+                scrollbar-width: thin;
+                scrollbar-color: #cbd5e1 transparent;
+            }
+            .profile-form-col::-webkit-scrollbar,
+            .profile-summary::-webkit-scrollbar { width: 6px; }
+            .profile-form-col::-webkit-scrollbar-track,
+            .profile-summary::-webkit-scrollbar-track { background: transparent; }
+            .profile-form-col::-webkit-scrollbar-thumb,
+            .profile-summary::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
+        }
+        @media (min-width: 1200px) { .profile-routine-label { display: block; min-height: 2.6em; } }
     </style>
 
     <div class="profile-page">
-        <div class="mb-4">
+        <div class="profile-header mb-3">
             <div class="section-eyebrow">Personalisasi kesehatan</div>
             <h1 class="h2 fw-bold mb-1">Profil &amp; Kebiasaan</h1>
             <p class="text-secondary mb-0">Perbarui data yang digunakan VITA untuk menghitung insight dan menyiapkan rekomendasi.</p>
         </div>
 
-        <div class="row g-4">
-            <aside class="col-lg-4" aria-label="Ringkasan profil">
-                <div class="profile-card profile-summary p-4">
+        <div class="row g-4 profile-layout-row">
+            <aside class="col-lg-4 profile-summary-col" aria-label="Ringkasan profil">
+                <div class="profile-card profile-summary d-flex flex-column p-4">
                     <div class="d-flex align-items-center gap-3 mb-4">
                         <div class="profile-avatar" aria-hidden="true">{{ mb_substr(\Illuminate\Support\Str::initials(auth()->user()->name, true), 0, 2) }}</div>
                         <div class="profile-identity">
-                            <h2 class="h5 fw-bold mb-1">{{ auth()->user()->name }}</h2>
-                            <div class="small text-secondary">{{ auth()->user()->email }}</div>
+                            <h2 class="h5 fw-bold mb-1 text-truncate">{{ auth()->user()->name }}</h2>
+                            <div class="profile-email text-secondary" title="{{ auth()->user()->email }}">{{ auth()->user()->email }}</div>
                             <span class="badge rounded-pill soft-crimson mt-2">{{ $profile ? 'Profil tersimpan' : 'Profil belum lengkap' }}</span>
                         </div>
                     </div>
-                    <div class="d-grid gap-2" aria-live="polite">
+                    <div class="d-grid gap-2 mb-4" aria-live="polite">
                         <div class="profile-metric p-3">
                             <div class="small text-secondary"><i class="bi bi-person-heart me-2 text-primary"></i>BMI &amp; Status Tubuh</div>
                             <div class="fw-bold mt-1" id="profile-bmi">—</div>
@@ -51,20 +108,20 @@
                             <div class="fw-bold mt-1" id="profile-screen-duration">—</div>
                         </div>
                     </div>
-                    <div class="profile-info small p-3 mt-4">
+                    <div class="profile-info small p-3 mt-auto">
                         <strong><i class="bi bi-shield-heart me-1"></i> Burnout Shield</strong>
                         <p class="mb-0 mt-1">VITA menggunakan kebiasaan ini untuk membantu merencanakan fokus, jeda, dan olahraga. Ringkasan ini bukan diagnosis medis.</p>
                     </div>
                 </div>
             </aside>
 
-            <div class="col-lg-8">
+            <div class="col-lg-8 profile-form-col">
                 <form id="vita-profile-form" method="post" action="{{ route('profile.update') }}">
                     @csrf
                     @method('PUT')
 
-                    <section class="profile-card p-4 mb-4" aria-labelledby="profile-identity-heading">
-                        <div class="d-flex gap-3 mb-4">
+                    <section class="profile-card p-3 p-lg-4 mb-3" aria-labelledby="profile-identity-heading">
+                        <div class="d-flex gap-3 mb-3">
                             <span class="profile-icon"><i class="bi bi-person-vcard"></i></span>
                             <div><h2 class="h5 fw-bold mb-1" id="profile-identity-heading">Identitas &amp; Biometrik</h2><p class="small text-secondary mb-0">Informasi dasar untuk rekomendasi yang lebih personal.</p></div>
                         </div>
@@ -101,28 +158,28 @@
                         </div>
                     </section>
 
-                    <section class="profile-card p-4 mb-4" aria-labelledby="profile-routine-heading">
-                        <div class="d-flex gap-3 mb-4">
+                    <section class="profile-card p-3 p-lg-4 mb-3" aria-labelledby="profile-routine-heading">
+                        <div class="d-flex gap-3 mb-3">
                             <span class="profile-icon"><i class="bi bi-clock-history"></i></span>
                             <div><h2 class="h5 fw-bold mb-1" id="profile-routine-heading">Jam Kerja, Screen Time &amp; Istirahat</h2><p class="small text-secondary mb-0">Bantu VITA memahami ritme aktivitas harianmu.</p></div>
                         </div>
                         <div class="row g-3">
-                            <div class="col-sm-6 col-xxl-3">
+                            <div class="col-sm-6 col-xl-3">
                                 <label class="form-label fw-semibold profile-routine-label" for="wake_time">Jam bangun</label>
                                 <input class="form-control @error('wake_time') is-invalid @enderror" id="wake_time" name="wake_time" type="time" value="{{ old('wake_time', $profile?->wake_time ? substr($profile->wake_time, 0, 5) : '') }}" required>
                                 @error('wake_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
-                            <div class="col-sm-6 col-xxl-3">
+                            <div class="col-sm-6 col-xl-3">
                                 <label class="form-label fw-semibold profile-routine-label" for="sleep_time">Jam tidur</label>
                                 <input class="form-control @error('sleep_time') is-invalid @enderror" id="sleep_time" name="sleep_time" type="time" value="{{ old('sleep_time', $profile?->sleep_time ? substr($profile->sleep_time, 0, 5) : '') }}" required>
                                 @error('sleep_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
-                            <div class="col-sm-6 col-xxl-3">
+                            <div class="col-sm-6 col-xl-3">
                                 <label class="form-label fw-semibold profile-routine-label" for="screen_start">Mulai Jam Kerja (Screen Time)</label>
                                 <input class="form-control @error('screen_start') is-invalid @enderror" id="screen_start" name="screen_start" type="time" value="{{ old('screen_start', $profile?->screen_start ? substr($profile->screen_start, 0, 5) : '') }}" required>
                                 @error('screen_start') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
-                            <div class="col-sm-6 col-xxl-3">
+                            <div class="col-sm-6 col-xl-3">
                                 <label class="form-label fw-semibold profile-routine-label" for="screen_end">Akhir Jam Kerja (Screen Time)</label>
                                 <input class="form-control @error('screen_end') is-invalid @enderror" id="screen_end" name="screen_end" type="time" value="{{ old('screen_end', $profile?->screen_end ? substr($profile->screen_end, 0, 5) : '') }}" required>
                                 @error('screen_end') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -150,8 +207,8 @@
                         </fieldset>
                     </section>
 
-                    <section class="profile-card p-4 mb-4" aria-labelledby="profile-nutrition-heading">
-                        <div class="d-flex gap-3 mb-4">
+                    <section class="profile-card p-3 p-lg-4 mb-3" aria-labelledby="profile-nutrition-heading">
+                        <div class="d-flex gap-3 mb-3">
                             <span class="profile-icon"><i class="bi bi-cup-hot"></i></span>
                             <div><h2 class="h5 fw-bold mb-1" id="profile-nutrition-heading">Kebiasaan Makan &amp; Target Kesehatan</h2><p class="small text-secondary mb-0">Sesuaikan waktu makan dan tujuan keseharianmu.</p></div>
                         </div>
@@ -184,6 +241,7 @@
                                 <select class="form-select @error('fitness_goal') is-invalid @enderror" id="fitness_goal" name="fitness_goal" required>
                                     @foreach ([
                                         'weight_loss' => 'Menurunkan berat badan',
+                                        'weight_gain' => 'Menaikkan berat badan',
                                         'maintenance' => 'Mempertahankan kondisi',
                                         'muscle_gain' => 'Meningkatkan massa otot',
                                         'burnout_recovery' => 'Pemulihan burnout',
@@ -196,7 +254,7 @@
                         </div>
                     </section>
 
-                    <div class="profile-card p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="profile-card p-3 p-lg-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
                         <p class="small text-secondary mb-0">Menyimpan profil juga menjalankan analisis AI menggunakan data profil.</p>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-light border px-4 py-2" type="reset">Reset Perubahan</button>

@@ -217,13 +217,19 @@
             let shieldVoiceReady = false;
             let externalSpeechActive = false;
             let isPersonalizing = false;
+            let revealFallbackTimer = null;
+            let widgetHistory = [];
             function setVoiceStatus(message) {
                 voiceStatus.textContent = message;
             }
 
             function syncVitaCoreState(overrideState = null) {
                 const state = overrideState
-                    || (isSpeaking ? 'speaking' : ((isProcessing || isPersonalizing) ? 'thinking' : (isListening ? 'listening' : 'idle')));
+                    || ((isSpeaking && revealFallbackTimer === null)
+                        ? 'speaking'
+                        : ((isProcessing || isPersonalizing || revealFallbackTimer !== null)
+                            ? 'thinking'
+                            : (isListening ? 'listening' : 'idle')));
                 if (vitaCore) {
                     vitaCore.dataset.vitaState = state;
                 }
@@ -259,6 +265,10 @@
 
             function cancelVitaSpeech() {
                 speechSequence++;
+                if (revealFallbackTimer !== null) {
+                    window.clearTimeout(revealFallbackTimer);
+                    revealFallbackTimer = null;
+                }
                 window.stopVitaVoice();
                 isSpeaking = false;
                 currentSpeechText = '';
@@ -275,12 +285,13 @@
                 answer.textContent = 'VITA menerima perintah baru...';
             }
 
-            function speak(message, onComplete = null, base64Audio = null) {
+            function speak(message, onComplete = null, base64Audio = null, onStart = null) {
                 cancelVitaSpeech();
                 const sequence = speechSequence;
 
                 if (!soundEnabled) {
                     isSpeaking = false;
+                    onStart?.();
                     syncVitaCoreState();
                     if (onComplete) onComplete();
                     return;
@@ -288,7 +299,6 @@
 
                 isSpeaking = true;
                 currentSpeechText = message;
-                syncVitaCoreState('speaking');
                 window.playVitaAudioBase64(base64Audio, message, () => {
                     if (sequence !== speechSequence) return;
                     isSpeaking = false;
@@ -296,6 +306,10 @@
                     syncVitaCoreState();
                     if (onComplete) onComplete();
                     resumeVoiceListening();
+                }, () => {
+                    if (sequence !== speechSequence) return;
+                    onStart?.();
+                    syncVitaCoreState('speaking');
                 });
                 resumeVoiceListening();
             }
@@ -314,15 +328,22 @@
                     .trim();
             }
 
-            function speakVitaResponse(text, base64Audio = null) {
-                if (shieldVoiceActive) return;
+            function speakVitaResponse(text, base64Audio = null, onStart = null) {
+                if (shieldVoiceActive) {
+                    onStart?.();
+                    return;
+                }
                 const cleanText = cleanVitaResponse(text)
                     .replace(/[*#_`~]/g, ' ')
                     .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0E\uFE0F\u200D]/gu, '')
                     .replace(/\s+/g, ' ')
                     .trim();
 
-                if (cleanText) speak(cleanText, null, base64Audio);
+                if (cleanText) {
+                    speak(cleanText, null, base64Audio, onStart);
+                } else {
+                    onStart?.();
+                }
             }
 
             function resumeVoiceListening() {
@@ -379,7 +400,8 @@
                         body: JSON.stringify({
                             prompt: trimmedPrompt,
                             trigger_source: source,
-                            synthesize_audio: soundEnabled,
+                            synthesize_audio: false,
+                            history: widgetHistory.slice(-4),
                         }),
                     });
                     const result = await response.json();
@@ -397,15 +419,47 @@
                     if (!cleanReply) {
                         throw new Error('VITA tidak mengirim jawaban yang bisa ditampilkan.');
                     }
-                    answer.textContent = cleanReply;
-                    setCompactCore(cleanReply.length > 90);
+                    let revealed = false;
+                    const revealReply = () => {
+                        if (revealed || requestSequence !== chatRequestSequence) return;
+                        revealed = true;
+                        if (revealFallbackTimer !== null) {
+                            window.clearTimeout(revealFallbackTimer);
+                            revealFallbackTimer = null;
+                        }
+                        answer.textContent = cleanReply;
+                        setCompactCore(cleanReply.length > 90);
+                    };
+
+                    widgetHistory.push(
+                        { role: 'user', content: trimmedPrompt },
+                        { role: 'assistant', content: cleanReply },
+                    );
+                    widgetHistory = widgetHistory.slice(-4);
                     if (result.conversation_id && result.user_message && result.assistant_message) {
                         window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
                     }
-                    if (result.burnout_shield_prompt) {
-                        window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    if (result.profile_updated) {
+                        const profileForm = document.getElementById('vita-profile-form');
+                        if (profileForm) {
+                            profileForm.querySelectorAll('input, select').forEach((field) => {
+                                if (field.type === 'checkbox' || field.type === 'radio') {
+                                    field.checked = field.defaultChecked;
+                                } else {
+                                    field.value = field.defaultValue;
+                                }
+                            });
+                        }
                     }
-                    speakVitaResponse(cleanReply, result.audio_base64);
+                    if (result.burnout_shield_prompt) {
+                        revealReply();
+                        window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    } else if (!soundEnabled) {
+                        revealReply();
+                    } else {
+                        revealFallbackTimer = window.setTimeout(revealReply, 700);
+                        speakVitaResponse(cleanReply, result.audio_base64 ?? null, revealReply);
+                    }
                 } catch (error) {
                     if (error.name !== 'AbortError' && requestSequence === chatRequestSequence) {
                         answer.textContent = error.message;
@@ -432,6 +486,7 @@
                 if (!prompt.trim()) return;
 
                 promptInput.value = '';
+                syncVitaCoreState('thinking');
                 sendPrompt(prompt, 'chat');
             });
 

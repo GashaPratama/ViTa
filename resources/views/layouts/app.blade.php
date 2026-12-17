@@ -777,10 +777,13 @@
 
         function releaseVitaAudio(playback) {
             if (playback.audio) {
+                playback.audio.oncanplay = null;
+                playback.audio.onplaying = null;
                 playback.audio.onended = null;
                 playback.audio.onerror = null;
                 playback.audio.pause();
                 playback.audio.removeAttribute('src');
+                playback.audio.load?.();
                 playback.audio = null;
             }
             if (playback.url) {
@@ -801,23 +804,31 @@
             if (playback) window.dispatchEvent(new Event('vita:voice-stop'));
         };
 
-        window.playVitaAudioBase64 = (base64Audio, fallbackText, onEndedCallback = null) => {
+        window.playVitaAudioBase64 = (base64Audio, fallbackText, onEndedCallback = null, onStartCallback = null) => {
             if (typeof base64Audio !== 'string' || !base64Audio) {
-                window.speakVitaNatural(fallbackText, onEndedCallback);
+                window.speakVitaNatural(fallbackText, onEndedCallback, onStartCallback);
                 return;
             }
             window.stopVitaVoice();
             const playback = { controller: null, audio: null, url: null, resolveAudio: null };
             vitaVoicePlayback = playback;
+            let started = false;
+            const notifyStart = () => {
+                if (started || vitaVoicePlayback !== playback) return;
+                started = true;
+                onStartCallback?.();
+            };
             const fallback = () => {
                 if (vitaVoicePlayback !== playback) return;
                 console.warn('Audio instan tidak dapat diputar; mencoba suara VITA.');
                 releaseVitaAudio(playback);
                 vitaVoicePlayback = null;
-                window.speakVitaNatural(fallbackText, onEndedCallback);
+                window.speakVitaNatural(fallbackText, onEndedCallback, onStartCallback);
             };
             try {
                 playback.audio = new Audio('data:audio/mpeg;base64,' + base64Audio);
+                playback.audio.oncanplay = notifyStart;
+                playback.audio.onplaying = notifyStart;
                 playback.audio.onended = () => {
                     if (vitaVoicePlayback !== playback) return;
                     releaseVitaAudio(playback);
@@ -833,16 +844,23 @@
             }
         };
 
-        window.speakVitaNatural = async (text, onEndedCallback = null) => {
+        window.speakVitaNatural = async (text, onEndedCallback = null, onStartCallback = null) => {
             window.stopVitaVoice();
             const cleanText = String(text).replace(/[*#`_~>\-]/g, ' ').replace(/\s+/g, ' ').trim();
             if (!cleanText) {
+                onStartCallback?.();
                 onEndedCallback?.();
                 return;
             }
 
             const playback = { controller: null, audio: null, url: null, resolveAudio: null };
             vitaVoicePlayback = playback;
+            let started = false;
+            const notifyStart = () => {
+                if (started || vitaVoicePlayback !== playback) return;
+                started = true;
+                onStartCallback?.();
+            };
             const finish = () => {
                 if (vitaVoicePlayback !== playback) return;
                 releaseVitaAudio(playback);
@@ -853,6 +871,7 @@
             const fallback = async (remainingText, error) => {
                 if (vitaVoicePlayback !== playback) return;
                 console.warn('Suara AI tidak tersedia; menggunakan suara browser.', error);
+                notifyStart();
                 showVitaNotification('Suara AI tidak tersedia. Menggunakan suara browser.');
                 if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
                     showVitaNotification('Browser ini tidak mendukung pembacaan suara.', true);
@@ -902,33 +921,17 @@
                 if (chunk) chunks.push(chunk);
             }
 
+            const speakUrlBase = @json(route('vita.speak'));
             for (let index = 0; index < chunks.length; index++) {
                 if (vitaVoicePlayback !== playback) return;
-                playback.controller = new AbortController();
-                const timeout = window.setTimeout(() => playback.controller?.abort(), 22000);
                 try {
-                    const response = await fetch(@json(route('vita.speak')), {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'audio/mpeg, application/json',
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        },
-                        body: JSON.stringify({ text: chunks[index] }),
-                        signal: playback.controller.signal,
-                    });
-                    if (!response.ok || !(response.headers.get('content-type') || '').startsWith('audio/')) {
-                        throw new Error(`Layanan suara merespons ${response.status}.`);
-                    }
-                    const blob = await response.blob();
-                    if (!blob.size) throw new Error('Audio yang diterima kosong.');
-                    if (vitaVoicePlayback !== playback) return;
-                    window.clearTimeout(timeout);
-                    playback.controller = null;
-                    playback.url = URL.createObjectURL(blob);
-                    playback.audio = new Audio(playback.url);
+                    const streamUrl = `${speakUrlBase}?text=${encodeURIComponent(chunks[index])}`;
+                    playback.audio = new Audio(streamUrl);
+                    playback.audio.preload = 'auto';
                     const played = await new Promise((resolve) => {
                         playback.resolveAudio = resolve;
+                        playback.audio.oncanplay = notifyStart;
+                        playback.audio.onplaying = notifyStart;
                         playback.audio.onended = () => resolve(true);
                         playback.audio.onerror = () => resolve(false);
                         playback.audio.play().catch(() => resolve(false));
@@ -939,11 +942,8 @@
                     if (!played) throw new Error('Audio AI tidak dapat diputar.');
                 } catch (error) {
                     if (vitaVoicePlayback !== playback) return;
-                    playback.controller = null;
                     fallback(chunks.slice(index).join(' '), error);
                     return;
-                } finally {
-                    window.clearTimeout(timeout);
                 }
             }
             finish();

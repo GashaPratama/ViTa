@@ -6,6 +6,7 @@ use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -36,7 +37,7 @@ class HealthProfileController extends Controller
             'lunch_time' => ['required', 'date_format:H:i'],
             'dinner_time' => ['required', 'date_format:H:i'],
             'daily_food_budget' => ['required', 'integer', 'between:10000,1000000'],
-            'fitness_goal' => ['required', 'in:weight_loss,maintenance,muscle_gain,burnout_recovery'],
+            'fitness_goal' => ['required', 'in:weight_loss,weight_gain,maintenance,muscle_gain,burnout_recovery'],
         ]);
 
         if (isset($validated['work_days_present']) && ! array_key_exists('work_days', $validated)) {
@@ -57,6 +58,7 @@ class HealthProfileController extends Controller
         }
 
         $user = $request->user();
+        $previousGoal = $user->healthProfile()->value('fitness_goal');
         $name = $validated['name'];
         unset($validated['name']);
 
@@ -69,6 +71,36 @@ class HealthProfileController extends Controller
             $profile->increment('profile_version');
         });
         $user->unsetRelation('healthProfile');
+        Cache::forget('vita:agent-context:'.$user->getKey());
+
+        $goalChanged = $previousGoal !== null && $previousGoal !== $validated['fitness_goal'];
+        if ($goalChanged) {
+            $goalLabels = [
+                'weight_loss' => 'Menurunkan berat badan',
+                'weight_gain' => 'Menaikkan berat badan',
+                'maintenance' => 'Mempertahankan kondisi',
+                'muscle_gain' => 'Meningkatkan massa otot',
+                'burnout_recovery' => 'Pemulihan burnout',
+            ];
+            $goalLabel = $goalLabels[$validated['fitness_goal']] ?? $validated['fitness_goal'];
+
+            try {
+                $agent->recalculateHealthAssessment($user);
+                $user->mealPlans()->whereDate('plan_date', today())->delete();
+                $agent->generateDailyMealPlan($user);
+                Cache::forget('vita:agent-context:'.$user->getKey());
+            } catch (VitaAgentException $exception) {
+                report($exception);
+
+                return redirect()
+                    ->route('dashboard')
+                    ->with('warning', 'Target kebugaran diperbarui ke '.$goalLabel.', tetapi saran menu AI belum berhasil disinkronkan ulang.');
+            }
+
+            return redirect()
+                ->route('dashboard')
+                ->with('status', 'Target kebugaran diperbarui ke '.$goalLabel.'. Saran makanan hari ini dan konteks VITA AI telah disinkronkan ulang.');
+        }
 
         try {
             $agent->interact(

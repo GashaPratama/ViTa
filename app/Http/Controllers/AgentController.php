@@ -15,12 +15,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AgentController extends Controller
 {
-    public function speak(Request $request): StreamedResponse|JsonResponse
+    public function speak(Request $request): BinaryFileResponse|StreamedResponse|JsonResponse
     {
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:600'],
@@ -28,6 +29,20 @@ class AgentController extends Controller
         $text = $this->normalizeTextForIndonesianTts($validated['text']);
         if ($text === '') {
             throw ValidationException::withMessages(['text' => 'Teks suara tidak boleh kosong.']);
+        }
+
+        $voice = (string) config('services.openai.tts_voice', 'echo');
+        $model = (string) config('services.openai.tts_model', 'gpt-4o-mini-tts');
+        $hash = md5($text.'|'.$voice.'|'.$model);
+        $cacheDir = storage_path('app/tts_cache');
+        $cachePath = $cacheDir.'/'.$hash.'.mp3';
+
+        if (is_file($cachePath) && filesize($cachePath) > 0) {
+            return response()->file($cachePath, [
+                'Content-Type' => 'audio/mpeg',
+                'Cache-Control' => 'no-cache',
+                'X-Accel-Buffering' => 'no',
+            ]);
         }
 
         $audio = $this->requestSpeech($text, 20, true);
@@ -51,9 +66,19 @@ class AgentController extends Controller
             return response()->json(['message' => 'Layanan suara belum tersedia.'], 502);
         }
 
-        return response()->stream(function () use ($stream, $firstChunk): void {
+        if (! is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0755, true);
+        }
+        $tempPath = $cachePath.'.'.uniqid('part_', true);
+
+        return response()->stream(function () use ($stream, $firstChunk, $tempPath, $cachePath): void {
+            $handle = @fopen($tempPath, 'wb');
+            $completed = false;
             try {
                 echo $firstChunk;
+                if ($handle !== false) {
+                    fwrite($handle, $firstChunk);
+                }
                 if (ob_get_level() > 0) {
                     ob_flush();
                 }
@@ -64,20 +89,34 @@ class AgentController extends Controller
                         Log::warning('Streaming audio OpenAI terputus.');
                         break;
                     }
-                    echo $chunk;
-                    if (ob_get_level() > 0) {
-                        ob_flush();
+                    if ($chunk !== '') {
+                        echo $chunk;
+                        if ($handle !== false) {
+                            fwrite($handle, $chunk);
+                        }
+                        if (ob_get_level() > 0) {
+                            ob_flush();
+                        }
+                        flush();
                     }
-                    flush();
                 }
+                $completed = $stream->eof() && ! connection_aborted();
             } catch (RuntimeException) {
                 Log::warning('Streaming audio OpenAI terputus.');
             } finally {
                 $stream->close();
+                if ($handle !== false) {
+                    fclose($handle);
+                }
+                if ($completed && is_file($tempPath) && filesize($tempPath) > 0) {
+                    @rename($tempPath, $cachePath);
+                } else {
+                    @unlink($tempPath);
+                }
             }
         }, 200, [
             'Content-Type' => 'audio/mpeg',
-            'Cache-Control' => 'no-store',
+            'Cache-Control' => 'no-cache',
             'X-Accel-Buffering' => 'no',
         ]);
     }
@@ -312,6 +351,9 @@ class AgentController extends Controller
             'prompt' => ['required', 'string', 'min:1', 'max:4000'],
             'trigger_source' => ['sometimes', 'in:voice,chat'],
             'synthesize_audio' => ['sometimes', 'boolean'],
+            'history' => ['sometimes', 'array', 'max:4'],
+            'history.*.role' => ['required_with:history', 'in:user,assistant'],
+            'history.*.content' => ['required_with:history', 'string', 'max:4000'],
         ]);
         $user = $request->user();
         $prompt = trim($validated['prompt']);
@@ -323,7 +365,7 @@ class AgentController extends Controller
         $conversationCreated = $conversation->wasRecentlyCreated;
         $history = $conversation->messages()
             ->latest('id')
-            ->limit(20)
+            ->limit(4)
             ->get()
             ->reverse()
             ->map(fn ($message): array => [
@@ -332,6 +374,9 @@ class AgentController extends Controller
             ])
             ->values()
             ->all();
+        if ($history === [] && ! empty($validated['history'])) {
+            $history = array_slice($validated['history'], -4);
+        }
         $userMessage = $conversation->messages()->create([
             'role' => 'user',
             'content' => $prompt,
@@ -371,7 +416,7 @@ class AgentController extends Controller
         return response()->json([
             ...$result,
             'reply' => $result['response'],
-            'audio_base64' => ($validated['synthesize_audio'] ?? true) && empty($result['burnout_shield_prompt'])
+            'audio_base64' => $request->boolean('synthesize_audio', false) && empty($result['burnout_shield_prompt'])
                 ? $this->synthesizeSpeechBase64($result['response'])
                 : null,
             'conversation_id' => $conversation->id,
