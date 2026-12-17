@@ -95,4 +95,10 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::match(['get', 'post'], '/vita/speak', [AgentController::class, 'speak'])
         ->middleware('throttle:30,1')
         ->name('vita.speak');
+    Route::post('/vita/realtime/session', [AgentController::class, 'createRealtimeSession'])
+        ->middleware('throttle:20,1')
+        ->name('vita.realtime.session');
+    Route::post('/vita/realtime/tool', [AgentController::class, 'executeRealtimeTool'])
+        ->middleware('throttle:30,1')
+        ->name('vita.realtime.tool');
 });

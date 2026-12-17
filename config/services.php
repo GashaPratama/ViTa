@@ -39,6 +39,8 @@ return [
         'api_key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
         'conversation_model' => env('OPENAI_CONVERSATION_MODEL', 'gpt-4.1-mini'),
+        'realtime_enabled' => env('VITA_REALTIME_ENABLED', false),
+        'realtime_model' => env('OPENAI_REALTIME_MODEL', 'gpt-4o-realtime-preview'),
         'base_url' => env('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
         'tts_model' => env('OPENAI_TTS_MODEL', 'gpt-4o-mini-tts'),
         'tts_voice' => env('OPENAI_TTS_VOICE', 'echo'),

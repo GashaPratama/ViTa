@@ -228,6 +228,12 @@
                                 <input class="form-control @error('dinner_time') is-invalid @enderror" id="dinner_time" name="dinner_time" type="time" value="{{ old('dinner_time', $profile?->dinner_time ? substr($profile->dinner_time, 0, 5) : '') }}" required>
                                 @error('dinner_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
+                            <div class="col-12" id="profile-late-dinner-warning" @if (($dinnerSleepGapMinutes ?? null) === null || $dinnerSleepGapMinutes <= 0 || $dinnerSleepGapMinutes > 120) hidden @endif>
+                                <div class="alert alert-warning py-2 px-3 small mb-0 d-flex align-items-start gap-2" role="alert">
+                                    <i class="bi bi-exclamation-triangle-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
+                                    <span>Jarak makan malam dan jam tidur terlalu dekat (±<strong data-gap-minutes>{{ $dinnerSleepGapMinutes ?? 0 }}</strong> menit). Beri jeda minimal 2 jam agar kualitas tidur dan pencernaan tetap optimal.</span>
+                                </div>
+                            </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold" for="daily_food_budget">Budget makan harian (Rp)</label>
                                 <div class="input-group">

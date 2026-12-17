@@ -14,8 +14,22 @@ class HealthProfileController extends Controller
 {
     public function edit(Request $request): View
     {
+        $profile = $request->user()->healthProfile;
+        $dinnerSleepGapMinutes = null;
+
+        if ($profile?->dinner_time && $profile?->sleep_time) {
+            [$dinnerHour, $dinnerMinute] = array_map('intval', explode(':', substr($profile->dinner_time, 0, 5)));
+            [$sleepHour, $sleepMinute] = array_map('intval', explode(':', substr($profile->sleep_time, 0, 5)));
+            $gap = (($sleepHour * 60) + $sleepMinute) - (($dinnerHour * 60) + $dinnerMinute);
+            if ($gap < 0) {
+                $gap += 1440;
+            }
+            $dinnerSleepGapMinutes = $gap;
+        }
+
         return view('profile', [
-            'profile' => $request->user()->healthProfile,
+            'profile' => $profile,
+            'dinnerSleepGapMinutes' => $dinnerSleepGapMinutes,
         ]);
     }
 

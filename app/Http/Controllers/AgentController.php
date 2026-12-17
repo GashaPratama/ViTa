@@ -11,17 +11,17 @@ use Illuminate\Http\Client\Response as ClientResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AgentController extends Controller
 {
-    public function speak(Request $request): BinaryFileResponse|StreamedResponse|JsonResponse
+    public function speak(Request $request): StreamedResponse|JsonResponse
     {
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:600'],
@@ -29,20 +29,6 @@ class AgentController extends Controller
         $text = $this->normalizeTextForIndonesianTts($validated['text']);
         if ($text === '') {
             throw ValidationException::withMessages(['text' => 'Teks suara tidak boleh kosong.']);
-        }
-
-        $voice = (string) config('services.openai.tts_voice', 'echo');
-        $model = (string) config('services.openai.tts_model', 'gpt-4o-mini-tts');
-        $hash = md5($text.'|'.$voice.'|'.$model);
-        $cacheDir = storage_path('app/tts_cache');
-        $cachePath = $cacheDir.'/'.$hash.'.mp3';
-
-        if (is_file($cachePath) && filesize($cachePath) > 0) {
-            return response()->file($cachePath, [
-                'Content-Type' => 'audio/mpeg',
-                'Cache-Control' => 'no-cache',
-                'X-Accel-Buffering' => 'no',
-            ]);
         }
 
         $audio = $this->requestSpeech($text, 20, true);
@@ -66,19 +52,9 @@ class AgentController extends Controller
             return response()->json(['message' => 'Layanan suara belum tersedia.'], 502);
         }
 
-        if (! is_dir($cacheDir)) {
-            @mkdir($cacheDir, 0755, true);
-        }
-        $tempPath = $cachePath.'.'.uniqid('part_', true);
-
-        return response()->stream(function () use ($stream, $firstChunk, $tempPath, $cachePath): void {
-            $handle = @fopen($tempPath, 'wb');
-            $completed = false;
+        return response()->stream(function () use ($stream, $firstChunk): void {
             try {
                 echo $firstChunk;
-                if ($handle !== false) {
-                    fwrite($handle, $firstChunk);
-                }
                 if (ob_get_level() > 0) {
                     ob_flush();
                 }
@@ -89,34 +65,20 @@ class AgentController extends Controller
                         Log::warning('Streaming audio OpenAI terputus.');
                         break;
                     }
-                    if ($chunk !== '') {
-                        echo $chunk;
-                        if ($handle !== false) {
-                            fwrite($handle, $chunk);
-                        }
-                        if (ob_get_level() > 0) {
-                            ob_flush();
-                        }
-                        flush();
+                    echo $chunk;
+                    if (ob_get_level() > 0) {
+                        ob_flush();
                     }
+                    flush();
                 }
-                $completed = $stream->eof() && ! connection_aborted();
             } catch (RuntimeException) {
                 Log::warning('Streaming audio OpenAI terputus.');
             } finally {
                 $stream->close();
-                if ($handle !== false) {
-                    fclose($handle);
-                }
-                if ($completed && is_file($tempPath) && filesize($tempPath) > 0) {
-                    @rename($tempPath, $cachePath);
-                } else {
-                    @unlink($tempPath);
-                }
             }
         }, 200, [
             'Content-Type' => 'audio/mpeg',
-            'Cache-Control' => 'no-cache',
+            'Cache-Control' => 'no-store',
             'X-Accel-Buffering' => 'no',
         ]);
     }
@@ -351,7 +313,7 @@ class AgentController extends Controller
             'prompt' => ['required', 'string', 'min:1', 'max:4000'],
             'trigger_source' => ['sometimes', 'in:voice,chat'],
             'synthesize_audio' => ['sometimes', 'boolean'],
-            'history' => ['sometimes', 'array', 'max:4'],
+            'history' => ['sometimes', 'array', 'max:10'],
             'history.*.role' => ['required_with:history', 'in:user,assistant'],
             'history.*.content' => ['required_with:history', 'string', 'max:4000'],
         ]);
@@ -363,20 +325,33 @@ class AgentController extends Controller
         $conversation = $user->vibotConversations()
             ->firstOrCreate(['title' => $dailyAgentTitle]);
         $conversationCreated = $conversation->wasRecentlyCreated;
-        $history = $conversation->messages()
-            ->latest('id')
-            ->limit(4)
-            ->get()
-            ->reverse()
-            ->map(fn ($message): array => [
-                'role' => $message->role,
-                'content' => $message->content,
-            ])
-            ->values()
-            ->all();
-        if ($history === [] && ! empty($validated['history'])) {
-            $history = array_slice($validated['history'], -4);
+        $cacheKey = 'vita:widget_history:'.$user->id;
+        $cachedHistory = Cache::get($cacheKey);
+        if (! is_array($cachedHistory) || $cachedHistory === []) {
+            $cachedHistory = $conversation->messages()
+                ->latest('id')
+                ->limit(10)
+                ->get()
+                ->reverse()
+                ->map(fn ($message): array => [
+                    'role' => $message->role,
+                    'content' => $message->content,
+                ])
+                ->values()
+                ->all();
         }
+        $mergedHistory = $cachedHistory;
+        foreach ($validated['history'] ?? [] as $clientMessage) {
+            $last = $mergedHistory === [] ? null : $mergedHistory[array_key_last($mergedHistory)];
+            if ($last !== null && $last['role'] === $clientMessage['role'] && $last['content'] === $clientMessage['content']) {
+                continue;
+            }
+            $mergedHistory[] = [
+                'role' => $clientMessage['role'],
+                'content' => $clientMessage['content'],
+            ];
+        }
+        $history = array_slice($mergedHistory, -10);
         $userMessage = $conversation->messages()->create([
             'role' => 'user',
             'content' => $prompt,
@@ -413,10 +388,21 @@ class AgentController extends Controller
         ]);
         $conversation->touch();
 
+        $assistantMemoryContent = $result['response'];
+        if ($result['tools_called'] !== []) {
+            $assistantMemoryContent .= ' [Aksi sistem: '.implode(', ', $result['tools_called']).']';
+        }
+        $updatedCacheHistory = array_slice([
+            ...$history,
+            ['role' => 'user', 'content' => $prompt],
+            ['role' => 'assistant', 'content' => $assistantMemoryContent],
+        ], -10);
+        Cache::put($cacheKey, $updatedCacheHistory, now()->addMinutes(30));
+
         return response()->json([
             ...$result,
             'reply' => $result['response'],
-            'audio_base64' => $request->boolean('synthesize_audio', false) && empty($result['burnout_shield_prompt'])
+            'audio_base64' => ($validated['synthesize_audio'] ?? true) && empty($result['burnout_shield_prompt'])
                 ? $this->synthesizeSpeechBase64($result['response'])
                 : null,
             'conversation_id' => $conversation->id,
@@ -469,5 +455,93 @@ class AgentController extends Controller
             'result' => $result,
             'pending_count' => $approvalGrouper->pendingCount($request->user()),
         ]);
+    }
+
+    public function createRealtimeSession(Request $request, VitaAgentService $agent): JsonResponse
+    {
+        $apiKey = config('services.openai.api_key');
+        if (blank($apiKey)) {
+            return response()->json(['message' => 'Integrasi OpenAI belum dikonfigurasi.'], 502);
+        }
+
+        $config = $agent->realtimeSessionConfig($request->user());
+        $model = (string) config('services.openai.realtime_model', 'gpt-4o-realtime-preview');
+        $voice = (string) config('services.openai.tts_voice', 'echo');
+        $baseUrl = rtrim((string) config('services.openai.base_url', 'https://api.openai.com/v1'), '/');
+
+        try {
+            $response = Http::acceptJson()
+                ->withToken($apiKey)
+                ->connectTimeout(5)
+                ->timeout(20)
+                ->post($baseUrl.'/realtime/sessions', [
+                    'model' => $model,
+                    'voice' => $voice,
+                    'instructions' => $config['instructions'],
+                    'tools' => $config['tools'],
+                    'tool_choice' => 'auto',
+                    'turn_detection' => [
+                        'type' => 'server_vad',
+                    ],
+                ]);
+        } catch (ConnectionException $exception) {
+            report($exception);
+
+            return response()->json(['message' => 'Tidak dapat terhubung ke layanan Realtime OpenAI.'], 502);
+        }
+
+        if ($response->failed()) {
+            Log::error('VITA Realtime Session Error', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+
+            $detail = $response->json('error.message') ?: trim($response->body());
+
+            return response()->json([
+                'error' => true,
+                'message' => $detail !== ''
+                    ? 'Akses API/model OpenAI Realtime gagal ('.$response->status().'): '.$detail
+                    : 'Sesi VITA Live belum dapat dimulai (HTTP '.$response->status().').',
+                'status' => $response->status(),
+                'detail' => $detail !== '' ? $detail : null,
+            ], 502);
+        }
+
+        $sessionPayload = $response->json();
+        if (is_array($sessionPayload) && empty($sessionPayload['model'])) {
+            $sessionPayload['model'] = $model;
+        }
+
+        return response()->json($sessionPayload)->header('Cache-Control', 'no-store');
+    }
+
+    public function executeRealtimeTool(Request $request, VitaAgentService $agent): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'arguments' => ['nullable'],
+            'user_statements' => ['sometimes', 'array', 'max:10'],
+            'user_statements.*' => ['string', 'max:1000'],
+        ]);
+
+        $rawArguments = $validated['arguments'] ?? [];
+        if (is_string($rawArguments)) {
+            $decoded = json_decode($rawArguments, true);
+            $arguments = is_array($decoded) ? $decoded : [];
+        } elseif (is_array($rawArguments)) {
+            $arguments = $rawArguments;
+        } else {
+            $arguments = [];
+        }
+
+        $payload = $agent->executeRealtimeTool(
+            $request->user(),
+            $validated['name'],
+            $arguments,
+            $validated['user_statements'] ?? [],
+        );
+
+        return response()->json($payload)->header('Cache-Control', 'no-store');
     }
 }

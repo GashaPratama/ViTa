@@ -218,18 +218,42 @@
             let externalSpeechActive = false;
             let isPersonalizing = false;
             let revealFallbackTimer = null;
-            let widgetHistory = [];
+            let realtimePeerConnection = null;
+            let realtimeDataChannel = null;
+            let realtimeMicStream = null;
+            let realtimeAudioElement = null;
+            let realtimeLiveTranscript = '';
+            let realtimeUserStatements = [];
+            const realtimeEnabled = @json((bool) config('services.openai.realtime_enabled', false));
+            const realtimeSessionUrl = @json(route('vita.realtime.session'));
+            const realtimeToolUrl = @json(route('vita.realtime.tool'));
+            const historyStorageKey = 'vita_widget_history_{{ auth()->id() }}';
+            const loadWidgetHistory = () => {
+                if (Array.isArray(window.vitaWidgetHistory)) return window.vitaWidgetHistory;
+                try {
+                    const stored = JSON.parse(sessionStorage.getItem(historyStorageKey) || '[]');
+                    window.vitaWidgetHistory = Array.isArray(stored) ? stored.slice(-10) : [];
+                } catch {
+                    window.vitaWidgetHistory = [];
+                }
+                return window.vitaWidgetHistory;
+            };
+            const saveWidgetHistory = (history) => {
+                window.vitaWidgetHistory = history.slice(-10);
+                try {
+                    sessionStorage.setItem(historyStorageKey, JSON.stringify(window.vitaWidgetHistory));
+                } catch {
+                    // Ignore storage quota errors
+                }
+            };
+            let widgetHistory = loadWidgetHistory();
             function setVoiceStatus(message) {
                 voiceStatus.textContent = message;
             }
 
             function syncVitaCoreState(overrideState = null) {
                 const state = overrideState
-                    || ((isSpeaking && revealFallbackTimer === null)
-                        ? 'speaking'
-                        : ((isProcessing || isPersonalizing || revealFallbackTimer !== null)
-                            ? 'thinking'
-                            : (isListening ? 'listening' : 'idle')));
+                    || (isSpeaking ? 'speaking' : ((isProcessing || isPersonalizing) ? 'thinking' : (isListening ? 'listening' : 'idle')));
                 if (vitaCore) {
                     vitaCore.dataset.vitaState = state;
                 }
@@ -265,10 +289,6 @@
 
             function cancelVitaSpeech() {
                 speechSequence++;
-                if (revealFallbackTimer !== null) {
-                    window.clearTimeout(revealFallbackTimer);
-                    revealFallbackTimer = null;
-                }
                 window.stopVitaVoice();
                 isSpeaking = false;
                 currentSpeechText = '';
@@ -285,13 +305,12 @@
                 answer.textContent = 'VITA menerima perintah baru...';
             }
 
-            function speak(message, onComplete = null, base64Audio = null, onStart = null) {
+            function speak(message, onComplete = null, base64Audio = null) {
                 cancelVitaSpeech();
                 const sequence = speechSequence;
 
                 if (!soundEnabled) {
                     isSpeaking = false;
-                    onStart?.();
                     syncVitaCoreState();
                     if (onComplete) onComplete();
                     return;
@@ -299,6 +318,7 @@
 
                 isSpeaking = true;
                 currentSpeechText = message;
+                syncVitaCoreState('speaking');
                 window.playVitaAudioBase64(base64Audio, message, () => {
                     if (sequence !== speechSequence) return;
                     isSpeaking = false;
@@ -306,10 +326,6 @@
                     syncVitaCoreState();
                     if (onComplete) onComplete();
                     resumeVoiceListening();
-                }, () => {
-                    if (sequence !== speechSequence) return;
-                    onStart?.();
-                    syncVitaCoreState('speaking');
                 });
                 resumeVoiceListening();
             }
@@ -328,22 +344,15 @@
                     .trim();
             }
 
-            function speakVitaResponse(text, base64Audio = null, onStart = null) {
-                if (shieldVoiceActive) {
-                    onStart?.();
-                    return;
-                }
+            function speakVitaResponse(text, base64Audio = null) {
+                if (shieldVoiceActive) return;
                 const cleanText = cleanVitaResponse(text)
                     .replace(/[*#_`~]/g, ' ')
                     .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\uFE0E\uFE0F\u200D]/gu, '')
                     .replace(/\s+/g, ' ')
                     .trim();
 
-                if (cleanText) {
-                    speak(cleanText, null, base64Audio, onStart);
-                } else {
-                    onStart?.();
-                }
+                if (cleanText) speak(cleanText, null, base64Audio);
             }
 
             function resumeVoiceListening() {
@@ -400,8 +409,8 @@
                         body: JSON.stringify({
                             prompt: trimmedPrompt,
                             trigger_source: source,
-                            synthesize_audio: false,
-                            history: widgetHistory.slice(-4),
+                            synthesize_audio: soundEnabled,
+                            history: widgetHistory.slice(-10),
                         }),
                     });
                     const result = await response.json();
@@ -419,23 +428,14 @@
                     if (!cleanReply) {
                         throw new Error('VITA tidak mengirim jawaban yang bisa ditampilkan.');
                     }
-                    let revealed = false;
-                    const revealReply = () => {
-                        if (revealed || requestSequence !== chatRequestSequence) return;
-                        revealed = true;
-                        if (revealFallbackTimer !== null) {
-                            window.clearTimeout(revealFallbackTimer);
-                            revealFallbackTimer = null;
-                        }
-                        answer.textContent = cleanReply;
-                        setCompactCore(cleanReply.length > 90);
-                    };
-
+                    answer.textContent = cleanReply;
+                    setCompactCore(cleanReply.length > 90);
                     widgetHistory.push(
                         { role: 'user', content: trimmedPrompt },
                         { role: 'assistant', content: cleanReply },
                     );
-                    widgetHistory = widgetHistory.slice(-4);
+                    widgetHistory = widgetHistory.slice(-10);
+                    saveWidgetHistory(widgetHistory);
                     if (result.conversation_id && result.user_message && result.assistant_message) {
                         window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
                     }
@@ -452,14 +452,9 @@
                         }
                     }
                     if (result.burnout_shield_prompt) {
-                        revealReply();
                         window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
-                    } else if (!soundEnabled) {
-                        revealReply();
-                    } else {
-                        revealFallbackTimer = window.setTimeout(revealReply, 700);
-                        speakVitaResponse(cleanReply, result.audio_base64 ?? null, revealReply);
                     }
+                    speakVitaResponse(cleanReply, result.audio_base64);
                 } catch (error) {
                     if (error.name !== 'AbortError' && requestSequence === chatRequestSequence) {
                         answer.textContent = error.message;
@@ -619,6 +614,9 @@
                     ? '<i class="bi bi-volume-up-fill"></i>'
                     : '<i class="bi bi-volume-mute-fill"></i>';
 
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = !soundEnabled;
+                }
                 if (!soundEnabled) {
                     cancelVitaSpeech();
                     resumeVoiceListening();
@@ -768,29 +766,283 @@
                 syncVitaCoreState();
             });
 
-            voiceButton.addEventListener('click', () => {
-                cancelVitaSpeech();
-                if (!SpeechRecognition) {
-                    answer.textContent = 'Browser ini tidak mendukung pengenalan suara. Gunakan input teks.';
+            function stopRealtimeVoice(keepStatus = false) {
+                try {
+                    realtimeDataChannel?.close();
+                } catch {}
+                realtimeDataChannel = null;
+
+                try {
+                    realtimePeerConnection?.close();
+                } catch {}
+                realtimePeerConnection = null;
+
+                if (realtimeMicStream) {
+                    realtimeMicStream.getTracks().forEach((track) => track.stop());
+                    realtimeMicStream = null;
+                }
+
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.pause();
+                    realtimeAudioElement.srcObject = null;
+                    realtimeAudioElement.remove();
+                    realtimeAudioElement = null;
+                }
+
+                isListening = false;
+                isSpeaking = false;
+                isProcessing = false;
+                setVoiceEnabled(false);
+                if (!keepStatus) {
+                    syncVitaCoreState('idle');
+                }
+            }
+
+            async function handleRealtimeToolCall(msg) {
+                if (!msg?.name || !msg?.call_id) return;
+                try {
+                    const response = await fetch(realtimeToolUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                        body: JSON.stringify({
+                            name: msg.name,
+                            arguments: msg.arguments || '{}',
+                            user_statements: realtimeUserStatements.slice(-10),
+                        }),
+                    });
+                    const payload = await response.json();
+                    const toolOutput = payload?.result ?? payload ?? { error: 'Tool gagal dijalankan.' };
+
+                    if (realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({
+                            type: 'conversation.item.create',
+                            item: {
+                                type: 'function_call_output',
+                                call_id: msg.call_id,
+                                output: JSON.stringify(toolOutput),
+                            },
+                        }));
+                        realtimeDataChannel.send(JSON.stringify({ type: 'response.create' }));
+                    }
+
+                    if (payload?.profile_updated) {
+                        const profileForm = document.getElementById('vita-profile-form');
+                        if (profileForm) {
+                            profileForm.querySelectorAll('input, select').forEach((field) => {
+                                if (field.type === 'checkbox' || field.type === 'radio') {
+                                    field.checked = field.defaultChecked;
+                                } else {
+                                    field.value = field.defaultValue;
+                                }
+                            });
+                        }
+                    }
+                    if (payload?.burnout_shield_prompt) {
+                        window.showVitaBurnoutShield?.(payload.burnout_shield_prompt);
+                    }
+                    if (payload?.profile_updated || payload?.schedule_updated || payload?.refresh) {
+                        refreshDynamicContainers().catch((error) => {
+                            console.error('Pembaruan tampilan VITA Live gagal.', error);
+                        });
+                    }
+                } catch (error) {
+                    if (realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({
+                            type: 'conversation.item.create',
+                            item: {
+                                type: 'function_call_output',
+                                call_id: msg.call_id,
+                                output: JSON.stringify({ error: 'Gagal mengeksekusi aksi di server.' }),
+                            },
+                        }));
+                        realtimeDataChannel.send(JSON.stringify({ type: 'response.create' }));
+                    }
+                }
+            }
+
+            async function startRealtimeVoice() {
+                if (!navigator.mediaDevices?.getUserMedia || typeof window.RTCPeerConnection !== 'function') {
+                    answer.textContent = 'Browser ini belum mendukung VITA Live (WebRTC). Silakan gunakan input teks.';
                     return;
                 }
 
-                if (voiceEnabled) {
-                    setVoiceEnabled(false);
-                    waitingForCommand = false;
+                cancelVitaSpeech();
+                isProcessing = true;
+                syncVitaCoreState('thinking');
+                setVoiceStatus('Menghubungkan VITA Live...');
+                if (vitaCoreCaption) vitaCoreCaption.textContent = 'Menghubungkan VITA Live...';
+
+                try {
+                    const sessionResponse = await fetch(realtimeSessionUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                    });
+                    const sessionData = await sessionResponse.json();
+                    if (redirectToEmailVerification(sessionResponse, sessionData)) {
+                        stopRealtimeVoice();
+                        return;
+                    }
+                    const ephemeralKey = sessionData?.client_secret?.value;
+                    if (!sessionResponse.ok || !ephemeralKey) {
+                        console.error('VITA Realtime Session Error:', sessionResponse.status, sessionData);
+                        const apiError = sessionData?.detail
+                            ? `Akses API/model OpenAI gagal (${sessionData.status || sessionResponse.status}): ${sessionData.detail}`
+                            : (sessionData?.message || `Sesi VITA Live gagal (${sessionResponse.status}).`);
+                        throw new Error(apiError);
+                    }
+                    const realtimeModel = sessionData?.model || 'gpt-4o-realtime-preview';
+
+                    const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    realtimeMicStream = micStream;
+
+                    const pc = new RTCPeerConnection();
+                    realtimePeerConnection = pc;
+
+                    const audioEl = document.createElement('audio');
+                    audioEl.autoplay = true;
+                    audioEl.playsInline = true;
+                    audioEl.muted = !soundEnabled;
+                    document.body.append(audioEl);
+                    realtimeAudioElement = audioEl;
+
+                    pc.ontrack = (event) => {
+                        if (event.streams[0]) {
+                            audioEl.srcObject = event.streams[0];
+                        }
+                    };
+                    pc.onconnectionstatechange = () => {
+                        if (['failed', 'disconnected', 'closed'].includes(pc.connectionState) && voiceEnabled) {
+                            stopRealtimeVoice();
+                            answer.textContent = 'Koneksi VITA Live terputus. Anda tetap bisa mengetik perintah.';
+                        }
+                    };
+
+                    micStream.getTracks().forEach((track) => pc.addTrack(track, micStream));
+
+                    const dc = pc.createDataChannel('oai-events');
+                    realtimeDataChannel = dc;
+                    dc.onopen = () => {
+                        isProcessing = false;
+                        isListening = true;
+                        setVoiceEnabled(true);
+                        syncVitaCoreState('listening');
+                    };
+                    dc.onmessage = (event) => {
+                        let msg = null;
+                        try {
+                            msg = JSON.parse(event.data);
+                        } catch {
+                            return;
+                        }
+                        if (!msg?.type) return;
+
+                        if (msg.type === 'input_audio_buffer.speech_started') {
+                            isSpeaking = false;
+                            isListening = true;
+                            syncVitaCoreState('listening');
+                        } else if (msg.type === 'conversation.item.input_audio_transcription.completed' && msg.transcript) {
+                            realtimeUserStatements.push(String(msg.transcript));
+                            realtimeUserStatements = realtimeUserStatements.slice(-10);
+                        } else if (msg.type === 'response.created') {
+                            realtimeLiveTranscript = '';
+                            isSpeaking = false;
+                            syncVitaCoreState('thinking');
+                        } else if ((msg.type === 'response.audio_transcript.delta' || msg.type === 'response.output_audio_transcript.delta') && msg.delta) {
+                            realtimeLiveTranscript += msg.delta;
+                            answer.textContent = realtimeLiveTranscript;
+                            setCompactCore(realtimeLiveTranscript.length > 90);
+                        } else if (msg.type === 'response.audio_transcript.done' || msg.type === 'response.output_audio_transcript.done') {
+                            const finalText = (msg.transcript || realtimeLiveTranscript || '').trim();
+                            if (finalText) {
+                                answer.textContent = finalText;
+                                setCompactCore(finalText.length > 90);
+                            }
+                        } else if (msg.type === 'output_audio_buffer.started' || msg.type === 'response.audio.started' || msg.type === 'response.output_audio.delta') {
+                            if (!isSpeaking) {
+                                isSpeaking = true;
+                                syncVitaCoreState('speaking');
+                            }
+                        } else if (msg.type === 'output_audio_buffer.stopped' || msg.type === 'response.audio.done' || msg.type === 'response.done') {
+                            isSpeaking = false;
+                            isListening = true;
+                            syncVitaCoreState('listening');
+                        } else if (msg.type === 'response.function_call_arguments.done') {
+                            handleRealtimeToolCall(msg);
+                        }
+                    };
+
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+
+                    const sdpResponse = await fetch(`https://api.openai.com/v1/realtime?model=${encodeURIComponent(realtimeModel)}`, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${ephemeralKey}`,
+                            'Content-Type': 'application/sdp',
+                        },
+                        body: offer.sdp,
+                    });
+                    if (!sdpResponse.ok) {
+                        const sdpErrorText = await sdpResponse.text().catch(() => '');
+                        console.error('VITA WebRTC SDP Error:', sdpResponse.status, sdpErrorText);
+                        throw new Error(`Koneksi WebRTC OpenAI gagal (${sdpResponse.status}).`);
+                    }
+                    const answerSdp = await sdpResponse.text();
+                    await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+                } catch (error) {
+                    console.error('VITA Live gagal terhubung:', error);
+                    stopRealtimeVoice(true);
+                    if (SpeechRecognition && error?.name !== 'NotAllowedError' && error?.name !== 'NotFoundError') {
+                        if (!recognition) createRecognition();
+                        setVoiceEnabled(true);
+                        startRecognition();
+                        setVoiceStatus('Mode Voice Standar aktif (Realtime dibatasi API key).');
+                        return;
+                    }
+                    syncVitaCoreState('idle');
+                    const errorMessage = error?.name === 'NotAllowedError'
+                        ? 'Izin mikrofon ditolak. Input teks tetap dapat digunakan.'
+                        : (error?.name === 'NotFoundError'
+                            ? 'Mikrofon tidak ditemukan. Input teks tetap dapat digunakan.'
+                            : (error?.message || 'VITA Live belum dapat terhubung. Input teks tetap dapat digunakan.'));
+                    setVoiceStatus('VITA Live tidak tersedia. Gunakan input teks.');
+                    answer.textContent = errorMessage;
+                }
+            }
+
+            voiceButton.addEventListener('click', () => {
+                if (voiceEnabled || realtimePeerConnection) {
+                    stopRealtimeVoice();
+                    if (recognition) {
+                        try { recognition.stop(); } catch {}
+                    }
                     if (recognitionStartTimer !== null) {
                         window.clearTimeout(recognitionStartTimer);
                         recognitionStartTimer = null;
                     }
-                    if (recognition) recognition.stop();
-                    cancelVitaSpeech();
-                    setVoiceStatus(`Siap membantu, ${userName}`);
+                    syncVitaCoreState('idle');
                     return;
                 }
-
-                if (!recognition) createRecognition();
-                setVoiceEnabled(true);
-                startRecognition();
+                if (!realtimeEnabled) {
+                    cancelVitaSpeech();
+                    if (!SpeechRecognition) {
+                        answer.textContent = 'Browser ini tidak mendukung pengenalan suara. Gunakan input teks.';
+                        return;
+                    }
+                    if (!recognition) createRecognition();
+                    setVoiceEnabled(true);
+                    startRecognition();
+                    return;
+                }
+                startRealtimeVoice();
             });
 
             window.minimizeVitaAssistantOnVibot = () => {
