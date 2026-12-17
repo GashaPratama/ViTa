@@ -19,6 +19,141 @@
             </div>
         </div>
         <div class="assistant-body">
+            <style>
+                .vita-core-stage {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: .45rem;
+                    padding: .75rem .5rem .45rem;
+                    border-radius: 1rem;
+                    background: radial-gradient(circle at 50% 45%, rgba(228, 35, 19, .08) 0%, rgba(228, 35, 19, 0) 70%);
+                    transition: padding .25s ease;
+                }
+                .vita-core-stage.is-compact { padding: .25rem .5rem; }
+                .vita-core-orb {
+                    position: relative;
+                    width: 84px;
+                    height: 84px;
+                    display: grid;
+                    place-items: center;
+                    transition: width .25s ease, height .25s ease;
+                }
+                .vita-core-stage.is-compact .vita-core-orb { width: 54px; height: 54px; }
+                .vita-core-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+                .vita-ring-1 { transform-origin: 50px 50px; animation: vita-spin 14s linear infinite; }
+                .vita-ring-2 { transform-origin: 50px 50px; animation: vita-spin-rev 10s linear infinite; }
+                .vita-ring-3 { transform-origin: 50px 50px; animation: vita-spin 20s linear infinite; }
+                .vita-core-glow {
+                    width: 42px;
+                    height: 42px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 3px;
+                    background: radial-gradient(circle at 35% 35%, #ff6b57 0%, #E42313 62%, #991b1b 100%);
+                    box-shadow: 0 0 18px rgba(228, 35, 19, .35), inset 0 0 8px rgba(255, 255, 255, .35);
+                    animation: vita-breathe 3.6s ease-in-out infinite;
+                    transition: width .25s ease, height .25s ease, background .25s ease, box-shadow .25s ease;
+                }
+                .vita-core-stage.is-compact .vita-core-glow { width: 30px; height: 30px; gap: 2px; }
+                .vita-wave-bar {
+                    width: 2.5px;
+                    height: 7px;
+                    border-radius: 999px;
+                    background: rgba(255, 255, 255, .92);
+                    transition: height .18s ease;
+                }
+                .vita-core-stage.is-compact .vita-wave-bar { width: 2px; height: 5px; }
+                .vita-core-radar {
+                    position: absolute;
+                    inset: 4px;
+                    border-radius: 50%;
+                    border: 1.5px solid rgba(228, 35, 19, .35);
+                    opacity: 0;
+                    pointer-events: none;
+                }
+                .vita-core-caption {
+                    font-size: .68rem;
+                    font-weight: 700;
+                    letter-spacing: .04em;
+                    text-transform: uppercase;
+                    color: #64748b;
+                }
+
+                /* Listening */
+                .vita-core-stage[data-vita-state="listening"] .vita-core-radar { animation: vita-radar 1.5s ease-out infinite; }
+                .vita-core-stage[data-vita-state="listening"] .vita-core-glow {
+                    box-shadow: 0 0 26px rgba(228, 35, 19, .55), inset 0 0 10px rgba(255, 255, 255, .45);
+                    animation: vita-pulse-fast 1.4s ease-in-out infinite;
+                }
+                .vita-core-stage[data-vita-state="listening"] .vita-wave-bar { animation: vita-wave 1.1s ease-in-out infinite; }
+                .vita-core-stage[data-vita-state="listening"] .vita-wave-bar:nth-child(2) { animation-delay: .15s; }
+                .vita-core-stage[data-vita-state="listening"] .vita-wave-bar:nth-child(3) { animation-delay: .3s; }
+                .vita-core-stage[data-vita-state="listening"] .vita-wave-bar:nth-child(4) { animation-delay: .18s; }
+                .vita-core-stage[data-vita-state="listening"] .vita-wave-bar:nth-child(5) { animation-delay: .05s; }
+                .vita-core-stage[data-vita-state="listening"] .vita-core-caption { color: #E42313; }
+
+                /* Thinking */
+                .vita-core-stage[data-vita-state="thinking"] .vita-ring-1 { animation-duration: 2.6s; }
+                .vita-core-stage[data-vita-state="thinking"] .vita-ring-2 { animation-duration: 2s; }
+                .vita-core-stage[data-vita-state="thinking"] .vita-ring-3 { animation-duration: 3.4s; }
+                .vita-core-stage[data-vita-state="thinking"] .vita-core-glow {
+                    background: radial-gradient(circle at 35% 35%, #fb923c 0%, #E42313 65%, #b91c1c 100%);
+                    box-shadow: 0 0 28px rgba(249, 115, 22, .52), inset 0 0 10px rgba(255, 255, 255, .45);
+                    animation: vita-pulse-fast .95s ease-in-out infinite;
+                }
+                .vita-core-stage[data-vita-state="thinking"] .vita-core-caption { color: #D97706; }
+
+                /* Speaking */
+                .vita-core-stage[data-vita-state="speaking"] .vita-core-glow {
+                    box-shadow: 0 0 28px rgba(228, 35, 19, .6), inset 0 0 10px rgba(255, 255, 255, .5);
+                    animation: vita-speak-pulse .65s ease-in-out infinite;
+                }
+                .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar { animation: vita-wave .55s ease-in-out infinite; }
+                .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar:nth-child(2) { animation-delay: .12s; }
+                .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar:nth-child(3) { animation-delay: .24s; }
+                .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar:nth-child(4) { animation-delay: .1s; }
+                .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar:nth-child(5) { animation-delay: .2s; }
+                .vita-core-stage[data-vita-state="speaking"] .vita-core-caption { color: #E42313; }
+
+                @keyframes vita-spin { to { transform: rotate(360deg); } }
+                @keyframes vita-spin-rev { to { transform: rotate(-360deg); } }
+                @keyframes vita-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+                @keyframes vita-pulse-fast { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
+                @keyframes vita-speak-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.11); } }
+                @keyframes vita-radar {
+                    0% { transform: scale(.85); opacity: .75; }
+                    100% { transform: scale(1.42); opacity: 0; }
+                }
+                @keyframes vita-wave {
+                    0%, 100% { height: 5px; }
+                    50% { height: 18px; }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .vita-ring-1, .vita-ring-2, .vita-ring-3, .vita-core-glow, .vita-core-radar, .vita-wave-bar { animation: none !important; }
+                }
+            </style>
+            <div class="vita-core-stage" id="vitaCore" data-vita-state="idle" aria-hidden="true">
+                <div class="vita-core-orb">
+                    <span class="vita-core-radar"></span>
+                    <svg class="vita-core-svg" viewBox="0 0 100 100">
+                        <circle class="vita-ring-3" cx="50" cy="50" r="46" fill="none" stroke="rgba(228,35,19,0.18)" stroke-width="1" stroke-dasharray="18 10 6 10" />
+                        <circle class="vita-ring-1" cx="50" cy="50" r="39" fill="none" stroke="rgba(228,35,19,0.34)" stroke-width="1.4" stroke-dasharray="36 14 10 14" />
+                        <circle class="vita-ring-2" cx="50" cy="50" r="32" fill="none" stroke="rgba(228,35,19,0.5)" stroke-width="1.2" stroke-dasharray="22 12" />
+                    </svg>
+                    <div class="vita-core-glow">
+                        <span class="vita-wave-bar"></span>
+                        <span class="vita-wave-bar"></span>
+                        <span class="vita-wave-bar"></span>
+                        <span class="vita-wave-bar"></span>
+                        <span class="vita-wave-bar"></span>
+                    </div>
+                </div>
+                <div class="vita-core-caption" id="vita-core-caption">VITA Core · Siap</div>
+            </div>
             <div class="assistant-answer-card">
                 <div class="assistant-answer-heading"><i class="bi bi-stars"></i>Jawaban VITA</div>
                 <div id="vita-agent-response" class="assistant-message" role="status" aria-live="polite">
@@ -57,6 +192,8 @@
             const soundButton = document.getElementById('vita-sound-toggle');
             const voiceStatus = document.getElementById('vita-voice-status');
             const answer = document.getElementById('vita-agent-response');
+            const vitaCore = document.getElementById('vitaCore');
+            const vitaCoreCaption = document.getElementById('vita-core-caption');
             const token = document.querySelector('meta[name="csrf-token"]').content;
             const userName = @json(auth()->user()->name);
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -84,6 +221,34 @@
                 voiceStatus.textContent = message;
             }
 
+            function syncVitaCoreState(overrideState = null) {
+                const state = overrideState
+                    || (isSpeaking ? 'speaking' : ((isProcessing || isPersonalizing) ? 'thinking' : (isListening ? 'listening' : 'idle')));
+                if (vitaCore) {
+                    vitaCore.dataset.vitaState = state;
+                }
+                const captions = {
+                    idle: 'VITA Core · Siap',
+                    listening: 'Mendengarkan...',
+                    thinking: 'VITA sedang berpikir...',
+                    speaking: 'VITA berbicara...',
+                };
+                if (vitaCoreCaption) {
+                    vitaCoreCaption.textContent = captions[state] || captions.idle;
+                }
+                const statusLabels = {
+                    idle: `Siap membantu, ${userName}`,
+                    listening: 'Mendengarkan...',
+                    thinking: 'VITA sedang berpikir...',
+                    speaking: 'VITA berbicara...',
+                };
+                setVoiceStatus(statusLabels[state] || statusLabels.idle);
+            }
+
+            function setCompactCore(compact) {
+                vitaCore?.classList.toggle('is-compact', compact);
+            }
+
             function setVoiceEnabled(enabled) {
                 voiceEnabled = enabled;
                 voiceButton.innerHTML = enabled
@@ -97,6 +262,7 @@
                 window.stopVitaVoice();
                 isSpeaking = false;
                 currentSpeechText = '';
+                syncVitaCoreState();
             }
 
             function interruptVitaForNewInput() {
@@ -115,16 +281,19 @@
 
                 if (!soundEnabled) {
                     isSpeaking = false;
+                    syncVitaCoreState();
                     if (onComplete) onComplete();
                     return;
                 }
 
                 isSpeaking = true;
                 currentSpeechText = message;
+                syncVitaCoreState('speaking');
                 window.playVitaAudioBase64(base64Audio, message, () => {
                     if (sequence !== speechSequence) return;
                     isSpeaking = false;
                     currentSpeechText = '';
+                    syncVitaCoreState();
                     if (onComplete) onComplete();
                     resumeVoiceListening();
                 });
@@ -195,6 +364,7 @@
                 const requestSequence = ++chatRequestSequence;
                 activeChatController = controller;
                 isProcessing = true;
+                syncVitaCoreState('thinking');
                 let redirectingToVerification = false;
 
                 try {
@@ -228,6 +398,7 @@
                         throw new Error('VITA tidak mengirim jawaban yang bisa ditampilkan.');
                     }
                     answer.textContent = cleanReply;
+                    setCompactCore(cleanReply.length > 90);
                     if (result.conversation_id && result.user_message && result.assistant_message) {
                         window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
                     }
@@ -249,6 +420,7 @@
                         }
                         activeChatController = null;
                         isProcessing = false;
+                        syncVitaCoreState();
                         resumeVoiceListening();
                     }
                 }
@@ -287,6 +459,7 @@
 
                 isPersonalizing = true;
                 isProcessing = true;
+                syncVitaCoreState('thinking');
                 if (recognition && isListening) recognition.abort();
                 const button = personalizeForm.querySelector('button[type="submit"]');
                 const buttonLabel = button.innerHTML;
@@ -315,6 +488,7 @@
                     await refreshDynamicContainers();
                     isProcessing = false;
                     isPersonalizing = false;
+                    syncVitaCoreState();
                     resumeVoiceListening();
                 } catch (error) {
                     status.textContent = error instanceof TypeError || error instanceof SyntaxError
@@ -324,6 +498,7 @@
                     button.innerHTML = buttonLabel;
                     isProcessing = false;
                     isPersonalizing = false;
+                    syncVitaCoreState();
                     resumeVoiceListening();
                 }
             });
@@ -406,7 +581,7 @@
                     if (shieldVoiceActive) {
                         shieldVoiceStatus.textContent = 'Mendengarkan pilihanmu...';
                     } else {
-                        setVoiceStatus('Mendengarkan perintah Anda...');
+                        syncVitaCoreState('listening');
                     }
                 };
                 recognition.onresult = (event) => {
@@ -472,6 +647,7 @@
                     isStartingRecognition = false;
                     isListening = false;
                     interruptedSpeechText = '';
+                    syncVitaCoreState();
                     resumeVoiceListening();
                 };
             }
@@ -534,6 +710,7 @@
             window.addEventListener('vita:voice-stop', () => {
                 isSpeaking = false;
                 currentSpeechText = '';
+                syncVitaCoreState();
             });
 
             voiceButton.addEventListener('click', () => {

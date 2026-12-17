@@ -24,7 +24,10 @@ class VitaAgentService
 
     private const MEAL_SLOT_DURATION_MINUTES = 15;
 
-    public function __construct(private ActiveScheduleManager $activeScheduleManager) {}
+    public function __construct(
+        private ActiveScheduleManager $activeScheduleManager,
+        private FatigueScoreService $fatigueScoreService,
+    ) {}
 
     public function generateDailyMealPlan(User $user): string
     {
@@ -928,7 +931,7 @@ class VitaAgentService
             'umur' => $profile?->age,
             'bmi' => $bmi,
             'status_berat_badan' => $this->bmiStatusLabel($bmiStatus),
-            'fatigue_score_terbaru' => $assessment?->fatigue_score,
+            'fatigue_score_terbaru' => $this->fatigueScoreService->calculateForUser($user)['score'],
             'jam_bangun' => $this->formatProfileTime($profile?->wake_time),
             'jam_tidur' => $this->formatProfileTime($profile?->sleep_time),
             'hari_kerja_aktif' => $profile?->effectiveWorkDays(),
@@ -1338,7 +1341,7 @@ class VitaAgentService
             $burnoutWarnings = $category === 'deep_work'
                 ? $this->evaluateBurnoutShield(
                     $profile,
-                    $user->healthAssessments()->latest()->value('fatigue_score'),
+                    $this->fatigueScoreService->calculateForUser($user)['score'],
                     $validated['days'],
                     $validated['start_time'],
                     $validated['duration_minutes'],

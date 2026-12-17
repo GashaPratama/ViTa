@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ApprovalRecommendationGrouper;
+use App\Services\FatigueScoreService;
 use App\Services\WorkBalanceMetrics;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,6 +16,7 @@ class DashboardController extends Controller
         Request $request,
         WorkBalanceMetrics $metrics,
         ApprovalRecommendationGrouper $approvalGrouper,
+        FatigueScoreService $fatigueScoreService,
     ): View {
         $user = $request->user();
         $currentTime = now(config('app.timezone'));
@@ -185,6 +187,7 @@ class DashboardController extends Controller
             ->where('status', '!=', 'rejected')
             ->whereBetween('created_at', [$currentTime->copy()->subDays(7), $currentTime])
             ->count();
+        $fatigueData = $fatigueScoreService->calculateForUser($user);
 
         return view('dashboard', [
             'assessment' => $assessment,
@@ -207,6 +210,7 @@ class DashboardController extends Controller
             'completedSportCount' => $completedSportCount,
             'sportPlanCount' => $sportPlanCount,
             'burnoutShieldCount' => $burnoutShieldCount,
+            'fatigueData' => $fatigueData,
             ...$metrics->forUser($user),
             'approvedFocusMinutes' => (int) $activeSchedules->where('category', 'deep_work')->sum('duration_minutes'),
             'mealPlans' => $mealPlans,

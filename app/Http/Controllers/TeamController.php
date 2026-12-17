@@ -6,6 +6,7 @@ use App\Models\ActiveSchedule;
 use App\Models\HealthProfile;
 use App\Models\Team;
 use App\Models\TeamMember;
+use App\Services\FatigueScoreService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 class TeamController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, FatigueScoreService $fatigueScoreService): View
     {
         $user = $request->user();
         $team = $user->activeTeam();
@@ -53,13 +54,10 @@ class TeamController extends Controller
 
         foreach ($team->members as $member) {
             $memberUser = $member->user;
-            $latestAssessment = $memberUser->healthAssessments->first();
-            $fatigue = $latestAssessment?->fatigue_score;
-            if ($fatigue !== null) {
-                $fatigueScores[] = (int) $fatigue;
-                if ($fatigue >= 70) {
-                    $burnoutRiskCount++;
-                }
+            $fatigue = $fatigueScoreService->calculateForUser($memberUser)['score'];
+            $fatigueScores[] = $fatigue;
+            if ($fatigue >= 70) {
+                $burnoutRiskCount++;
             }
 
             $profile = $memberUser->healthProfile;

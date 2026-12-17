@@ -9,12 +9,23 @@
         $focusPercent = (int) round($approvedFocusMinutes / 360 * 100);
         $budgetPercent = $dailyFoodBudget > 0 && $mealPlans->isNotEmpty() ? (int) round($mealTotalCost / $dailyFoodBudget * 100) : null;
         $sportPercent = $sportPlanCount > 0 ? (int) round($completedSportCount / $sportPlanCount * 100) : null;
-        $fatigue = $assessment ? max(0, min(100, (int) $assessment->fatigue_score)) : null;
+        $fatigue = $fatigueData['score'];
+        $fatigueBreakdown = $fatigueData['breakdown'];
         $rings = [
-            ['title' => 'Digital Fatigue', 'value' => $fatigue === null ? 'Belum ada data' : $fatigue.'/100', 'caption' => 'Skor terbaru, bukan diagnosis.', 'percent' => $fatigue, 'color' => '#E42313', 'icon' => 'bi-activity'],
-            ['title' => 'Beban Fokus Digital', 'value' => number_format($approvedFocusMinutes / 60, 1, ',', '.').' / 6,0 jam', 'caption' => 'Target perencanaan, bukan batas aman.', 'percent' => $focusPercent, 'color' => '#2563EB', 'icon' => 'bi-laptop'],
-            ['title' => 'Efisiensi Anggaran Makan', 'value' => $dailyFoodBudget > 0 ? 'Rp'.number_format($mealTotalCost, 0, ',', '.').' / Rp'.number_format($dailyFoodBudget, 0, ',', '.') : 'Belum ada anggaran', 'caption' => $mealPlans->isEmpty() ? 'Belum ada menu hari ini.' : 'Estimasi menu terhadap anggaran.', 'percent' => $budgetPercent, 'color' => '#10B981', 'icon' => 'bi-wallet2'],
-            ['title' => 'Pemulihan Fisik', 'value' => $completedSportCount.' / '.$sportPlanCount.' sesi', 'caption' => 'Selesai minggu ini / selesai + aktif.', 'percent' => $sportPercent, 'color' => '#F59E0B', 'icon' => 'bi-heart-pulse'],
+            [
+                'is_fatigue' => true,
+                'title' => 'Digital Fatigue',
+                'value' => $fatigue.'/100',
+                'status_label' => $fatigueData['status'],
+                'status_class' => $fatigueData['text_class'],
+                'caption' => $fatigueData['micro_insight'],
+                'percent' => $fatigue,
+                'color' => $fatigueData['color'],
+                'icon' => 'bi-activity',
+            ],
+            ['is_fatigue' => false, 'title' => 'Beban Fokus Digital', 'value' => number_format($approvedFocusMinutes / 60, 1, ',', '.').' / 6,0 jam', 'caption' => 'Target perencanaan, bukan batas aman.', 'percent' => $focusPercent, 'color' => '#2563EB', 'icon' => 'bi-laptop'],
+            ['is_fatigue' => false, 'title' => 'Efisiensi Anggaran Makan', 'value' => $dailyFoodBudget > 0 ? 'Rp'.number_format($mealTotalCost, 0, ',', '.').' / Rp'.number_format($dailyFoodBudget, 0, ',', '.') : 'Belum ada anggaran', 'caption' => $mealPlans->isEmpty() ? 'Belum ada menu hari ini.' : 'Estimasi menu terhadap anggaran.', 'percent' => $budgetPercent, 'color' => '#10B981', 'icon' => 'bi-wallet2'],
+            ['is_fatigue' => false, 'title' => 'Pemulihan Fisik', 'value' => $completedSportCount.' / '.$sportPlanCount.' sesi', 'caption' => 'Selesai minggu ini / selesai + aktif.', 'percent' => $sportPercent, 'color' => '#F59E0B', 'icon' => 'bi-heart-pulse'],
         ];
         $formatDuration = static fn (int $minutes): string => intdiv($minutes, 60).'j '.($minutes % 60).'m';
         $chartTotal = 1440 - $unallocatedMinutes;
@@ -40,13 +51,41 @@
         .dash-timeline-scroll::-webkit-scrollbar { width: 6px; }
         .dash-timeline-scroll::-webkit-scrollbar-track { background: transparent; }
         .dash-timeline-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
-        .dash-hero { position: relative; overflow: hidden; background: linear-gradient(115deg,#fff 8%,#fff7f6 76%,#ffe8e5); }
-        .dash-hero::after { content: ''; position: absolute; width: 280px; height: 280px; right: -80px; top: -150px; border: 45px solid #e4231309; border-radius: 50%; pointer-events: none; }
+        .dash-hero { position: relative; overflow: hidden; background: radial-gradient(circle at 92% 12%, rgba(228, 35, 19, .045) 0%, rgba(228, 35, 19, 0) 48%), #ffffff; }
         .dash-eyebrow { font-size: .68rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; color: #e42313; }
-        .dash-hero h1 { font-size: clamp(1.7rem,3vw,2.4rem); letter-spacing: -.055em; }
-        .dash-pill { display: inline-flex; align-items: center; gap: .45rem; border-radius: 999px; padding: .5rem .75rem; background: linear-gradient(135deg,#e42313,#b91c1c); color: white; font-size: .7rem; font-weight: 800; }
+        .dash-hero h1 { font-size: clamp(1.75rem, 3vw, 2.35rem); letter-spacing: -.045em; }
+        .dash-pill { display: inline-flex; align-items: center; gap: .4rem; border-radius: 999px; padding: .35rem .7rem; background: #E42313; color: white; font-size: .68rem; font-weight: 800; letter-spacing: .04em; }
+        .dash-kpi-row { position: relative; z-index: 20; }
         .dash-kpi { transition: transform .18s ease, box-shadow .18s ease; }
         .dash-kpi:hover { transform: translateY(-4px); box-shadow: 0 16px 30px rgba(30,41,59,.09); }
+        .dash-kpi-fatigue { position: relative; cursor: pointer; }
+        .dash-kpi-fatigue:hover,
+        .dash-kpi-fatigue:focus-within { z-index: 1050; }
+        .dash-fatigue-popover {
+            position: absolute;
+            top: calc(100% + .6rem);
+            left: 0;
+            z-index: 1050;
+            width: min(340px, calc(100vw - 2.5rem));
+            padding: 1rem;
+            border: 1px solid #e2e8f0;
+            border-top: 3px solid #E42313;
+            border-radius: 1rem;
+            background: #fff;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, .16);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-4px);
+            pointer-events: none;
+            transition: opacity .16s ease, transform .16s ease, visibility .16s ease;
+        }
+        .dash-kpi-fatigue:hover .dash-fatigue-popover,
+        .dash-kpi-fatigue:focus-within .dash-fatigue-popover {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
         .dash-icon { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .75rem; background: color-mix(in srgb, var(--ring-color) 10%, white); color: var(--ring-color); }
         .dash-ring { position: relative; width: 72px; height: 72px; flex: 0 0 72px; }
         .dash-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
@@ -84,27 +123,48 @@
     </style>
 
     <div class="dash">
-        <section class="dash-card dash-hero p-4 p-lg-5 mb-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-4 position-relative">
-                <div>
-                    <span class="dash-pill"><i class="bi bi-stars"></i> VITA DAILY COMMAND</span>
-                    <p class="dash-eyebrow mt-4 mb-2">{{ $weekdays[$today] ?? $today }} · Ringkasan harian</p>
-                    <h1 class="fw-bold mb-2">Halo, {{ auth()->user()->name }}!</h1>
-                    <p class="fw-semibold mb-2">AI Co-Pilot Produktivitas &amp; Perisai Burnout untuk Talenta Ekonomi Digital</p>
-                    <p class="text-secondary mb-2">{{ $assessment?->ai_summary ? \Illuminate\Support\Str::limit($assessment->ai_summary, 150) : 'Atur fokus, makan, dan pemulihanmu dalam satu tempat.' }}</p>
-                    <div class="small fw-semibold text-secondary"><i class="bi bi-heart-pulse me-1 text-primary"></i>Status Keseimbangan Energi: Data belum cukup
-                        @if ($assessment) · Digital Fatigue {{ $fatigue }}/100 @endif
+        <section class="dash-hero rounded-4 border-0 shadow-sm p-4 p-lg-5 mb-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-7">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                        <span class="dash-pill"><i class="bi bi-stars"></i> VITA DAILY COMMAND</span>
+                        <span class="small fw-semibold text-secondary">{{ $weekdays[$today] ?? $today }} · Ringkasan Harian</span>
                     </div>
-                    <div class="small fw-semibold text-primary mt-2">
-                        <i class="bi bi-shield-check me-1"></i>Burnout Shield: Aktif ·
-                        {{ $burnoutShieldCount > 0 ? $burnoutShieldCount.' sesi perlindungan dalam 7 hari terakhir' : 'Siap melindungi jam istirahatmu' }}
+                    <h1 class="fw-bold mb-2">Halo, {{ auth()->user()->name }}!</h1>
+                    <p class="text-secondary mb-0">AI Co-Pilot Produktivitas &amp; Perisai Burnout untuk Talenta Ekonomi Digital</p>
+                    <div class="d-flex flex-wrap gap-2 mt-3 pt-1">
+                        <button class="btn btn-primary px-3" type="button" data-vita-prompt="Bantu susun jadwal harian saya dengan mempertimbangkan tugas, olahraga, waktu makan, dan jadwal aktif. Buat rekomendasi baru sebagai draf untuk saya setujui.">
+                            <i class="bi bi-stars me-2"></i>Susun Jadwal Harian via VITA
+                        </button>
+                        <a class="vita-nav-link btn btn-outline-secondary px-3" href="{{ route('approvals.index') }}">
+                            Tinjau Persetujuan ({{ $pendingGymCount }}) <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
                     </div>
                 </div>
-                <span class="rounded-circle bg-white p-3 shadow-sm text-primary fs-3 d-none d-md-inline-flex"><i class="bi bi-activity"></i></span>
-            </div>
-            <div class="d-flex flex-wrap gap-2 mt-4 position-relative">
-                <button class="btn btn-primary px-3" type="button" data-vita-prompt="Bantu susun jadwal harian saya dengan mempertimbangkan tugas, olahraga, waktu makan, dan jadwal aktif. Buat rekomendasi baru sebagai draf untuk saya setujui."><i class="bi bi-stars me-2"></i>Susun Jadwal Harian via VITA</button>
-                <a class="vita-nav-link btn btn-light border px-3" href="{{ route('approvals.index') }}">Tinjau Antrean Persetujuan ({{ $pendingGymCount }}) <i class="bi bi-arrow-right ms-1"></i></a>
+                <div class="col-lg-5">
+                    @php
+                        $heroBadgeClass = $fatigue < 50
+                            ? 'bg-success-subtle text-success'
+                            : ($fatigue < 70 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-danger-subtle text-danger');
+                    @endphp
+                    <div class="rounded-3 p-3 bg-body-tertiary border border-light-subtle">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <span class="small fw-semibold text-dark">Keseimbangan Energi</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge rounded-pill {{ $heroBadgeClass }}">{{ $fatigueData['status'] }}</span>
+                                <span class="small fw-bold text-dark">{{ $fatigue }}/100</span>
+                            </div>
+                        </div>
+                        <div class="progress mb-3" role="progressbar" aria-label="Skor Digital Fatigue" aria-valuenow="{{ $fatigue }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;">
+                            <div class="progress-bar" style="width: {{ $fatigue }}%; background-color: {{ $fatigueData['color'] }};"></div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 small fw-semibold text-dark">
+                            <i class="bi bi-shield-check {{ $fatigue >= 70 ? 'text-danger' : 'text-success' }}"></i>
+                            <span>Burnout Shield: Aktif · Melindungi jam istirahatmu</span>
+                        </div>
+                        <p class="small text-muted mt-3 mb-0" style="font-size: 0.72rem;">Panduan kebugaran umum, bukan diagnosis medis.</p>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -140,17 +200,60 @@
             </section>
         @endif
 
-        <section class="row g-3 mb-4" aria-label="Ringkasan kesehatan dan produktivitas">
+        <section class="row g-3 mb-4 dash-kpi-row" aria-label="Ringkasan kesehatan dan produktivitas">
             @foreach ($rings as $ring)
-                <div class="col-sm-6 col-xl-3"><article class="dash-card dash-kpi h-100 p-3 p-lg-4" style="--ring-color: {{ $ring['color'] }}">
+                <div class="col-sm-6 col-xl-3"><article class="dash-card dash-kpi {{ $ring['is_fatigue'] ? 'dash-kpi-fatigue' : '' }} h-100 p-3 p-lg-4" style="--ring-color: {{ $ring['color'] }}" @if ($ring['is_fatigue']) tabindex="0" @endif>
                     <div class="d-flex justify-content-between gap-2">
-                        <div class="flex-grow-1 min-w-0"><span class="dash-icon mb-3"><i class="bi {{ $ring['icon'] }}"></i></span><div class="dash-subtle fw-semibold">{{ $ring['title'] }}</div><div class="dash-kpi-value mt-1">{{ $ring['value'] }}</div></div>
+                        <div class="flex-grow-1 min-w-0">
+                            <span class="dash-icon mb-3"><i class="bi {{ $ring['icon'] }}"></i></span>
+                            <div class="dash-subtle fw-semibold">
+                                {{ $ring['title'] }}@if ($ring['is_fatigue']) <i class="bi bi-info-circle ms-1 text-secondary" aria-hidden="true"></i>@endif
+                            </div>
+                            <div class="dash-kpi-value mt-1">{{ $ring['value'] }}</div>
+                            @if ($ring['is_fatigue'])
+                                <div class="small fw-bold {{ $ring['status_class'] }} mt-1">{{ $ring['status_label'] }}</div>
+                            @endif
+                        </div>
                         <div class="dash-ring" aria-label="{{ $ring['title'] }}: {{ $ring['percent'] === null ? 'belum ada data' : ($loop->first ? $ring['percent'].' dari 100' : $ring['percent'].'%') }}">
                             <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="43" pathLength="100"></circle><circle class="progress-ring" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="{{ min(100, $ring['percent'] ?? 0) }} 100"></circle></svg>
                             <span>{{ $ring['percent'] === null ? '—' : ($loop->first ? $ring['percent'].'/100' : $ring['percent'].'%') }}</span>
                         </div>
                     </div>
-                    <div class="dash-subtle mt-3">{{ $ring['caption'] }}</div>
+                    <div class="dash-subtle mt-3">
+                        {{ $ring['caption'] }}
+                        @if ($ring['is_fatigue'] && $fatigue !== null && $fatigue >= 70)
+                            <div class="mt-2">
+                                <button class="btn btn-sm btn-outline-danger py-0 px-2" type="button" data-vita-prompt="Skor kelelahan digital saya {{ $fatigue }}/100. Bantu buatkan draf jadwal santai atau jeda pemulihan hari ini.">
+                                    <i class="bi bi-cup-hot me-1"></i>Jadwalkan Jeda
+                                </button>
+                            </div>
+                        @endif
+                    </div>
+                    @if ($ring['is_fatigue'])
+                        <div class="dash-fatigue-popover" role="tooltip">
+                            <div class="small fw-bold text-dark mb-2 d-flex align-items-center gap-1">
+                                <i class="bi bi-activity text-primary"></i>
+                                <span>Mengapa skor ini segini?</span>
+                            </div>
+                            <div class="d-grid gap-2 small">
+                                @foreach ($fatigueBreakdown as $item)
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="bi {{ $item['icon'] }} text-primary mt-1 flex-shrink-0"></i>
+                                        <div class="min-w-0 flex-grow-1">
+                                            <div class="d-flex align-items-center justify-content-between gap-2 fw-semibold text-dark">
+                                                <span>{{ $item['label'] }}</span>
+                                                <span class="badge rounded-pill {{ $item['badge'] }}">{{ $item['delta'] }}</span>
+                                            </div>
+                                            <div class="text-secondary" style="font-size: .74rem;">{{ $item['detail'] }}</div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="border-top pt-2 mt-2 text-secondary" style="font-size: .7rem;">
+                                Base score + beban kerja &amp; pemulihan hari ini (bukan diagnosis medis).
+                            </div>
+                        </div>
+                    @endif
                 </article></div>
             @endforeach
         </section>
