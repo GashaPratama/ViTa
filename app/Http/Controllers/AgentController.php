@@ -173,7 +173,7 @@ class AgentController extends Controller
             'response_format' => 'mp3',
         ];
         if (str_starts_with($model, 'gpt-4o-mini-tts')) {
-            $payload['instructions'] = 'Berbicaralah dengan tempo sedikit cepat, ringkas, dan suara pria muda yang modern, tenang, cerdas, serta berkelas seperti asisten AI ala JARVIS. Gunakan pelafalan Bahasa Indonesia sehari-hari yang 100% natural, tidak kaku, dan tidak terdengar tua. Lafalkan VITA sebagai "Vi-ta".';
+            $payload['instructions'] = 'Berbicaralah dengan tempo normal yang jelas, tidak terburu-buru, dan suara pria muda yang modern, tenang, cerdas, serta berkelas seperti asisten AI ala JARVIS. Gunakan pelafalan Bahasa Indonesia sehari-hari yang 100% natural, jelas artikulasinya, tidak kaku, dan tidak terdengar tua. Lafalkan VITA sebagai "Vi-ta".';
         }
 
         try {
@@ -209,14 +209,19 @@ class AgentController extends Controller
     private function synthesizeSpeechBase64(string $text): ?string
     {
         $cleanText = $this->cleanSpeechText($text);
-        if ($cleanText === '' || mb_strlen($cleanText) > 300) {
+        if ($cleanText === '' || mb_strlen($cleanText) > 600) {
             return null;
         }
         $text = $this->normalizeTextForIndonesianTts($text);
         if ($text === '') {
             return null;
         }
-        $audio = $this->requestSpeech($text, 6);
+        $cacheKey = 'vita:tts_b64:'.md5($text.'|'.config('services.openai.tts_model').'|'.config('services.openai.tts_voice'));
+        $cached = Cache::get($cacheKey);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+        $audio = $this->requestSpeech($text, 10);
         if ($audio === null) {
             return null;
         }
@@ -228,7 +233,10 @@ class AgentController extends Controller
             return null;
         }
 
-        return base64_encode($body);
+        $encoded = base64_encode($body);
+        Cache::put($cacheKey, $encoded, now()->addHours(12));
+
+        return $encoded;
     }
 
     public function dailyMealPlan(Request $request, VitaAgentService $agent): JsonResponse
@@ -330,7 +338,7 @@ class AgentController extends Controller
         if (! is_array($cachedHistory) || $cachedHistory === []) {
             $cachedHistory = $conversation->messages()
                 ->latest('id')
-                ->limit(10)
+                ->limit(6)
                 ->get()
                 ->reverse()
                 ->map(fn ($message): array => [
@@ -351,7 +359,7 @@ class AgentController extends Controller
                 'content' => $clientMessage['content'],
             ];
         }
-        $history = array_slice($mergedHistory, -10);
+        $history = array_slice($mergedHistory, -6);
         $userMessage = $conversation->messages()->create([
             'role' => 'user',
             'content' => $prompt,
@@ -396,7 +404,7 @@ class AgentController extends Controller
             ...$history,
             ['role' => 'user', 'content' => $prompt],
             ['role' => 'assistant', 'content' => $assistantMemoryContent],
-        ], -10);
+        ], -6);
         Cache::put($cacheKey, $updatedCacheHistory, now()->addMinutes(30));
 
         return response()->json([

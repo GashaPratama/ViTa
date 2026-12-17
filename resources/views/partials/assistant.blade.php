@@ -318,6 +318,9 @@
 
                 isSpeaking = true;
                 currentSpeechText = message;
+                if (recognition && (isListening || isStartingRecognition)) {
+                    try { recognition.abort(); } catch {}
+                }
                 syncVitaCoreState('speaking');
                 window.playVitaAudioBase64(base64Audio, message, () => {
                     if (sequence !== speechSequence) return;
@@ -327,7 +330,6 @@
                     if (onComplete) onComplete();
                     resumeVoiceListening();
                 });
-                resumeVoiceListening();
             }
 
             function cleanVitaResponse(text) {
@@ -356,7 +358,7 @@
             }
 
             function resumeVoiceListening() {
-                if ((!shieldVoiceActive && externalSpeechActive) || !(shieldVoiceActive ? shieldVoiceReady : voiceEnabled) || isListening || isStartingRecognition || !recognition || recognitionStartTimer !== null) return;
+                if ((!shieldVoiceActive && (externalSpeechActive || isProcessing || isSpeaking)) || !(shieldVoiceActive ? shieldVoiceReady : voiceEnabled) || isListening || isStartingRecognition || !recognition || recognitionStartTimer !== null) return;
                 recognitionStartTimer = window.setTimeout(startRecognition, 250);
             }
 
@@ -365,7 +367,7 @@
                     window.clearTimeout(recognitionStartTimer);
                     recognitionStartTimer = null;
                 }
-                if ((!shieldVoiceActive && externalSpeechActive) || !(shieldVoiceActive ? shieldVoiceReady : voiceEnabled) || isListening || isStartingRecognition || !recognition) return;
+                if ((!shieldVoiceActive && (externalSpeechActive || isProcessing || isSpeaking)) || !(shieldVoiceActive ? shieldVoiceReady : voiceEnabled) || isListening || isStartingRecognition || !recognition) return;
                 try {
                     isStartingRecognition = true;
                     recognition.start();
@@ -384,11 +386,14 @@
 
             async function sendPrompt(prompt, source = 'chat') {
                 const trimmedPrompt = prompt.trim();
-                if (!trimmedPrompt || isPersonalizing) {
+                if (!trimmedPrompt || isPersonalizing || isProcessing || isSpeaking) {
                     if (isPersonalizing) answer.textContent = 'Tunggu personalisasi VITA selesai.';
                     return;
                 }
 
+                if (recognition && (isListening || isStartingRecognition)) {
+                    try { recognition.abort(); } catch {}
+                }
                 interruptVitaForNewInput();
                 const controller = new AbortController();
                 const requestSequence = ++chatRequestSequence;
@@ -410,7 +415,7 @@
                             prompt: trimmedPrompt,
                             trigger_source: source,
                             synthesize_audio: soundEnabled,
-                            history: widgetHistory.slice(-10),
+                            history: widgetHistory.slice(-6),
                         }),
                     });
                     const result = await response.json();
@@ -434,7 +439,7 @@
                         { role: 'user', content: trimmedPrompt },
                         { role: 'assistant', content: cleanReply },
                     );
-                    widgetHistory = widgetHistory.slice(-10);
+                    widgetHistory = widgetHistory.slice(-6);
                     saveWidgetHistory(widgetHistory);
                     if (result.conversation_id && result.user_message && result.assistant_message) {
                         window.dispatchEvent(new CustomEvent('vita:message-sent', { detail: result }));
@@ -477,6 +482,8 @@
 
             form.addEventListener('submit', (event) => {
                 event.preventDefault();
+                window.unlockVitaAudio?.();
+                if (isProcessing || isSpeaking) return;
                 const prompt = promptInput.value;
                 if (!prompt.trim()) return;
 
@@ -580,6 +587,7 @@
                 }
 
                 const greeting = `Halo ${userName}, ada yang bisa VITA bantu hari ini?`;
+                answer.textContent = greeting;
                 if (recognition && isListening) recognition.abort();
                 speak(greeting, () => {
                     waitingForCommand = true;
@@ -627,31 +635,27 @@
                 recognition = new SpeechRecognition();
                 recognition.lang = 'id-ID';
                 recognition.continuous = false;
-                recognition.interimResults = false;
-                recognition.onstart = () => {
-                    isStartingRecognition = false;
-                    isListening = true;
-                    if (shieldVoiceActive) {
-                        shieldVoiceStatus.textContent = 'Mendengarkan pilihanmu...';
-                    } else {
-                        syncVitaCoreState('listening');
+                recognition.interimResults = true;
+                let speechSilenceTimer = null;
+                let latestInterimTranscript = '';
+                let handledCurrentUtterance = false;
+
+                const clearSilenceTimer = () => {
+                    if (speechSilenceTimer !== null) {
+                        window.clearTimeout(speechSilenceTimer);
+                        speechSilenceTimer = null;
                     }
                 };
-                recognition.onresult = (event) => {
-                    const results = Array.from(event.results);
-                    const finalResults = results
-                        .filter((result) => result.isFinal && result[0]);
-                    const finalTranscript = finalResults
-                        .map((result) => result[0].transcript.trim())
-                        .filter(Boolean)
-                        .join(' ');
-                    const confidence = finalResults.length > 0
-                        ? Math.min(...finalResults.map((result) => Number(result[0].confidence)))
-                        : 0;
-                    if (!finalTranscript) return;
+
+                const submitVoiceTranscript = (transcript, confidence = 1) => {
+                    if (!shieldVoiceActive && (isProcessing || isSpeaking)) return;
+                    if (!transcript || handledCurrentUtterance) return;
+                    handledCurrentUtterance = true;
+                    clearSilenceTimer();
+                    latestInterimTranscript = '';
                     if (shieldVoiceActive) {
                         if (!shieldVoiceReady) return;
-                        const command = normalizeSpeechText(finalTranscript);
+                        const command = normalizeSpeechText(transcript);
                         if (['tetap buat', 'lanjut', 'paksa'].some((phrase) => command.includes(phrase))) {
                             document.getElementById('burnoutShieldForce').click();
                         } else if (['pindah', 'besok', 'jam kerja'].some((phrase) => command.includes(phrase))) {
@@ -668,16 +672,63 @@
                         setVoiceStatus('Suara kurang jelas. Ucapkan perintah kembali...');
                         return;
                     }
-                    if (looksLikeVitaEcho(finalTranscript)) return;
+                    if (looksLikeVitaEcho(transcript)) return;
                     interruptedSpeechText = '';
                     interruptVitaForNewInput();
-                    handleTranscript(finalTranscript);
+                    try { recognition.stop(); } catch {}
+                    handleTranscript(transcript);
+                };
+
+                recognition.onstart = () => {
+                    isStartingRecognition = false;
+                    isListening = true;
+                    handledCurrentUtterance = false;
+                    latestInterimTranscript = '';
+                    clearSilenceTimer();
+                    if (shieldVoiceActive) {
+                        shieldVoiceStatus.textContent = 'Mendengarkan pilihanmu...';
+                    } else {
+                        syncVitaCoreState('listening');
+                    }
+                };
+                recognition.onresult = (event) => {
+                    const results = Array.from(event.results);
+                    const finalResults = results
+                        .filter((result) => result.isFinal && result[0]);
+                    const finalTranscript = finalResults
+                        .map((result) => result[0].transcript.trim())
+                        .filter(Boolean)
+                        .join(' ');
+                    const confidence = finalResults.length > 0
+                        ? Math.min(...finalResults.map((result) => Number(result[0].confidence)))
+                        : 0.9;
+
+                    if (finalTranscript) {
+                        submitVoiceTranscript(finalTranscript, confidence);
+                        return;
+                    }
+
+                    const interimTranscript = results
+                        .map((result) => result[0]?.transcript?.trim() || '')
+                        .filter(Boolean)
+                        .join(' ');
+                    if (!interimTranscript || handledCurrentUtterance) return;
+                    latestInterimTranscript = interimTranscript;
+                    if (!shieldVoiceActive) {
+                        setVoiceStatus(`Mendengar: "${interimTranscript}"`);
+                    }
+                    clearSilenceTimer();
+                    const quickGreetings = ['halo', 'hai', 'hello', 'hi', 'tes', 'vita', 'halo vita', 'hey vita'];
+                    const isQuickGreeting = quickGreetings.includes(latestInterimTranscript.trim().toLowerCase());
+                    speechSilenceTimer = window.setTimeout(() => {
+                        if (latestInterimTranscript && !handledCurrentUtterance) {
+                            submitVoiceTranscript(latestInterimTranscript, 0.9);
+                        }
+                    }, isQuickGreeting ? 400 : 650);
                 };
                 recognition.onspeechstart = () => {
-                    if (!shieldVoiceActive && isSpeaking) {
-                        interruptedSpeechText = currentSpeechText;
-                        cancelVitaSpeech();
-                        setVoiceStatus('Mendeteksi perintah baru...');
+                    if (!shieldVoiceActive && (isProcessing || isSpeaking)) {
+                        try { recognition.abort(); } catch {}
                     }
                 };
                 recognition.onerror = (event) => {
@@ -1001,10 +1052,11 @@
                     console.error('VITA Live gagal terhubung:', error);
                     stopRealtimeVoice(true);
                     if (SpeechRecognition && error?.name !== 'NotAllowedError' && error?.name !== 'NotFoundError') {
+                        showVitaNotification('VITA Live tidak tersedia, beralih ke Mode Voice Standar.', true);
                         if (!recognition) createRecognition();
                         setVoiceEnabled(true);
                         startRecognition();
-                        setVoiceStatus('Mode Voice Standar aktif (Realtime dibatasi API key).');
+                        setVoiceStatus('Mode Voice Standar aktif (fallback otomatis).');
                         return;
                     }
                     syncVitaCoreState('idle');
@@ -1019,6 +1071,7 @@
             }
 
             voiceButton.addEventListener('click', () => {
+                window.unlockVitaAudio?.();
                 if (voiceEnabled || realtimePeerConnection) {
                     stopRealtimeVoice();
                     if (recognition) {

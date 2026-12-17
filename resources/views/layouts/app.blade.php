@@ -796,6 +796,14 @@
         let vitaVoicePlayback = null;
 
         function releaseVitaAudio(playback) {
+            if (playback.source) {
+                try {
+                    playback.source.onended = null;
+                    playback.source.stop();
+                    playback.source.disconnect();
+                } catch {}
+                playback.source = null;
+            }
             if (playback.audio) {
                 playback.audio.onended = null;
                 playback.audio.onerror = null;
@@ -821,13 +829,63 @@
             if (playback) window.dispatchEvent(new Event('vita:voice-stop'));
         };
 
-        window.playVitaAudioBase64 = (base64Audio, fallbackText, onEndedCallback = null) => {
+        window.unlockVitaAudio = () => {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    if (!window.__vitaAudioCtx) {
+                        window.__vitaAudioCtx = new AudioCtx();
+                    }
+                    if (window.__vitaAudioCtx.state === 'suspended') {
+                        window.__vitaAudioCtx.resume().catch(() => {});
+                    }
+                }
+            } catch {}
+        };
+
+        async function playVitaArrayBuffer(arrayBuffer, playback) {
+            window.unlockVitaAudio?.();
+            const ctx = window.__vitaAudioCtx;
+            if (ctx && typeof ctx.decodeAudioData === 'function') {
+                try {
+                    if (ctx.state === 'suspended') {
+                        await ctx.resume();
+                    }
+                    const audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+                    if (vitaVoicePlayback !== playback) return false;
+                    return await new Promise((resolve) => {
+                        const source = ctx.createBufferSource();
+                        source.buffer = audioBuffer;
+                        source.connect(ctx.destination);
+                        playback.source = source;
+                        playback.resolveAudio = resolve;
+                        source.onended = () => resolve(true);
+                        source.start(0);
+                    });
+                } catch (err) {
+                    console.warn('WebAudio decode/play gagal, mencoba HTMLAudioElement.', err);
+                }
+            }
+
+            if (vitaVoicePlayback !== playback) return false;
+            const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
+            playback.url = URL.createObjectURL(blob);
+            playback.audio = new Audio(playback.url);
+            return await new Promise((resolve) => {
+                playback.resolveAudio = resolve;
+                playback.audio.onended = () => resolve(true);
+                playback.audio.onerror = () => resolve(false);
+                playback.audio.play().catch(() => resolve(false));
+            });
+        }
+
+        window.playVitaAudioBase64 = async (base64Audio, fallbackText, onEndedCallback = null) => {
             if (typeof base64Audio !== 'string' || !base64Audio) {
                 window.speakVitaNatural(fallbackText, onEndedCallback);
                 return;
             }
             window.stopVitaVoice();
-            const playback = { controller: null, audio: null, url: null, resolveAudio: null };
+            const playback = { controller: null, source: null, audio: null, url: null, resolveAudio: null };
             vitaVoicePlayback = playback;
             const fallback = () => {
                 if (vitaVoicePlayback !== playback) return;
@@ -837,16 +895,21 @@
                 window.speakVitaNatural(fallbackText, onEndedCallback);
             };
             try {
-                playback.audio = new Audio('data:audio/mpeg;base64,' + base64Audio);
-                playback.audio.onended = () => {
-                    if (vitaVoicePlayback !== playback) return;
-                    releaseVitaAudio(playback);
-                    vitaVoicePlayback = null;
-                    window.dispatchEvent(new Event('vita:voice-stop'));
-                    onEndedCallback?.();
-                };
-                playback.audio.onerror = fallback;
-                playback.audio.play().catch(fallback);
+                const binaryString = atob(base64Audio);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                const played = await playVitaArrayBuffer(bytes.buffer, playback);
+                if (vitaVoicePlayback !== playback) return;
+                if (!played) {
+                    fallback();
+                    return;
+                }
+                releaseVitaAudio(playback);
+                vitaVoicePlayback = null;
+                window.dispatchEvent(new Event('vita:voice-stop'));
+                onEndedCallback?.();
             } catch (error) {
                 console.warn('Audio instan tidak tersedia.', error);
                 fallback();
@@ -940,19 +1003,12 @@
                     if (!response.ok || !(response.headers.get('content-type') || '').startsWith('audio/')) {
                         throw new Error(`Layanan suara merespons ${response.status}.`);
                     }
-                    const blob = await response.blob();
-                    if (!blob.size) throw new Error('Audio yang diterima kosong.');
+                    const arrayBuffer = await response.arrayBuffer();
+                    if (!arrayBuffer.byteLength) throw new Error('Audio yang diterima kosong.');
                     if (vitaVoicePlayback !== playback) return;
                     window.clearTimeout(timeout);
                     playback.controller = null;
-                    playback.url = URL.createObjectURL(blob);
-                    playback.audio = new Audio(playback.url);
-                    const played = await new Promise((resolve) => {
-                        playback.resolveAudio = resolve;
-                        playback.audio.onended = () => resolve(true);
-                        playback.audio.onerror = () => resolve(false);
-                        playback.audio.play().catch(() => resolve(false));
-                    });
+                    const played = await playVitaArrayBuffer(arrayBuffer, playback);
                     playback.resolveAudio = null;
                     if (vitaVoicePlayback !== playback) return;
                     releaseVitaAudio(playback);

@@ -54,7 +54,7 @@ class VibotController extends Controller
             ]);
         $history = $conversation->messages()
             ->latest('id')
-            ->limit(20)
+            ->limit(6)
             ->get()
             ->reverse()
             ->map(fn ($storedMessage): array => [
