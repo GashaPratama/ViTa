@@ -200,6 +200,9 @@
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.leisure') }}" title="Jadwal Santai" aria-label="Jadwal Santai" @if (request()->routeIs('schedules.leisure')) aria-current="page" @endif>
                             <i class="bi bi-cup-hot sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Santai</span>
                         </a>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}" href="{{ route('teams.index') }}" title="Tim Kerja" aria-label="Tim Kerja" @if (request()->routeIs('teams.*')) aria-current="page" @endif>
+                            <i class="bi bi-people sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Tim Kerja</span>
+                        </a>
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('vibot.*') ? 'active' : '' }}" href="{{ route('vibot.index') }}" title="ViBOT" aria-label="ViBOT, ruang obrolan AI" @if (request()->routeIs('vibot.*')) aria-current="page" @endif>
                             <i class="bi bi-stars sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">ViBOT</span>
                         </a>

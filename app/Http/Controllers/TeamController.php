@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ActiveSchedule;
+use App\Models\HealthProfile;
+use App\Models\Team;
+use App\Models\TeamMember;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class TeamController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+        $team = $user->activeTeam();
+        $invitePrefill = is_string($request->query('undangan'))
+            ? Team::normalizedInviteCode($request->query('undangan'))
+            : '';
+
+        if ($team === null) {
+            return view('teams.index', [
+                'team' => null,
+                'invitePrefill' => $invitePrefill,
+            ]);
+        }
+
+        $team->load([
+            'members.user.healthProfile',
+            'members.user.healthAssessments' => fn ($query) => $query->latest()->limit(1),
+            'members.user.activeSchedules' => fn ($query) => $query->where('category', 'deep_work')->unfinished(),
+        ]);
+
+        $dayCodes = [
+            'Monday' => 'Mon',
+            'Tuesday' => 'Tue',
+            'Wednesday' => 'Wed',
+            'Thursday' => 'Thu',
+            'Friday' => 'Fri',
+            'Saturday' => 'Sat',
+            'Sunday' => 'Sun',
+        ];
+
+        $fatigueScores = [];
+        $burnoutRiskCount = 0;
+        $totalFocusMinutes = 0;
+        $overtimeRiskMinutes = 0;
+        $memberMetrics = [];
+
+        foreach ($team->members as $member) {
+            $memberUser = $member->user;
+            $latestAssessment = $memberUser->healthAssessments->first();
+            $fatigue = $latestAssessment?->fatigue_score;
+            if ($fatigue !== null) {
+                $fatigueScores[] = (int) $fatigue;
+                if ($fatigue >= 70) {
+                    $burnoutRiskCount++;
+                }
+            }
+
+            $profile = $memberUser->healthProfile;
+            $workDays = $profile?->effectiveWorkDays() ?? HealthProfile::DEFAULT_WORK_DAYS;
+            $screenStart = $profile ? $this->minutesAfterMidnight($profile->screen_start) : null;
+            $screenEnd = $profile ? $this->minutesAfterMidnight($profile->screen_end) : null;
+
+            $memberFocusMinutes = 0;
+            foreach ($memberUser->activeSchedules as $schedule) {
+                $memberFocusMinutes += (int) $schedule->duration_minutes;
+                $totalFocusMinutes += (int) $schedule->duration_minutes;
+
+                if ($this->isOvertimeRisk($schedule, $fatigue, $workDays, $dayCodes, $screenStart, $screenEnd)) {
+                    $overtimeRiskMinutes += (int) $schedule->duration_minutes;
+                }
+            }
+
+            $memberMetrics[$member->id] = [
+                'fatigue' => $fatigue,
+                'focus_hours' => round($memberFocusMinutes / 60, 1),
+            ];
+        }
+
+        $avgFatigue = $fatigueScores === []
+            ? null
+            : (int) round(array_sum($fatigueScores) / count($fatigueScores));
+
+        $fatigueStatus = match (true) {
+            $avgFatigue === null => 'Belum ada data',
+            $avgFatigue >= 70 => 'Tinggi',
+            $avgFatigue >= 45 => 'Waspada',
+            default => 'Aman',
+        };
+
+        $currentMembership = $team->members->firstWhere('user_id', $user->id);
+
+        return view('teams.index', [
+            'team' => $team,
+            'currentMembership' => $currentMembership,
+            'isLeader' => $currentMembership?->role === 'leader',
+            'isFull' => $team->max_members !== null && $team->members->count() >= $team->max_members,
+            'inviteUrl' => url('/teams?undangan='.str_replace('-', '', $team->invite_code)),
+            'memberMetrics' => $memberMetrics,
+            'avgFatigue' => $avgFatigue,
+            'fatigueStatus' => $fatigueStatus,
+            'burnoutRiskCount' => $burnoutRiskCount,
+            'totalFocusHours' => round($totalFocusMinutes / 60, 1),
+            'overtimeRiskHours' => round($overtimeRiskMinutes / 60, 1),
+            'invitePrefill' => $invitePrefill,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user->activeTeam() !== null) {
+            return back()->withErrors(['team' => 'Kamu sudah tergabung dalam sebuah tim.']);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'category' => ['nullable', 'string', 'max:80'],
+            'max_members' => ['nullable', 'integer', 'min:2', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($user, $validated): void {
+            $team = Team::query()->create([
+                'name' => trim($validated['name']),
+                'category' => isset($validated['category']) && trim($validated['category']) !== ''
+                    ? trim($validated['category'])
+                    : null,
+                'invite_code' => Team::generateUniqueInviteCode(),
+                'max_members' => $validated['max_members'] ?? null,
+                'owner_id' => $user->id,
+            ]);
+
+            $team->members()->create([
+                'user_id' => $user->id,
+                'role' => 'leader',
+                'joined_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('teams.index')->with('status', 'Tim kerja berhasil dibuat.');
+    }
+
+    public function join(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if ($user->activeTeam() !== null) {
+            throw ValidationException::withMessages([
+                'invite_code' => 'Kamu sudah tergabung dalam tim. Keluar dari tim saat ini sebelum bergabung ke tim lain.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'invite_code' => ['required', 'string', 'max:32'],
+        ]);
+
+        $normalized = Team::normalizedInviteCode($validated['invite_code']);
+        if ($normalized === '') {
+            throw ValidationException::withMessages([
+                'invite_code' => 'Masukkan kode undangan tim yang valid.',
+            ]);
+        }
+
+        DB::transaction(function () use ($user, $normalized): void {
+            $team = Team::query()
+                ->whereRaw("REPLACE(UPPER(invite_code), '-', '') = ?", [$normalized])
+                ->lockForUpdate()
+                ->first();
+
+            if ($team === null) {
+                throw ValidationException::withMessages([
+                    'invite_code' => 'Kode undangan tim tidak ditemukan.',
+                ]);
+            }
+
+            $memberCount = $team->members()->lockForUpdate()->count();
+            if ($team->max_members !== null && $memberCount >= $team->max_members) {
+                throw ValidationException::withMessages([
+                    'invite_code' => 'Tim sudah penuh dan tidak dapat menerima anggota baru saat ini.',
+                ]);
+            }
+
+            $team->members()->create([
+                'user_id' => $user->id,
+                'role' => 'member',
+                'joined_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('teams.index')->with('status', 'Berhasil bergabung ke tim kerja.');
+    }
+
+    public function regenerateCode(Request $request, Team $team): RedirectResponse
+    {
+        $this->authorizeLeader($request, $team);
+
+        $team->update([
+            'invite_code' => Team::generateUniqueInviteCode(),
+        ]);
+
+        return back()->with('status', 'Kode undangan tim berhasil diperbarui.');
+    }
+
+    public function promote(Request $request, Team $team, TeamMember $member): RedirectResponse
+    {
+        abort_unless($member->team_id === $team->id, 404);
+        $leader = $this->authorizeLeader($request, $team);
+
+        if ($member->id === $leader->id) {
+            return back();
+        }
+
+        DB::transaction(function () use ($team, $leader, $member): void {
+            $leader->update(['role' => 'member']);
+            $member->update(['role' => 'leader']);
+            $team->update(['owner_id' => $member->user_id]);
+        });
+
+        return back()->with('status', $member->user->name.' kini menjadi Team Lead.');
+    }
+
+    public function removeMember(Request $request, Team $team, TeamMember $member): RedirectResponse
+    {
+        abort_unless($member->team_id === $team->id, 404);
+
+        $user = $request->user();
+        $actorMembership = $team->members()->where('user_id', $user->id)->firstOrFail();
+        $isSelf = $member->user_id === $user->id;
+
+        if (! $isSelf && $actorMembership->role !== 'leader') {
+            abort(403);
+        }
+
+        if ($member->role === 'leader') {
+            $otherMembersCount = $team->members()->where('id', '!=', $member->id)->count();
+            if ($otherMembersCount > 0) {
+                throw ValidationException::withMessages([
+                    'member' => 'Tunjuk anggota lain sebagai Team Lead terlebih dahulu sebelum keluar dari tim.',
+                ]);
+            }
+
+            $team->delete();
+
+            return redirect()->route('teams.index')->with('status', 'Tim kerja dibubarkan karena tidak ada anggota tersisa.');
+        }
+
+        $member->delete();
+
+        return redirect()->route('teams.index')->with(
+            'status',
+            $isSelf ? 'Kamu telah keluar dari tim kerja.' : 'Anggota berhasil dikeluarkan dari tim.',
+        );
+    }
+
+    private function authorizeLeader(Request $request, Team $team): TeamMember
+    {
+        $membership = $team->members()->where('user_id', $request->user()->id)->first();
+        abort_unless($membership !== null && $membership->role === 'leader', 403);
+
+        return $membership;
+    }
+
+    /**
+     * @param  list<string>  $workDays
+     * @param  array<string, string>  $dayCodes
+     */
+    private function isOvertimeRisk(
+        ActiveSchedule $schedule,
+        ?int $fatigue,
+        array $workDays,
+        array $dayCodes,
+        ?int $screenStart,
+        ?int $screenEnd,
+    ): bool {
+        if ($fatigue !== null && $fatigue >= 70) {
+            return true;
+        }
+
+        $dayCode = $dayCodes[$schedule->day_of_week] ?? null;
+        if ($dayCode !== null && ! in_array($dayCode, $workDays, true)) {
+            return true;
+        }
+
+        if ($screenStart !== null && $screenEnd !== null) {
+            $startMinutes = $this->minutesAfterMidnight($schedule->start_time);
+            $endMinutes = $startMinutes + $schedule->duration_minutes;
+            if ($startMinutes < $screenStart || $endMinutes > $screenEnd) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function minutesAfterMidnight(string $time): int
+    {
+        [$hour, $minute] = array_map('intval', explode(':', substr($time, 0, 5)));
+
+        return ($hour * 60) + $minute;
+    }
+}
