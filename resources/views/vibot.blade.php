@@ -193,7 +193,7 @@
                         <button class="vibot-input-control vibot-mic" id="vibotMic" type="button" aria-label="Dikte suara"><i class="bi bi-mic-fill"></i></button>
                         <button class="vibot-input-control vibot-send" id="vibotSend" type="submit" aria-label="Kirim pesan"><i class="bi bi-arrow-up"></i></button>
                     </div>
-                    <div class="small text-secondary mt-2">Enter untuk kirim · Shift+Enter untuk baris baru · Data konteks dan teks suara AI dikirim ke OpenAI</div>
+                    <div class="small text-secondary mt-2">Enter untuk kirim · Shift+Enter untuk baris baru · Data konteks dikirim ke OpenAI</div>
                 </form>
             </footer>
         </section>

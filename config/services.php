@@ -35,20 +35,9 @@ return [
         ],
     ],
 
-    'vita' => [
-        'ai_provider' => env('VITA_AI_PROVIDER', 'openai'),
-    ],
-
-    'gemini' => [
-        'api_key' => env('GEMINI_API_KEY'),
-        'text_model' => env('GEMINI_TEXT_MODEL', 'gemini-3-flash-preview'),
-        'live_model' => env('GEMINI_LIVE_MODEL', 'gemini-live-1'),
-        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
-    ],
-
     'openai' => [
         'api_key' => env('OPENAI_API_KEY'),
-        'model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
+        'model' => env('OPENAI_MODEL', 'gpt-4.1-mini'),
         'conversation_model' => env('OPENAI_CONVERSATION_MODEL', env('OPENAI_MODEL', 'gpt-4.1-mini')),
         'realtime_enabled' => env('VITA_REALTIME_ENABLED', false),
         'realtime_model' => env('OPENAI_REALTIME_MODEL', 'gpt-4o-realtime-preview'),

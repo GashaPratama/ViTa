@@ -39,9 +39,15 @@ class PasswordResetOtpController extends Controller
 
         $sendKey = $this->limiterKey('send', $user->email);
         if (RateLimiter::tooManyAttempts($sendKey, 1)) {
-            return back()->withErrors(['email' => 'Tunggu sebentar sebelum meminta kode baru.'])->onlyInput('email');
+            $seconds = max(1, RateLimiter::availableIn($sendKey));
+            if (DB::table('password_reset_tokens')->where('email', $user->email)->exists()) {
+                $request->session()->put('reset_email', $user->email);
+            }
+
+            return back()
+                ->withErrors(['email' => "Tunggu {$seconds} detik sebelum meminta kode baru."])
+                ->onlyInput('email');
         }
-        RateLimiter::hit($sendKey, 60);
 
         $previousToken = DB::table('password_reset_tokens')->where('email', $user->email)->value('token');
         do {
@@ -62,6 +68,7 @@ class PasswordResetOtpController extends Controller
             return back()->withErrors(['email' => 'Kode tidak dapat dikirim. Silakan coba lagi nanti.'])->onlyInput('email');
         }
 
+        RateLimiter::hit($sendKey, 60);
         $request->session()->put('reset_email', $user->email);
 
         return redirect()->route('password.reset')->with('status', 'Kode reset telah dikirim ke email Anda.');
