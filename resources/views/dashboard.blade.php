@@ -158,22 +158,25 @@
                             ? 'bg-success-subtle text-success'
                             : ($fatigue < 70 ? 'bg-warning-subtle text-warning-emphasis' : 'bg-danger-subtle text-danger');
                     @endphp
-                    <div class="rounded-3 p-3 bg-body-tertiary border border-light-subtle">
-                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <div class="rounded-4 p-3 p-xl-4 bg-body-tertiary border border-light-subtle">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                             <span class="small fw-semibold text-dark">Keseimbangan Energi</span>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="badge rounded-pill {{ $heroBadgeClass }}">{{ $fatigueData['status'] }}</span>
-                                <span class="small fw-bold text-dark">{{ $fatigue }}/100</span>
-                            </div>
+                            <span class="fw-bold text-dark text-nowrap" style="font-size: 0.9rem;">{{ $fatigue }}<span class="text-muted fw-semibold" style="font-size: 0.78rem;">/100</span></span>
+                        </div>
+                        <div class="mb-2">
+                            <span class="badge rounded-pill {{ $heroBadgeClass }}" style="font-size: 0.7rem;">{{ $fatigueData['status'] }}</span>
                         </div>
                         <div class="progress mb-3" role="progressbar" aria-label="Skor Digital Fatigue" aria-valuenow="{{ $fatigue }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;">
                             <div class="progress-bar" style="width: {{ $fatigue }}%; background-color: {{ $fatigueData['color'] }};"></div>
                         </div>
-                        <div class="d-flex align-items-center gap-2 small fw-semibold text-dark">
-                            <i class="bi bi-shield-check {{ $fatigue >= 70 ? 'text-danger' : 'text-success' }}"></i>
-                            <span>Burnout Shield: Aktif · Melindungi jam istirahatmu</span>
+                        <div class="d-flex align-items-start gap-2 pt-2 border-top border-light-subtle">
+                            <i class="bi bi-shield-check mt-1 flex-shrink-0 {{ $fatigue >= 70 ? 'text-danger' : 'text-success' }}"></i>
+                            <div style="font-size: 0.8rem; line-height: 1.4;">
+                                <span class="fw-semibold text-dark">Burnout Shield: Aktif</span>
+                                <span class="text-secondary"> · Melindungi jam istirahatmu</span>
+                            </div>
                         </div>
-                        <p class="small text-muted mt-3 mb-0" style="font-size: 0.72rem;">Panduan kebugaran umum, bukan diagnosis medis.</p>
+                        <p class="text-muted mt-2 mb-0" style="font-size: 0.7rem;">Panduan kebugaran umum, bukan diagnosis medis.</p>
                     </div>
                 </div>
             </div>
