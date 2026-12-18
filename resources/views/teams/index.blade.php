@@ -121,7 +121,7 @@
                 </div>
             </div>
             @if ($currentMembership && (! $isLeader || $team->members->count() === 1))
-                <form method="post" action="{{ route('teams.members.remove', [$team, $currentMembership]) }}" onsubmit="return confirm('{{ $team->members->count() === 1 ? 'Keluar akan membubarkan tim ini. Lanjutkan?' : 'Keluar dari tim kerja ini?' }}')">
+                <form method="post" action="{{ route('teams.members.remove', [$team, $currentMembership]) }}" data-vita-confirm="{{ $team->members->count() === 1 ? 'Keluar akan membubarkan tim ini. Lanjutkan?' : 'Keluar dari tim kerja ini?' }}" data-vita-confirm-title="Keluar dari Tim" data-vita-confirm-ok="Ya, Keluar">
                     @csrf
                     @method('DELETE')
                     <button class="btn btn-outline-danger btn-sm" type="submit">
@@ -230,7 +230,7 @@
                                             @method('PATCH')
                                             <button class="btn btn-sm btn-outline-secondary" type="submit">Jadikan Team Lead</button>
                                         </form>
-                                        <form method="post" action="{{ route('teams.members.remove', [$team, $member]) }}" onsubmit="return confirm('Keluarkan {{ $member->user->name }} dari tim?')">
+                                        <form method="post" action="{{ route('teams.members.remove', [$team, $member]) }}" data-vita-confirm="Keluarkan {{ $member->user->name }} dari tim?" data-vita-confirm-title="Keluarkan Anggota" data-vita-confirm-ok="Ya, Keluarkan">
                                             @csrf
                                             @method('DELETE')
                                             <button class="btn btn-sm btn-outline-danger" type="submit">Keluarkan</button>
@@ -274,7 +274,7 @@
                     </div>
 
                     @if ($isLeader)
-                        <form method="post" action="{{ route('teams.regenerate-code', $team) }}" onsubmit="return confirm('Ganti kode undangan tim? Kode lama tidak akan berlaku lagi.')">
+                        <form method="post" action="{{ route('teams.regenerate-code', $team) }}" data-vita-confirm="Ganti kode undangan tim? Kode lama tidak akan berlaku lagi." data-vita-confirm-title="Ganti Kode Undangan" data-vita-confirm-ok="Ya, Ganti">
                             @csrf
                             <button class="btn btn-outline-secondary w-100" type="submit">
                                 <i class="bi bi-arrow-repeat me-1"></i>Ganti kode

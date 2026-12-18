@@ -264,6 +264,31 @@
         </div>
         @include('partials.assistant')
     </div>
+    <div class="modal fade" id="vitaConfirmModal" tabindex="-1" aria-labelledby="vitaConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
+            <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+                <div class="modal-header border-0 px-4 pt-4 pb-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width: 42px; height: 42px; background: rgba(228, 35, 19, 0.1); color: #E42313;">
+                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                        </span>
+                        <div>
+                            <div class="section-eyebrow" style="font-size: 0.7rem;">Konfirmasi VITA</div>
+                            <h2 class="modal-title h6 fw-bold mt-1 mb-0" id="vitaConfirmTitle">Konfirmasi Tindakan</h2>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body px-4 py-2">
+                    <p class="small text-secondary mb-0" id="vitaConfirmMessage">Apakah kamu yakin ingin melanjutkan tindakan ini?</p>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4 pt-3 gap-2">
+                    <button type="button" class="btn btn-light border px-3" data-bs-dismiss="modal" id="vitaConfirmCancel">Batal</button>
+                    <button type="button" class="btn btn-primary px-3" id="vitaConfirmOk">Ya, Lanjutkan</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade burnout-shield-dialog" id="burnoutShieldModal" tabindex="-1" aria-labelledby="burnoutShieldModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
@@ -792,6 +817,79 @@
             document.getElementById('vita-notifications').append(alert);
             window.setTimeout(() => alert.remove(), 3000);
         }
+
+        window.vitaConfirm = ({ title = 'Konfirmasi Tindakan', message = 'Apakah kamu yakin?', confirmText = 'Ya, Lanjutkan' } = {}) => {
+            const modalEl = document.getElementById('vitaConfirmModal');
+            if (!modalEl || typeof bootstrap === 'undefined') {
+                return Promise.resolve(window.confirm(message));
+            }
+            const titleEl = document.getElementById('vitaConfirmTitle');
+            const messageEl = document.getElementById('vitaConfirmMessage');
+            const okBtn = document.getElementById('vitaConfirmOk');
+            if (titleEl) titleEl.textContent = title;
+            if (messageEl) messageEl.textContent = message;
+            if (okBtn) okBtn.textContent = confirmText;
+
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            return new Promise((resolve) => {
+                let settled = false;
+                const cleanup = () => {
+                    okBtn?.removeEventListener('click', onOk);
+                    modalEl.removeEventListener('hidden.bs.modal', onHide);
+                };
+                const onOk = () => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    modal.hide();
+                    resolve(true);
+                };
+                const onHide = () => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup();
+                    resolve(false);
+                };
+                okBtn?.addEventListener('click', onOk);
+                modalEl.addEventListener('hidden.bs.modal', onHide);
+                modal.show();
+            });
+        };
+
+        document.addEventListener('submit', async (event) => {
+            const form = event.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            const message = form.dataset.vitaConfirm;
+            if (!message) return;
+            if (form.dataset.vitaConfirmed === '1') {
+                delete form.dataset.vitaConfirmed;
+                return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const ok = await window.vitaConfirm({
+                title: form.dataset.vitaConfirmTitle || 'Konfirmasi Tindakan',
+                message,
+                confirmText: form.dataset.vitaConfirmOk || 'Ya, Lanjutkan',
+            });
+            if (ok) {
+                form.dataset.vitaConfirmed = '1';
+                form.requestSubmit();
+            }
+        }, true);
+
+        document.addEventListener('click', (event) => {
+            const trigger = event.target.closest('[data-task-schedule-trigger]');
+            if (!trigger) return;
+            const form = document.getElementById('scheduleWorkTaskForm');
+            const titleEl = document.getElementById('scheduleWorkTaskTitle');
+            const durationInput = document.getElementById('scheduleDurationMinutes');
+            if (form) form.action = trigger.dataset.action || '';
+            if (titleEl) titleEl.textContent = trigger.dataset.title || '-';
+            if (durationInput && trigger.dataset.duration) {
+                durationInput.value = trigger.dataset.duration;
+            }
+        });
 
         let vitaVoicePlayback = null;
 

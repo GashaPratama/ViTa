@@ -23,7 +23,7 @@
     <button class="btn btn-outline-secondary{{ $size }}" type="button" data-bs-toggle="modal" data-bs-target="#{{ $rescheduleModalId }}">
         <i class="bi bi-clock-history me-1"></i>Reschedule
     </button>
-    <form method="post" action="{{ route('schedules.cancel', $schedule) }}" data-schedule-action onsubmit="return confirm('Batalkan jadwal ini?')">
+    <form method="post" action="{{ route('schedules.cancel', $schedule) }}" data-schedule-action data-vita-confirm="Batalkan jadwal '{{ $schedule->title }}'?" data-vita-confirm-title="Batalkan Jadwal" data-vita-confirm-ok="Ya, Batalkan">
         @csrf
         @method('DELETE')
         <button class="btn btn-outline-danger{{ $size }}" type="submit"><i class="bi bi-x-circle me-1"></i>Batalkan</button>

@@ -45,46 +45,37 @@
     <section class="vita-card p-3 p-lg-4 mb-4" aria-labelledby="work-tasks-heading">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
             <div>
-                <h2 class="h5 fw-bold mb-1" id="work-tasks-heading">Daftar Tugas Kerja Digital</h2>
-                <p class="small text-secondary mb-0">Tugas pending dan terjadwal dikelola VITA; daftar ini hanya menampilkan tugas selesai.</p>
+                <div class="section-eyebrow">Menunggu Penjadwalan</div>
+                <div class="d-flex align-items-center gap-2 mt-1 mb-1">
+                    <h2 class="h5 fw-bold mb-0" id="work-tasks-heading">Jadwal Kerja Pending</h2>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-light border rounded-circle d-inline-flex align-items-center justify-content-center p-0"
+                        style="width: 24px; height: 24px;"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#pendingWorkInfoBox"
+                        aria-expanded="false"
+                        aria-controls="pendingWorkInfoBox"
+                        aria-label="Informasi tentang status pending"
+                        title="Apa itu status pending?"
+                    >
+                        <i class="bi bi-info text-secondary" style="font-size: 0.95rem;"></i>
+                    </button>
+                </div>
+                <p class="small text-secondary mb-0">Semua pembuatan tugas dan jadwal dikelola melalui VITA Assistant atau ViBOT.</p>
             </div>
-            <button class="btn btn-outline-primary" type="button" data-vita-prompt="Analisis tugas kerja pending, prioritas, deadline, durasi, kelelahan digital, jam makan, dan jadwal aktif saya. Gunakan draft_work_schedule untuk menyusun blok kerja sebagai draf yang menunggu persetujuan saya.">
+            <button class="btn btn-primary" type="button" data-vita-prompt="Analisis tugas kerja pending, prioritas, deadline, durasi, kelelahan digital, jam makan, dan jadwal aktif saya. Gunakan draft_work_schedule untuk menyusun blok kerja sebagai draf yang menunggu persetujuan saya.">
                 <i class="bi bi-stars me-2"></i>Susun Blok Kerja via VITA
             </button>
         </div>
-        <form class="row g-2 align-items-end mb-4" method="post" action="{{ route('work-tasks.store') }}">
-            @csrf
-            <div class="col-12 col-lg-6">
-                <label class="form-label small fw-semibold" for="task-title">Judul Proyek/Tugas</label>
-                <input class="form-control @error('title') is-invalid @enderror" id="task-title" name="title" value="{{ old('title') }}" maxlength="255" required>
-                @error('title') <div class="invalid-feedback">{{ $message }}</div> @enderror
+        <div class="collapse mb-3" id="pendingWorkInfoBox">
+            <div class="alert alert-light border small mb-0">
+                <div class="fw-semibold text-dark mb-1"><i class="bi bi-info-circle text-primary me-1"></i>Apa itu Jadwal Kerja Pending?</div>
+                <div class="text-secondary">
+                    Status <strong>Pending</strong> berarti tugas kerja sudah tercatat di VITA namun belum memiliki slot jam di jadwal aktif (termasuk tugas yang jadwal sebelumnya sudah terlewat). Klik <strong>Atur Jadwal</strong> atau perintahkan <strong>VITA Assistant</strong> untuk menjadwalkannya ke Pusat Persetujuan.
+                </div>
             </div>
-            <div class="col-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-hours">Durasi (jam)</label>
-                <input class="form-control @error('estimated_hours') is-invalid @enderror" id="task-hours" name="estimated_hours" type="number" min="0.1" max="999.9" step="0.1" value="{{ old('estimated_hours') }}" required>
-                @error('estimated_hours') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-priority">Prioritas</label>
-                <select class="form-select @error('priority') is-invalid @enderror" id="task-priority" name="priority" required>
-                    <option value="low" @selected(old('priority') === 'low')>Rendah</option>
-                    <option value="medium" @selected(old('priority', 'medium') === 'medium')>Sedang</option>
-                    <option value="high" @selected(old('priority') === 'high')>Tinggi</option>
-                </select>
-                @error('priority') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-deadline-date">Tanggal deadline</label>
-                <input class="form-control @error('deadline_date') is-invalid @enderror" id="task-deadline-date" name="deadline_date" type="date" value="{{ old('deadline_date', today()->toDateString()) }}">
-                @error('deadline_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-            <div class="col-12 col-sm-6 col-lg-3">
-                <label class="form-label small fw-semibold" for="task-deadline">Jam deadline</label>
-                <input class="form-control @error('deadline_time') is-invalid @enderror" id="task-deadline" name="deadline_time" type="time" value="{{ old('deadline_time') }}">
-                @error('deadline_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
-            </div>
-            <div class="col-12 col-lg-3"><button class="btn btn-primary w-100" type="submit">Tambah</button></div>
-        </form>
+        </div>
 
         <div class="d-grid gap-2">
             @forelse ($workTasks as $task)
@@ -100,15 +91,31 @@
                         <div class="small text-secondary">{{ number_format((float) $task->estimated_hours, 1, ',', '.') }} jam @if ($task->deadlineLabel()) · Deadline {{ $task->deadlineLabel() }} @endif</div>
                     </div>
                     <span class="badge rounded-pill {{ $task->priority === 'high' ? 'text-bg-danger' : ($task->priority === 'medium' ? 'text-bg-warning' : 'text-bg-secondary') }}">{{ ['high' => 'Tinggi', 'medium' => 'Sedang', 'low' => 'Rendah'][$task->priority] }}</span>
-                    @if ($task->status === 'scheduled') <span class="badge text-bg-light">Terjadwal</span> @endif
-                    <form method="post" action="{{ route('work-tasks.destroy', $task) }}" onsubmit="return confirm('Hapus tugas ini?')">
+                    @if ($task->status === 'scheduled')
+                        <span class="badge text-bg-light">Terjadwal</span>
+                    @elseif ($task->status === 'pending')
+                        <span class="badge text-bg-warning-subtle text-warning-emphasis">Menunggu jadwal</span>
+                        <button
+                            class="btn btn-sm btn-outline-primary"
+                            type="button"
+                            data-bs-toggle="modal"
+                            data-bs-target="#scheduleWorkTaskModal"
+                            data-task-schedule-trigger
+                            data-action="{{ route('work-tasks.schedule', $task) }}"
+                            data-title="{{ $task->title }}"
+                            data-duration="{{ min(180, max(15, (int) round((float) $task->estimated_hours * 60))) }}"
+                        >
+                            <i class="bi bi-calendar-plus me-1"></i>Atur Jadwal
+                        </button>
+                    @endif
+                    <form method="post" action="{{ route('work-tasks.destroy', $task) }}" data-vita-confirm="Hapus tugas '{{ $task->title }}'?" data-vita-confirm-title="Hapus Tugas" data-vita-confirm-ok="Ya, Hapus">
                         @csrf
                         @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Hapus {{ $task->title }}"><i class="bi bi-trash"></i></button>
                     </form>
                 </div>
             @empty
-                <p class="small text-secondary text-center py-3 mb-0">Belum ada tugas selesai. Tugas baru langsung masuk ke antrean VITA untuk dijadwalkan.</p>
+                <p class="small text-secondary text-center py-3 mb-0">Tidak ada jadwal kerja pending. Gunakan tombol di atas atau VITA Assistant untuk menyusun blok kerja baru.</p>
             @endforelse
         </div>
     </section>
@@ -161,5 +168,54 @@
         @endforelse
         {{ $workHistory->links('pagination::bootstrap-5') }}
     </section>
+
+    <div class="modal fade" id="scheduleWorkTaskModal" tabindex="-1" aria-labelledby="scheduleWorkTaskModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <form method="post" id="scheduleWorkTaskForm" action="">
+                    @csrf
+                    <div class="modal-header border-0 pb-1">
+                        <div>
+                            <div class="section-eyebrow">Atur Slot Kerja</div>
+                            <h3 class="h5 fw-bold mt-1 mb-0" id="scheduleWorkTaskModalLabel">Atur Jadwal Tugas</h3>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body pt-2">
+                        <div class="p-3 rounded-3 bg-body-tertiary mb-3">
+                            <div class="small text-secondary">Tugas yang dijadwalkan</div>
+                            <div class="fw-semibold" id="scheduleWorkTaskTitle">-</div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label fw-semibold" for="scheduleDayOfWeek">Hari</label>
+                                <select class="form-select" id="scheduleDayOfWeek" name="day_of_week" required>
+                                    @php $defaultDay = now(config('app.timezone'))->format('l'); @endphp
+                                    @foreach ($weekdays as $dayKey => $dayLabel)
+                                        <option value="{{ $dayKey }}" @selected($dayKey === $defaultDay)>{{ $dayLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label class="form-label fw-semibold" for="scheduleStartTime">Jam Mulai</label>
+                                <input class="form-control" type="time" id="scheduleStartTime" name="start_time" value="{{ now(config('app.timezone'))->addHour()->format('H:00') }}" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold" for="scheduleDurationMinutes">Durasi (menit)</label>
+                                <input class="form-control" type="number" id="scheduleDurationMinutes" name="duration_minutes" min="15" max="180" step="15" value="60" required>
+                                <div class="form-text">Jadwal akan langsung aktif di Jadwal Blok Kerja Aktif (tanpa perlu Pusat Persetujuan).</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check2-circle me-1"></i>Simpan &amp; Aktifkan Jadwal
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection
 

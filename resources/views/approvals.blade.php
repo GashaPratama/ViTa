@@ -146,7 +146,7 @@
                                     @endforeach
                                     <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle me-2"></i>Setujui &amp; Terapkan Semua ({{ $group['days_count'] }} Hari)</button>
                                 </form>
-                                <form method="post" action="{{ route('approvals.batch-reject') }}" data-approval-form onsubmit="return confirm('Tolak seluruh rangkaian ini?')">
+                                <form method="post" action="{{ route('approvals.batch-reject') }}" data-approval-form data-vita-confirm="Tolak seluruh rangkaian jadwal ini?" data-vita-confirm-title="Tolak Rangkaian" data-vita-confirm-ok="Ya, Tolak">
                                     @csrf
                                     @foreach ($group['item_ids'] as $itemId)
                                         <input type="hidden" name="ids[]" value="{{ $itemId }}">
@@ -164,7 +164,7 @@
                                 <button class="btn btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#editGym{{ $recommendation->id }}">
                                     <i class="bi bi-pencil-square me-2"></i>{{ $recommendation->activity_category === 'gym' ? 'Edit Detail' : 'Edit Hari/Jam' }}
                                 </button>
-                                <form method="post" action="{{ route('gym-approvals.reject', $recommendation) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi aktivitas ini?')">
+                                <form method="post" action="{{ route('gym-approvals.reject', $recommendation) }}" data-approval-form data-vita-confirm="Tolak rekomendasi aktivitas ini?" data-vita-confirm-title="Tolak Rekomendasi" data-vita-confirm-ok="Ya, Tolak">
                                     @csrf
                                     <button class="btn btn-outline-danger" type="submit"><i class="bi bi-x-circle me-2"></i>Tolak</button>
                                 </form>
@@ -185,7 +185,7 @@
                                                     @csrf
                                                     <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Setujui</button>
                                                 </form>
-                                                <form method="post" action="{{ route('gym-approvals.reject', $item) }}" data-approval-form onsubmit="return confirm('Tolak rekomendasi hari ini?')">
+                                                <form method="post" action="{{ route('gym-approvals.reject', $item) }}" data-approval-form data-vita-confirm="Tolak rekomendasi hari ini?" data-vita-confirm-title="Tolak Rekomendasi" data-vita-confirm-ok="Ya, Tolak">
                                                     @csrf
                                                     <button class="btn btn-sm btn-outline-danger" type="submit">Tolak</button>
                                                 </form>

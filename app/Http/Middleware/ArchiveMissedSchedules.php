@@ -23,6 +23,7 @@ class ArchiveMissedSchedules
         DB::transaction(function () use ($user, $now): void {
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $schedules = $user->activeSchedules()
+                ->with('gymRecommendation')
                 ->whereIn('category', ['gym', 'deep_work', 'leisure'])
                 ->unfinished()
                 ->lockForUpdate()
@@ -34,6 +35,13 @@ class ArchiveMissedSchedules
                     $schedule->update(['missed_at' => $occurrence]);
                 }
             }
+
+            $user->workTasks()
+                ->where('status', 'scheduled')
+                ->whereDoesntHave('recommendations.activeSchedule', function ($query): void {
+                    $query->where('category', 'deep_work')->unfinished();
+                })
+                ->update(['status' => 'pending']);
         });
 
         return $next($request);

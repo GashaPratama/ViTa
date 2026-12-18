@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\WorkTask;
+use App\Services\VitaAgentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -47,5 +48,29 @@ class WorkTaskController extends Controller
         $request->user()->workTasks()->findOrFail($workTask->id)->delete();
 
         return back()->with('status', 'Tugas kerja berhasil dihapus.');
+    }
+
+    public function schedule(Request $request, WorkTask $workTask, VitaAgentService $agent): RedirectResponse
+    {
+        $task = $request->user()->workTasks()->findOrFail($workTask->id);
+
+        if ($task->status === 'completed') {
+            return back()->with('warning', 'Tugas yang sudah selesai tidak perlu dijadwalkan lagi.');
+        }
+
+        $validated = $request->validate([
+            'day_of_week' => ['required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+            'start_time' => ['required', 'date_format:H:i'],
+            'duration_minutes' => ['required', 'integer', 'between:15,180'],
+            'force_override' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $agent->scheduleWorkTaskDirectly($request->user(), $task, $validated);
+        } catch (ValidationException $exception) {
+            return back()->withErrors($exception->errors())->withInput();
+        }
+
+        return back()->with('status', 'Jadwal untuk "'.$task->title.'" berhasil dijadwalkan dan langsung aktif.');
     }
 }

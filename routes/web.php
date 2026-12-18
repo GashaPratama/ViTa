@@ -67,6 +67,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/approvals/batch-reject', [GymApprovalController::class, 'batchReject'])
         ->name('approvals.batch-reject');
     Route::post('/work-tasks', [WorkTaskController::class, 'store'])->name('work-tasks.store');
+    Route::post('/work-tasks/{workTask}/schedule', [WorkTaskController::class, 'schedule'])->name('work-tasks.schedule');
     Route::patch('/work-tasks/{workTask}/toggle', [WorkTaskController::class, 'toggle'])->name('work-tasks.toggle');
     Route::delete('/work-tasks/{workTask}', [WorkTaskController::class, 'destroy'])->name('work-tasks.destroy');
     Route::get('/health-profile', [HealthProfileController::class, 'edit'])->name('profile.edit');

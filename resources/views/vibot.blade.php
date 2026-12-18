@@ -645,7 +645,7 @@
             document.querySelectorAll('[data-vibot-delete-form]').forEach((deleteForm) => {
                 deleteForm.addEventListener('submit', async (event) => {
                     event.preventDefault();
-                    if (!window.confirm('Hapus riwayat percakapan ini?')) return;
+                    if (!(await window.vitaConfirm({ title: 'Hapus Percakapan', message: 'Hapus riwayat percakapan ini?', confirmText: 'Ya, Hapus' }))) return;
                     try {
                         const response = await fetch(deleteForm.action, {
                             method: 'POST',

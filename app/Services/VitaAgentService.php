@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActiveSchedule;
 use App\Models\AgentLog;
 use App\Models\GymRecommendation;
 use App\Models\HealthProfile;
@@ -209,6 +210,81 @@ class VitaAgentService
         }
 
         return true;
+    }
+
+    /**
+     * Directly schedule an existing WorkTask into ActiveSchedule (without Pusat Persetujuan).
+     *
+     * @param  array{day_of_week: string, start_time: string, duration_minutes: int}  $input
+     */
+    public function scheduleWorkTaskDirectly(User $user, WorkTask $task, array $input): ActiveSchedule
+    {
+        return DB::transaction(function () use ($user, $task, $input): ActiveSchedule {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+            $this->assertAvailableScheduleSlot(
+                $user,
+                $input['day_of_week'],
+                $input['start_time'],
+                (int) $input['duration_minutes'],
+                category: 'deep_work',
+                forceOverride: true,
+            );
+
+            $recommendation = $user->gymRecommendations()->create([
+                'work_task_id' => $task->id,
+                'activity_category' => 'deep_work',
+                'workout_type' => $task->title,
+                'day_of_week' => $input['day_of_week'],
+                'start_time' => $input['start_time'],
+                'duration_minutes' => (int) $input['duration_minutes'],
+                'ai_reasoning' => 'Dijadwalkan langsung oleh pengguna dari Jadwal Kerja Pending.',
+                'status' => 'approved',
+                'reviewed_at' => now(),
+            ]);
+
+            $active = $recommendation->activeSchedule()->create([
+                'user_id' => $user->id,
+                'title' => $task->title,
+                'day_of_week' => $input['day_of_week'],
+                'start_time' => $input['start_time'],
+                'duration_minutes' => (int) $input['duration_minutes'],
+                'category' => 'deep_work',
+                'is_completed' => false,
+                'completed_at' => null,
+                'scheduled_at' => WeeklySchedule::nextOccurrence($input['day_of_week'], $input['start_time']),
+            ]);
+
+            $user->workTasks()->whereKey($task->id)->update(['status' => 'scheduled']);
+            Cache::forget('vita:agent-context:'.$user->getKey());
+
+            return $active;
+        });
+    }
+
+    /**
+     * Create a pending deep-work schedule draft for an existing WorkTask.
+     *
+     * @param  array{day_of_week: string, start_time: string, duration_minutes: int, force_override?: bool}  $input
+     * @return array<string, mixed>
+     */
+    public function draftWorkScheduleForTask(User $user, WorkTask $task, array $input): array
+    {
+        $arguments = [
+            'work_task_id' => $task->id,
+            'priority' => $task->priority ?: 'medium',
+            'days' => [$input['day_of_week']],
+            'start_time' => $input['start_time'],
+            'duration_minutes' => (int) $input['duration_minutes'],
+            'ai_reasoning' => 'Dijadwalkan langsung dari Daftar Tugas Kerja untuk tugas "'.$task->title.'".',
+            'force_override' => (bool) ($input['force_override'] ?? false),
+        ];
+
+        $statements = ! empty($input['force_override']) ? ['tetap buat'] : [];
+        $result = $this->draftSchedule($user, $arguments, 'deep_work', $statements);
+        Cache::forget('vita:agent-context:'.$user->getKey());
+
+        return $result;
     }
 
     /**
@@ -1832,6 +1908,15 @@ class VitaAgentService
         if ($category === 'deep_work') {
             $arguments['duration_minutes'] ??= 90;
             $arguments['priority'] ??= 'high';
+            if (empty($arguments['work_task_id']) && ! empty($arguments['title']) && is_string($arguments['title'])) {
+                $matchedTask = $user->workTasks()
+                    ->where('status', 'pending')
+                    ->whereRaw('LOWER(title) = ?', [mb_strtolower(trim($arguments['title']))])
+                    ->first();
+                if ($matchedTask !== null) {
+                    $arguments['work_task_id'] = $matchedTask->id;
+                }
+            }
         } elseif ($category === 'leisure') {
             $arguments['duration_minutes'] ??= 60;
         }

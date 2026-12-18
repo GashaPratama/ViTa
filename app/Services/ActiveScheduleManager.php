@@ -14,7 +14,7 @@ class ActiveScheduleManager
     {
         return DB::transaction(function () use ($user, $schedule, $healthNote): ActiveSchedule {
             $this->lockUser($user);
-            $current = $user->activeSchedules()->lockForUpdate()->findOrFail($schedule->getKey());
+            $current = $user->activeSchedules()->with('gymRecommendation')->lockForUpdate()->findOrFail($schedule->getKey());
             if ($current->is_completed || $current->completed_at !== null) {
                 throw ValidationException::withMessages(['schedule' => 'Jadwal ini sudah selesai dan tersimpan di riwayat.']);
             }
@@ -30,6 +30,20 @@ class ActiveScheduleManager
                 'completed_at' => now(),
                 'health_note' => $healthNote,
             ]);
+
+            $workTaskId = $current->category === 'deep_work'
+                ? $current->gymRecommendation?->work_task_id
+                : null;
+            if ($workTaskId !== null) {
+                $stillScheduled = $user->activeSchedules()
+                    ->where('category', 'deep_work')
+                    ->whereHas('gymRecommendation', fn ($query) => $query->where('work_task_id', $workTaskId))
+                    ->unfinished()
+                    ->exists();
+                if (! $stillScheduled) {
+                    $user->workTasks()->whereKey($workTaskId)->update(['status' => 'completed']);
+                }
+            }
 
             return $current;
         });
