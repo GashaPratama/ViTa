@@ -126,7 +126,7 @@ class VitaAgentService
         }
 
         return preg_match(
-            '/\b(jadwal|tugas|kerja|deadline|fokus|makan|sarapan|siang|malam|menu|budget|anggaran|olahraga|gym|lari|jalan|santai|ngopi|nongkrong|profil|kebiasaan|ubah|ganti|atur|buat|tambah|hapus|batal|geser|undur|maju|reschedule|selesai|setujui|acc|approve|persetujuan|terima|tidur|bangun|layar|berat|tinggi|umur|kalori|fatigue|lelah|burnout|skor|jam|pukul|besok|lusa|hari|senin|selasa|rabu|kamis|jumat|sabtu|minggu|target|ngemil|mie|martabak|gorengan)\b/iu',
+            '/\b(jadwal|tugas|kerja|deadline|fokus|makan|sarapan|siang|malam|menu|budget|anggaran|olahraga|gym|lari|jalan|santai|ngopi|nongkrong|profil|kebiasaan|ubah|ganti|atur|buat|tambah|hapus|batal|geser|undur|maju|reschedule|selesai|setujui|acc|approve|persetujuan|terima|tidur|bangun|layar|berat|tinggi|umur|kalori|fatigue|lelah|burnout|skor|jam|pukul|besok|lusa|hari|senin|selasa|rabu|kamis|jumat|sabtu|minggu|target|ngemil|mie|martabak|gorengan|file|foto|gambar|pdf|dokumen|upload|unggah|kirim|lampir|analisis|baca|scan|ekstrak)\b/iu',
             $prompt,
         ) === 1;
     }
@@ -263,6 +263,7 @@ class VitaAgentService
         $toolCallsForLog = [];
         $pendingSportRecommendationId = null;
         $burnoutShieldPrompt = null;
+        $fileUploadPrompt = null;
         $history = array_slice($history, -6);
         $sleepInfo = $this->sleepScheduleAwareness($user);
         $bedtimeCacheKey = 'vita:bedtime_greeted:'.$user->getKey();
@@ -295,6 +296,7 @@ class VitaAgentService
                 'active_schedule_updated' => false,
                 'profile_updated' => false,
                 'burnout_shield_prompt' => null,
+                'file_upload_prompt' => null,
             ];
         }
         $history = $isPureGreeting ? [] : $history;
@@ -399,6 +401,7 @@ class VitaAgentService
                         'active_schedule_updated' => $activeScheduleUpdated,
                         'profile_updated' => $profileUpdated,
                         'burnout_shield_prompt' => $burnoutShieldPrompt,
+                        'file_upload_prompt' => $fileUploadPrompt,
                     ];
                 }
 
@@ -447,6 +450,9 @@ class VitaAgentService
                             && ($toolResult['status'] ?? null) === 'updated');
                         if (($toolResult['status'] ?? null) === 'burnout_shield_warning') {
                             $burnoutShieldPrompt = $toolResult['burnout_shield_prompt'] ?? null;
+                        }
+                        if (($toolResult['status'] ?? null) === 'awaiting_file') {
+                            $fileUploadPrompt = $toolResult;
                         }
                         $requiresRefresh = $requiresRefresh || (! array_key_exists('error', $toolResult)
                             && ! in_array($toolResult['status'] ?? null, ['conflict', 'burnout_shield_warning'], true)
@@ -520,7 +526,7 @@ class VitaAgentService
     public function realtimeSessionConfig(User $user): array
     {
         $instructions = $this->buildSystemPrompt($user, 'voice', 'voice', false, true)
-            .' Untuk sesi suara langsung (Realtime Voice), berbicaralah dalam Bahasa Indonesia sehari-hari yang natural, ramah, dan responsif ala asisten pribadi cerdas. Jawab singkat dan tidak terlalu panjang, lafalkan nominal uang secara natural, dan saat mengucapkan jam dalam suara SELALU sebutkan jam dengan kata-kata Bahasa Indonesia yang jelas dan utuh (misalnya "jam delapan pagi", "jam tujuh lewat tiga puluh pagi", "jam dua siang", "jam delapan malam") — jangan menyingkat atau membaca "08:00" secara ambigu.';
+            .' Untuk sesi suara langsung (Realtime Voice), berbicaralah dalam Bahasa Indonesia sehari-hari yang natural, ramah, dan responsif ala asisten pribadi cerdas. Jawab singkat dan tidak terlalu panjang, lafalkan nominal uang secara natural, dan saat mengucapkan jam dalam suara SELALU sebutkan jam dengan kata-kata Bahasa Indonesia yang jelas dan utuh (misalnya "jam delapan pagi", "jam tujuh lewat tiga puluh pagi", "jam dua siang", "jam delapan malam") — jangan menyingkat atau membaca "08:00" secara ambigu. ATURAN WAJIB FILE/FOTO: Jika pengguna menyebut ingin menganalisis, membaca, mengunggah, atau mengirim file, PDF, foto, atau gambar (misalnya "bantu analisis pdf ini", "baca foto ini"), WAJIB panggil tool request_file_upload SEKARANG JUGA sebelum menjawab secara lisan.';
 
         $tools = array_values(array_map(
             fn (array $definition): array => [
@@ -614,6 +620,9 @@ class VitaAgentService
             ], true)),
             'burnout_shield_prompt' => ($toolResult['status'] ?? null) === 'burnout_shield_warning'
                 ? ($toolResult['burnout_shield_prompt'] ?? null)
+                : null,
+            'file_upload_prompt' => ($toolResult['status'] ?? null) === 'awaiting_file'
+                ? $toolResult
                 : null,
             'late_dinner_warning' => (bool) ($toolResult['late_dinner_warning'] ?? false),
         ];
@@ -866,6 +875,7 @@ class VitaAgentService
         $systemPrompt .= ' Klasifikasi 3 kategori jadwal dengan ketat: (1) "work" (tool draft_work_schedule): tugas, coding, kuliah, rapat, belajar, proyek; (2) "sport" (tool draft_gym_schedule): gym, lari, olahraga, peregangan, workout; (3) "leisure" (tool draft_leisure_schedule): ngopi, nongkrong, makan santai, jalan-jalan, istirahat, me-time, hobi. Jika pengguna meminta jadwal atau pengingat aktivitas santai (contoh: "ingetin besok ngopi di Soeharto jam 8 pagi"), JANGAN PERNAH bertanya bingung antara draf gym atau draf kerja—langsung panggil get_all_user_schedules lalu draft_leisure_schedule ke Pusat Persetujuan dan konfirmasi singkat dalam 1 kalimat natural (contoh: "Siap, draf jadwal santai ngopi besok jam 08:00 di Soeharto sudah masuk ke Pusat Persetujuan.").';
         $systemPrompt .= ' Aktifkan Burnout Shield untuk draft_work_schedule: cek hari kerja, jam layar profil, dan fatigue_score terbaru. Jika tool mengembalikan status burnout_shield_warning, jelaskan peringatannya dengan empatik dan tegas, tawarkan pindah ke hari/jam kerja aktif terdekat, lalu tanyakan apakah pengguna tetap ingin memaksakan jadwal karena mendesak. Hanya setelah konfirmasi eksplisit panggil ulang dengan force_override=true; alat juga akan menambahkan jeda pemulihan 15 menit setelah kerja.';
         $systemPrompt .= ' Ketika tool mengembalikan burnout_shield_prompt, balasan AI harus hanya satu kalimat pengantar: jadwal perlu dikonfirmasi melalui jendela peringatan Burnout Shield. Jangan mengulang seluruh detail karena popup akan menampilkannya.';
+        $systemPrompt .= ' Jika pengguna meminta menganalisis, membaca, atau mengunggah file, PDF, atau foto (misalnya "bantu analisis pdf ini", "baca foto jadwal ini", "upload file"), WAJIB panggil tool request_file_upload terlebih dahulu dengan file_type ("pdf", "image", atau "any") dan purpose yang sesuai, lalu minta pengguna secara singkat meletakkan file atau fotonya di kotak unggah yang muncul.';
         $systemPrompt .= $isPureGreeting
             ? ' Pesan saat ini adalah sapaan murni. Jawab dengan sapaan singkat yang ramah tanpa menyebut topik atau draf sebelumnya.'
             : ' Pesan saat ini bukan sapaan murni: jangan awali jawaban dengan template sapaan "Halo [Nama], ada yang bisa aku bantu hari ini?". WAJIB periksa riwayat percakapan sebelum meminta klarifikasi kepada pengguna. Jika pengguna menggunakan kata rujukan atau jawaban lanjutan (seperti "majukan ke 19:30", "geser ke besok", "iya", "siang", "ganti saja"), langsung kaitkan dengan topik, jadwal, atau pengaturan profil yang terakhir dibahas (misalnya jam makan malam). JANGAN bertanya balik "jadwal apa?" jika jawabannya sudah jelas ada di riwayat pesan sebelumnya. Jika pesan terakhir asisten berupa pertanyaan atau menawarkan pilihan (misalnya waktu makan pagi/siang/sore/malam, ya/tidak, atau pemilihan jadwal), maka jawaban singkat pengguna seperti "pagi", "siang", "sore", "malam", "iya", "tidak", atau "pertama" WAJIB diperlakukan sebagai jawaban atas pertanyaan tersebut — JANGAN dibalas dengan sapaan ulang. Jika pengguna membatalkan aksi atau draf sebelumnya, misalnya "ga deh" atau "batal", konfirmasikan pembatalan secara singkat dalam satu kalimat santai tanpa mengulang sapaan. Jangan menghapus atau membatalkan data yang sudah tersimpan kecuali diminta secara spesifik. Jika pengguna bereaksi terhadap jawaban sebelumnya, misalnya "ga lucu" atau "ganti menu", tanggapi sesuai konteks dan langsung berikan alternatif yang lebih baik dalam satu atau dua kalimat singkat.';
@@ -1419,6 +1429,29 @@ class VitaAgentService
                     ],
                 ],
             ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'request_file_upload',
+                    'description' => 'Buka kotak unggah (dropzone) file atau foto di dalam modal VITA Assistant saat pengguna ingin menganalisis, membaca, atau mengunggah PDF, gambar/foto, atau dokumen.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'file_type' => [
+                                'type' => 'string',
+                                'enum' => ['pdf', 'image', 'any'],
+                                'description' => 'Jenis file yang diminta pengguna.',
+                            ],
+                            'purpose' => [
+                                'type' => ['string', 'null'],
+                                'description' => 'Tujuan singkat pengguna, misal "analisis jadwal UAS" atau "baca dokumen".',
+                            ],
+                        ],
+                        'required' => [],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -1446,8 +1479,29 @@ class VitaAgentService
             'reject_pending_schedules' => $this->rejectPendingSchedulesTool($user, $arguments),
             'delete_pending_work_tasks' => $this->deletePendingWorkTasksTool($user, $arguments),
             'update_user_health_profile' => $this->updateUserHealthProfile($user, $arguments),
+            'request_file_upload' => $this->requestFileUploadTool($arguments),
             default => ['error' => 'Tool tidak tersedia.'],
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    private function requestFileUploadTool(array $arguments): array
+    {
+        $validated = Validator::make($arguments, [
+            'file_type' => ['nullable', 'in:pdf,image,any'],
+            'purpose' => ['nullable', 'string', 'max:300'],
+        ])->validate();
+
+        return [
+            'status' => 'awaiting_file',
+            'open_file_dropzone' => true,
+            'file_type' => $validated['file_type'] ?? 'any',
+            'purpose' => $validated['purpose'] ?? null,
+            'message' => 'Kotak unggah file sudah dibuka di dalam modal VITA Assistant. Silakan lepas file atau foto di kotak tersebut.',
+        ];
     }
 
     /**

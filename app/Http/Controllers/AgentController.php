@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -577,5 +578,61 @@ class AgentController extends Controller
         );
 
         return response()->json($payload)->header('Cache-Control', 'no-store');
+    }
+
+    public function analyzeFile(Request $request, VitaAgentService $agent): JsonResponse
+    {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,txt,csv,ics'],
+            'purpose' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $file = $request->file('file');
+        $ext = strtolower($file->getClientOriginalExtension());
+        $storedPath = Storage::disk('public')->putFile('vita-voice-uploads', $file);
+        $attachment = [
+            'name' => $file->getClientOriginalName(),
+            'mime' => $file->getMimeType() ?: 'application/octet-stream',
+            'extension' => $ext,
+            'size' => (int) $file->getSize(),
+            'storage_path' => $storedPath,
+            'url' => Storage::disk('public')->url($storedPath),
+            'is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
+        ];
+
+        $purpose = trim((string) ($validated['purpose'] ?? ''));
+        $prompt = $purpose !== ''
+            ? "Tujuan pengguna: {$purpose}. Analisis file/foto terlampir dengan cermat. Jika berisi daftar jadwal, ekstrak semua item (non-olahraga ke Aktivitas Harian, olahraga ke Jadwal Olahraga; biarkan jam/durasi null jika tidak tertera). Berikan ringkasan singkat 2–3 kalimat yang siap dibacakan."
+            : 'Analisis file atau foto terlampir dengan cermat. Jika berisi daftar jadwal, ekstrak semua item (non-olahraga ke Aktivitas Harian, olahraga ke Jadwal Olahraga; biarkan jam/durasi null jika tidak tertera). Berikan ringkasan singkat 2–3 kalimat yang siap dibacakan.';
+
+        try {
+            $result = $agent->interact(
+                $request->user(),
+                $prompt,
+                'voice',
+                [],
+                'chat_page',
+                [$attachment],
+            );
+        } catch (VitaAgentException $exception) {
+            Storage::disk('public')->delete($storedPath);
+
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+            ], 502);
+        }
+
+        Storage::disk('public')->delete($storedPath);
+
+        return response()->json([
+            'success' => true,
+            'file_name' => $attachment['name'],
+            'summary' => $result['response'],
+            'tools_called' => $result['tools_called'],
+            'refresh' => $result['refresh'],
+            'profile_updated' => $result['profile_updated'] ?? false,
+            'burnout_shield_prompt' => $result['burnout_shield_prompt'] ?? null,
+        ]);
     }
 }

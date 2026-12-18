@@ -163,6 +163,36 @@
                 @media (prefers-reduced-motion: reduce) {
                     .vita-ring-1, .vita-ring-2, .vita-ring-3, .vita-core-glow, .vita-core-radar, .vita-wave-bar { animation: none !important; }
                 }
+                .vita-voice-dropzone {
+                    position: relative;
+                    border: 2px dashed #e42313;
+                    border-radius: 14px;
+                    background: linear-gradient(135deg, #fff 0%, #fff5f4 100%);
+                    padding: 16px 14px;
+                    text-align: center;
+                    transition: background-color .16s ease, transform .16s ease;
+                }
+                .vita-voice-dropzone.is-dragover {
+                    background: #fee2e2;
+                    transform: scale(1.01);
+                }
+                .vita-voice-dropzone[hidden] { display: none !important; }
+                .vita-voice-dropzone-close {
+                    position: absolute;
+                    top: 8px;
+                    right: 8px;
+                    width: 24px;
+                    height: 24px;
+                    border: 0;
+                    border-radius: 50%;
+                    background: #f1f5f9;
+                    color: #475569;
+                    display: grid;
+                    place-items: center;
+                    font-size: 0.9rem;
+                    line-height: 1;
+                }
+                .vita-voice-dropzone-close:hover { background: #e42313; color: #fff; }
             </style>
             <div class="vita-core-stage" id="vitaCore" data-vita-state="idle">
                 <div class="vita-core-orb">
@@ -182,6 +212,22 @@
                 </div>
                 <div class="vita-core-caption" id="vita-core-caption">VITA siap ngobrol</div>
                 <div class="vita-core-subcaption" id="vita-core-subcaption">Tekan tombol di bawah untuk mulai bicara.</div>
+            </div>
+            <div class="vita-voice-dropzone" id="vitaVoiceDropzone" hidden>
+                <button type="button" class="vita-voice-dropzone-close" id="vitaVoiceDropzoneClose" aria-label="Tutup kotak unggah">&times;</button>
+                <input type="file" id="vitaVoiceFileInput" class="d-none" accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.ics,image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv,text/calendar">
+                <div id="vitaVoiceDropzoneIdle">
+                    <i class="bi bi-cloud-arrow-up fs-3 text-danger d-block mb-1" aria-hidden="true"></i>
+                    <div class="fw-bold small text-dark">Lepaskan file atau foto di sini</div>
+                    <div class="text-secondary mb-2" style="font-size: 0.72rem;" id="vitaVoiceDropzoneHint">JPG, PNG, WEBP, PDF, TXT, CSV, ICS · Maks. 5 MB</div>
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3" id="vitaVoiceBrowseBtn">
+                        <i class="bi bi-folder2-open me-1"></i>Pilih File
+                    </button>
+                </div>
+                <div id="vitaVoiceDropzoneLoading" hidden>
+                    <div class="spinner-border spinner-border-sm text-danger mb-2" role="status" aria-hidden="true"></div>
+                    <div class="fw-semibold small text-danger">VITA sedang menganalisis file...</div>
+                </div>
             </div>
             @php
                 $assistantProfile = auth()->user()?->healthProfile;
@@ -493,6 +539,9 @@
                     }
                     if (result.burnout_shield_prompt) {
                         window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    }
+                    if (result.file_upload_prompt?.open_file_dropzone) {
+                        openVitaVoiceDropzone(result.file_upload_prompt);
                     }
                     speakVitaResponse(cleanReply, result.audio_base64);
                 } catch (error) {
@@ -1021,6 +1070,9 @@
                         }
                         window.showVitaBurnoutShield?.(payload.burnout_shield_prompt);
                     }
+                    if (payload?.file_upload_prompt?.open_file_dropzone) {
+                        openVitaVoiceDropzone(payload.file_upload_prompt);
+                    }
                     if (payload?.profile_updated || payload?.schedule_updated || payload?.refresh) {
                         refreshDynamicContainers().catch((error) => {
                             console.error('Pembaruan tampilan VITA Live gagal.', error);
@@ -1166,6 +1218,9 @@
                             }
                             realtimeUserStatements.push(String(msg.transcript));
                             realtimeUserStatements = realtimeUserStatements.slice(-10);
+                            if (voiceDropzone?.hidden && /(file|pdf|foto|photo|poto|gambar|screenshot|dokumen|berkas|lampiran|\b(upload|unggah)\b)/i.test(String(msg.transcript))) {
+                                openVitaVoiceDropzone({ purpose: String(msg.transcript) });
+                            }
                         } else if (msg.type === 'response.created') {
                             if (micResumeTimer !== null) {
                                 window.clearTimeout(micResumeTimer);
@@ -1186,6 +1241,9 @@
                             if (finalText) {
                                 answer.textContent = finalText;
                                 setCompactCore(finalText.length > 90);
+                                if (voiceDropzone?.hidden && /(kotak\s+unggah|dropzone|unggah\s+(file|foto|gambar|pdf|dokumen)|letakkan\s+(file|foto|gambar|pdf|dokumen)|masukkan\s+(file|foto|gambar|pdf|dokumen))/i.test(finalText)) {
+                                    openVitaVoiceDropzone();
+                                }
                             }
                         } else if (msg.type === 'output_audio_buffer.started' || msg.type === 'response.audio.started' || msg.type === 'response.output_audio.delta') {
                             responseHadAudio = true;
@@ -1255,6 +1313,142 @@
                     setVoiceStatus('VITA Live tidak tersedia. Gunakan input teks.');
                     answer.textContent = errorMessage;
                 }
+            }
+
+            const voiceDropzone = document.getElementById('vitaVoiceDropzone');
+            const voiceDropzoneIdle = document.getElementById('vitaVoiceDropzoneIdle');
+            const voiceDropzoneLoading = document.getElementById('vitaVoiceDropzoneLoading');
+            const voiceDropzoneClose = document.getElementById('vitaVoiceDropzoneClose');
+            const voiceFileInput = document.getElementById('vitaVoiceFileInput');
+            const voiceBrowseBtn = document.getElementById('vitaVoiceBrowseBtn');
+            const voiceDropzoneHint = document.getElementById('vitaVoiceDropzoneHint');
+            let pendingUploadPurpose = '';
+            let analyzingVoiceFile = false;
+
+            function openVitaVoiceDropzone(promptData = {}) {
+                if (!voiceDropzone) return;
+                pendingUploadPurpose = promptData?.purpose || '';
+                if (voiceDropzoneHint) {
+                    voiceDropzoneHint.textContent = pendingUploadPurpose
+                        ? `${pendingUploadPurpose} · Maks. 5 MB`
+                        : 'JPG, PNG, WEBP, PDF, TXT, CSV, ICS · Maks. 5 MB';
+                }
+                voiceDropzoneIdle.hidden = false;
+                voiceDropzoneLoading.hidden = true;
+                voiceDropzone.hidden = false;
+            }
+
+            function closeVitaVoiceDropzone() {
+                if (!voiceDropzone || analyzingVoiceFile) return;
+                voiceDropzone.hidden = true;
+                voiceDropzone.classList.remove('is-dragover');
+                pendingUploadPurpose = '';
+            }
+
+            async function uploadAndAnalyzeVitaFile(file) {
+                if (!file || analyzingVoiceFile) return;
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                if (!['jpg', 'jpeg', 'png', 'webp', 'pdf', 'txt', 'csv', 'ics'].includes(ext)) {
+                    showVitaNotification('Format file tidak didukung. Gunakan JPG, PNG, WEBP, PDF, TXT, CSV, atau ICS.', true);
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    showVitaNotification('Ukuran file maksimal 5 MB.', true);
+                    return;
+                }
+
+                analyzingVoiceFile = true;
+                voiceDropzoneIdle.hidden = true;
+                voiceDropzoneLoading.hidden = false;
+                syncVitaCoreState('thinking');
+                setVoiceStatus('VITA sedang menganalisis file...');
+
+                try {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    if (pendingUploadPurpose) formData.append('purpose', pendingUploadPurpose);
+
+                    const response = await fetch(@json(route('vita.analyze-file')), {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': token,
+                        },
+                        body: formData,
+                    });
+                    const result = await response.json();
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || 'File belum dapat dianalisis.');
+                    }
+
+                    analyzingVoiceFile = false;
+                    closeVitaVoiceDropzone();
+                    answer.textContent = result.summary || 'Analisis file selesai.';
+
+                    if (result.burnout_shield_prompt) {
+                        window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
+                    }
+                    if (result.refresh || result.profile_updated) {
+                        refreshDynamicContainers().catch((error) => {
+                            console.error('Pembaruan tampilan gagal.', error);
+                        });
+                    }
+
+                    if (realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({
+                            type: 'conversation.item.create',
+                            item: {
+                                type: 'message',
+                                role: 'user',
+                                content: [{
+                                    type: 'input_text',
+                                    text: `[Hasil analisis file "${file.name}"]: ${result.summary}. Bacakan ringkasan hasil ini langsung kepada pengguna secara singkat dalam 1–2 kalimat natural tanpa memanggil request_file_upload lagi.`,
+                                }],
+                            },
+                        }));
+                        realtimeDataChannel.send(JSON.stringify({ type: 'response.create' }));
+                    } else {
+                        speakVitaResponse(result.summary || 'Analisis file selesai.');
+                    }
+                } catch (error) {
+                    analyzingVoiceFile = false;
+                    voiceDropzoneIdle.hidden = false;
+                    voiceDropzoneLoading.hidden = true;
+                    syncVitaCoreState(realtimePeerConnection ? 'listening' : 'idle');
+                    showVitaNotification(error.message || 'Gagal menganalisis file.', true);
+                }
+            }
+
+            voiceDropzoneClose?.addEventListener('click', closeVitaVoiceDropzone);
+            voiceBrowseBtn?.addEventListener('click', () => voiceFileInput?.click());
+            voiceFileInput?.addEventListener('change', () => {
+                if (voiceFileInput.files?.[0]) {
+                    uploadAndAnalyzeVitaFile(voiceFileInput.files[0]);
+                    voiceFileInput.value = '';
+                }
+            });
+            if (voiceDropzone) {
+                document.getElementById('vitaAssistantPanel')?.addEventListener('dragenter', (event) => {
+                    if (event.dataTransfer?.types?.includes('Files') && voiceDropzone.hidden) {
+                        openVitaVoiceDropzone();
+                    }
+                });
+                ['dragenter', 'dragover'].forEach((evt) => {
+                    voiceDropzone.addEventListener(evt, (event) => {
+                        event.preventDefault();
+                        voiceDropzone.classList.add('is-dragover');
+                    });
+                });
+                ['dragleave', 'drop'].forEach((evt) => {
+                    voiceDropzone.addEventListener(evt, (event) => {
+                        event.preventDefault();
+                        voiceDropzone.classList.remove('is-dragover');
+                    });
+                });
+                voiceDropzone.addEventListener('drop', (event) => {
+                    const droppedFile = event.dataTransfer?.files?.[0];
+                    if (droppedFile) uploadAndAnalyzeVitaFile(droppedFile);
+                });
             }
 
             voiceButton.addEventListener('click', () => {

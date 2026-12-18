@@ -102,4 +102,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/vita/realtime/tool', [AgentController::class, 'executeRealtimeTool'])
         ->middleware('throttle:30,1')
         ->name('vita.realtime.tool');
+    Route::post('/vita/analyze-file', [AgentController::class, 'analyzeFile'])
+        ->middleware('throttle:15,1')
+        ->name('vita.analyze-file');
 });
