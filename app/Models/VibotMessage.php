@@ -11,12 +11,14 @@ class VibotMessage extends Model
         'conversation_id',
         'role',
         'content',
+        'attachments',
         'tool_action_summary',
     ];
 
     protected function casts(): array
     {
         return [
+            'attachments' => 'array',
             'tool_action_summary' => 'array',
         ];
     }

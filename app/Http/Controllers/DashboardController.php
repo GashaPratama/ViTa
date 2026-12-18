@@ -65,7 +65,7 @@ class DashboardController extends Controller
             })
             ->get();
         $timeline = $activeSchedules->concat($completedToday)->map(fn ($schedule) => [
-            'start_time' => substr($schedule->start_time, 0, 5),
+            'start_time' => $schedule->start_time ? substr($schedule->start_time, 0, 5) : null,
             'category' => $schedule->category,
             'title' => $schedule->title,
             'schedule' => $schedule,
@@ -79,19 +79,22 @@ class DashboardController extends Controller
             }
         }
         $timeline = $timeline->map(function (array $item) use ($currentTime): array {
-            $start = $currentTime->copy()->startOfDay()->setTimeFromTimeString($item['start_time']);
+            $hasTime = $item['start_time'] !== null;
+            $start = $hasTime
+                ? $currentTime->copy()->startOfDay()->setTimeFromTimeString($item['start_time'])
+                : $currentTime->copy()->endOfDay();
             $schedule = $item['schedule'];
             $isManual = $schedule !== null && in_array($schedule->category, ['gym', 'deep_work', 'leisure'], true);
 
             return [
                 ...$item,
                 'starts_at' => $start,
-                'is_past' => $start->lessThan($currentTime),
+                'is_past' => $hasTime && $start->lessThan($currentTime),
                 'is_manual' => $isManual,
                 'is_completed' => $isManual && ($schedule->is_completed || $schedule->completed_at !== null),
                 'is_missed' => $isManual && $schedule->missed_at !== null,
             ];
-        })->sortBy('start_time')->values();
+        })->sortBy(fn (array $item): string => $item['start_time'] ?? '99:99')->values();
 
         $workProfileMask = array_fill(0, 1440, false);
         $deepWorkMask = array_fill(0, 1440, false);
@@ -115,6 +118,9 @@ class DashboardController extends Controller
 
         $allocationSchedules = $activeSchedules->concat($completedToday)->unique('id')->values();
         foreach ($allocationSchedules as $schedule) {
+            if ($schedule->start_time === null || ! $schedule->duration_minutes) {
+                continue;
+            }
             [$hour, $minute] = array_map('intval', explode(':', substr($schedule->start_time, 0, 5)));
             $start = ($hour * 60) + $minute;
             for ($offset = 0; $offset < $schedule->duration_minutes; $offset++) {

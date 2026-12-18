@@ -86,11 +86,31 @@ class ActiveSchedule extends Model
 
     public function isMissedToday(): bool
     {
+        if ($this->start_time === null) {
+            return false;
+        }
+
         $now = now(config('app.timezone'));
 
         $occurrence = $this->plannedOccurrence();
 
         return $occurrence->isSameDay($now) && $occurrence->lessThan($now);
+    }
+
+    public function formattedTimeRange(): ?string
+    {
+        if ($this->start_time === null || trim($this->start_time) === '') {
+            return null;
+        }
+
+        $startFormatted = substr($this->start_time, 0, 5);
+        if ($this->duration_minutes !== null && $this->duration_minutes > 0) {
+            $start = CarbonImmutable::createFromFormat('H:i', $startFormatted, config('app.timezone'));
+
+            return $startFormatted.' - '.$start->addMinutes($this->duration_minutes)->format('H:i');
+        }
+
+        return $startFormatted;
     }
 
     public function plannedOccurrence(): CarbonImmutable
@@ -135,7 +155,7 @@ class ActiveSchedule extends Model
         $recommendation = $this->gymRecommendation;
         $task = $recommendation?->workTask;
 
-        if ($this->category !== 'deep_work' || $recommendation?->user_id !== $this->user_id
+        if ($this->category !== 'deep_work' || $this->duration_minutes === null || $recommendation?->user_id !== $this->user_id
             || $task === null || $task->user_id !== $this->user_id || (float) $task->estimated_hours <= 0) {
             return null;
         }

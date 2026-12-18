@@ -60,8 +60,8 @@ class WorkTaskController extends Controller
 
         $validated = $request->validate([
             'day_of_week' => ['required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
-            'start_time' => ['required', 'date_format:H:i'],
-            'duration_minutes' => ['required', 'integer', 'between:15,180'],
+            'start_time' => ['nullable', 'date_format:H:i'],
+            'duration_minutes' => ['nullable', 'integer', 'between:15,180'],
             'force_override' => ['sometimes', 'boolean'],
         ]);
 

@@ -36,19 +36,22 @@ class ActiveScheduleController extends Controller
         $validated = $request->validate([
             'day_of_week' => ['required_without:schedule_date', 'nullable', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
             'schedule_date' => ['nullable', 'date', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
+            'start_time' => ['nullable', 'date_format:H:i'],
         ]);
         $rescheduled = $manager->reschedule(
             $request->user(),
             $schedule,
             $validated['day_of_week'] ?? null,
             $validated['schedule_date'] ?? null,
-            $validated['start_time'],
+            $validated['start_time'] ?? null,
         );
+
+        $dateText = $rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd, D MMMM');
+        $timeText = $rescheduled->formattedTimeRange();
 
         return $this->response(
             $request,
-            'Jadwal '.$rescheduled->title.' dipindahkan ke '.$rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd, D MMMM • HH:mm').'.',
+            'Jadwal '.$rescheduled->title.' dipindahkan ke '.$dateText.($timeText ? ' • '.$timeText : '').'.',
         );
     }
 

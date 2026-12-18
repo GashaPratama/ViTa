@@ -20,9 +20,9 @@
             'hitl_approval' => 'Persetujuan HITL',
         ];
         $categoryLabels = [
-            'deep_work' => 'Blok Fokus Pekerjaan',
+            'deep_work' => 'Aktivitas Harian (Fokus / Kuliah / Kerja)',
             'gym' => 'Jadwal Olahraga & Pemulihan',
-            'leisure' => 'Jadwal Santai',
+            'leisure' => 'Aktivitas Harian (Istirahat / Santai)',
             'eye_break' => 'Jeda Mata',
             'meal_reminder' => 'Pengingat Makan',
         ];
@@ -81,7 +81,7 @@
                                         <span class="badge rounded-pill text-bg-info mb-2">Perubahan jadwal aktif</span>
                                         <div class="small text-secondary mb-2">
                                             @if ($recommendation->replacedSchedule)
-                                                Menggantikan {{ $recommendation->replacedSchedule->title }}: {{ $weekdays[$recommendation->replacedSchedule->day_of_week] ?? $recommendation->replacedSchedule->day_of_week }} · {{ substr($recommendation->replacedSchedule->start_time, 0, 5) }}
+                                                Menggantikan {{ $recommendation->replacedSchedule->title }}: {{ $weekdays[$recommendation->replacedSchedule->day_of_week] ?? $recommendation->replacedSchedule->day_of_week }}@if ($recommendation->replacedSchedule->formattedTimeRange()) · {{ $recommendation->replacedSchedule->formattedTimeRange() }}@endif
                                             @else
                                                 Jadwal aktif asal tidak lagi tersedia; perubahan tidak dapat diterapkan.
                                             @endif
@@ -90,8 +90,9 @@
                                     <h3 class="h6 fw-bold mb-1">{{ $recommendation->workout_type }}</h3>
                                     <div class="small text-secondary">
                                         <i class="bi bi-calendar3 me-1"></i>{{ $group['day_summary'] }}
-                                        <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ substr($recommendation->start_time, 0, 5) }}
-                                        <span class="mx-1">·</span>{{ $recommendation->duration_minutes }} menit
+                                        @if ($recommendation->formattedTimeRange())
+                                            <span class="mx-1">·</span><i class="bi bi-clock me-1"></i>{{ $recommendation->formattedTimeRange() }}
+                                        @endif
                                     </div>
                                     @if (! $group['is_routine'] && isset($weekdays[$recommendation->day_of_week]))
                                         <div class="small text-secondary mt-1">Jadwal berikutnya jika disetujui: {{ $recommendation->nextOccurrence()->locale('id')->isoFormat('dddd, D MMM YYYY') }}{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? ' · berulang mingguan' : '' }}</div>
@@ -109,7 +110,7 @@
                                             </span>
                                         </div>
                                     @endif
-                                    @if ($recommendation->activity_category === 'deep_work')
+                                    @if ($recommendation->activity_category === 'deep_work' && $recommendation->duration_minutes)
                                         <div class="small fw-semibold mt-2">Beban fokus draf: {{ number_format($recommendation->duration_minutes / 60, 2, ',', '.') }} jam · belum disetujui</div>
                                     @endif
                                     @if ($recommendation->activity_category === 'gym' || $recommendation->focus_area !== null || $recommendation->location !== null)
@@ -178,7 +179,7 @@
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 bg-light rounded-3 p-2 p-lg-3">
                                             <div class="small">
                                                 <span class="fw-semibold">{{ $weekdays[$item->day_of_week] ?? $item->day_of_week }}</span>
-                                                <span class="text-secondary"> · {{ substr($item->start_time, 0, 5) }} · {{ $item->duration_minutes }} menit</span>
+                                                @if ($item->formattedTimeRange())<span class="text-secondary"> · {{ $item->formattedTimeRange() }}</span>@endif
                                             </div>
                                             <div class="d-flex flex-wrap gap-2">
                                                 <form method="post" action="{{ route('gym-approvals.approve', $item) }}" data-approval-form>
@@ -218,12 +219,12 @@
                                             </select>
                                         </div>
                                         <div class="mb-3">
-                                            <label class="form-label fw-semibold" for="time{{ $recommendation->id }}">Jam mulai</label>
-                                            <input class="form-control" id="time{{ $recommendation->id }}" name="start_time" type="time" value="{{ substr($recommendation->start_time, 0, 5) }}" required>
+                                            <label class="form-label fw-semibold" for="time{{ $recommendation->id }}">Jam mulai (Opsional)</label>
+                                            <input class="form-control" id="time{{ $recommendation->id }}" name="start_time" type="time" value="{{ $recommendation->start_time ? substr($recommendation->start_time, 0, 5) : '' }}">
                                         </div>
                                         <div class="mb-3">
-                                            <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi (menit)</label>
-                                            <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}" required>
+                                            <label class="form-label fw-semibold" for="duration{{ $recommendation->id }}">Durasi dalam menit (Opsional)</label>
+                                            <input class="form-control" id="duration{{ $recommendation->id }}" name="duration_minutes" type="number" min="{{ in_array($recommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 1 : 15 }}" max="180" value="{{ $recommendation->duration_minutes }}">
                                         </div>
                                         <div @class(['mb-3' => in_array($recommendation->activity_category, ['gym', 'leisure'], true)])>
                                             <label class="form-label fw-semibold" for="workout{{ $recommendation->id }}">Nama aktivitas</label>
@@ -276,7 +277,7 @@
                                 {{ $recommendation->workout_type }}
                                 <div><span class="badge {{ $recommendation->activity_category === 'deep_work' ? 'text-bg-dark' : ($recommendation->activity_category === 'leisure' ? 'text-white' : 'bg-vita-red text-white') }}" @if ($recommendation->activity_category === 'leisure') style="background-color: #8B5CF6;" @endif>{{ $categoryLabels[$recommendation->activity_category] ?? $recommendation->activity_category }}</span></div>
                             </td>
-                            <td>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }} · {{ substr($recommendation->start_time, 0, 5) }}</td>
+                            <td>{{ $weekdays[$recommendation->day_of_week] ?? $recommendation->day_of_week }}@if ($recommendation->formattedTimeRange()) · {{ $recommendation->formattedTimeRange() }}@endif</td>
                             <td><span class="badge rounded-pill {{ $recommendation->status === 'approved' ? 'text-bg-success' : 'text-bg-secondary' }}">{{ $recommendation->status === 'approved' ? 'Disetujui' : 'Ditolak' }}</span></td>
                             <td class="small text-secondary">{{ $recommendation->reviewed_at?->format('d M Y, H:i') ?? '—' }}</td>
                         </tr>

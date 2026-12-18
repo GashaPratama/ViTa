@@ -8,6 +8,7 @@ use App\Services\VitaAgentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -42,15 +43,33 @@ class VibotController extends Controller
     public function send(Request $request, VitaAgentService $agent): JsonResponse
     {
         $validated = $request->validate([
-            'message' => ['required', 'string', 'max:8000'],
+            'message' => ['nullable', 'string', 'max:8000', 'required_without:attachments'],
             'conversation_id' => ['nullable', 'integer'],
+            'attachments' => ['nullable', 'array', 'max:5'],
+            'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,txt,csv,ics'],
         ]);
         $user = $request->user();
-        $message = trim($validated['message']);
+        $message = trim((string) ($validated['message'] ?? ''));
+        $attachments = [];
+        foreach ($request->file('attachments', []) as $file) {
+            $ext = strtolower($file->getClientOriginalExtension());
+            $storedPath = Storage::disk('public')->putFile('vibot-attachments', $file);
+            $attachments[] = [
+                'name' => $file->getClientOriginalName(),
+                'mime' => $file->getMimeType() ?: 'application/octet-stream',
+                'extension' => $ext,
+                'size' => (int) $file->getSize(),
+                'storage_path' => $storedPath,
+                'url' => Storage::disk('public')->url($storedPath),
+                'is_image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
+            ];
+        }
+
+        $titleSource = $message !== '' ? $message : ($attachments[0]['name'] ?? 'Lampiran ViBOT');
         $conversation = isset($validated['conversation_id'])
             ? $user->vibotConversations()->findOrFail($validated['conversation_id'])
             : $user->vibotConversations()->create([
-                'title' => Str::limit($message, 40, ''),
+                'title' => Str::limit($titleSource, 40, ''),
             ]);
         $history = $conversation->messages()
             ->latest('id')
@@ -59,13 +78,14 @@ class VibotController extends Controller
             ->reverse()
             ->map(fn ($storedMessage): array => [
                 'role' => $storedMessage->role,
-                'content' => $storedMessage->content,
+                'content' => $storedMessage->content !== '' ? $storedMessage->content : '[Mengirim lampiran]',
             ])
             ->values()
             ->all();
         $userMessage = $conversation->messages()->create([
             'role' => 'user',
             'content' => $message,
+            'attachments' => $attachments !== [] ? $attachments : null,
         ]);
 
         try {
@@ -75,6 +95,7 @@ class VibotController extends Controller
                 'chat',
                 $history,
                 'chat_page',
+                $attachments,
             );
         } catch (VitaAgentException $exception) {
             report($exception);
@@ -112,6 +133,7 @@ class VibotController extends Controller
                 'created_at' => $assistantMessage->created_at?->toIso8601String(),
             ],
             'user_message_id' => $userMessage->id,
+            'user_attachments' => $attachments,
             'burnout_shield_prompt' => $result['burnout_shield_prompt'],
         ]);
     }

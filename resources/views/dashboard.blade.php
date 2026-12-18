@@ -30,11 +30,11 @@
         $formatDuration = static fn (int $minutes): string => intdiv($minutes, 60).'j '.($minutes % 60).'m';
         $chartTotal = 1440 - $unallocatedMinutes;
         $chartLabels = [
-            'Tugas Terjadwal (Dalam Jam Kerja)',
-            'Sisa Jam Kerja',
-            'Tugas di Luar Jam Kerja',
+            'Aktivitas Terjadwal (Jam Produktif)',
+            'Sisa Jam Produktif',
+            'Aktivitas di Luar Jam Produktif',
             'Olahraga & Pemulihan',
-            'Jadwal Santai',
+            'Istirahat / Santai',
             'Tidur',
             'Istirahat Makan',
             'Waktu Luang / Transisi',
@@ -48,6 +48,17 @@
         .dash-allocation-card .dash-legend-row { min-height: 1.45rem; font-size: .72rem; line-height: 1.25; }
         .dash-timeline-card { overflow: hidden; }
         .dash-timeline-scroll { min-height: 0; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+        @media (min-width: 1200px) {
+            .dash-schedule-row > .col-xl-7 { position: relative; }
+            .dash-schedule-row > .col-xl-7 > #timelineScheduleCard {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                left: calc(var(--bs-gutter-x, 1.5rem) * 0.5);
+                right: calc(var(--bs-gutter-x, 1.5rem) * 0.5);
+                height: auto !important;
+            }
+        }
         .dash-timeline-scroll::-webkit-scrollbar { width: 6px; }
         .dash-timeline-scroll::-webkit-scrollbar-track { background: transparent; }
         .dash-timeline-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
@@ -268,11 +279,11 @@
                 </div>
                 <div id="vita-chart-error" class="alert alert-warning small mt-3 mb-0" role="status" hidden>Grafik tidak tersedia; rincian waktu tetap terlihat di bawah.</div>
                 <div class="d-grid gap-1 mt-2">
-                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#3B82F6"></span><span class="flex-grow-1">Jam Kerja (Profil)</span><strong class="text-dark text-nowrap">{{ $formatDuration($workHoursTotalMinutes) }}</strong></div>
-                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle ps-3"><span class="dash-dot" style="background:#1E293B"></span><span class="flex-grow-1"><span class="me-1">↳</span>Tugas Terjadwal (Dalam Jam Kerja)</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledInWorkMinutes) }}</strong></div>
-                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#F59E0B"></span><span class="flex-grow-1">Tugas di Luar Jam Kerja</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledOutsideWorkMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#3B82F6"></span><span class="flex-grow-1">Jam Produktif (Profil)</span><strong class="text-dark text-nowrap">{{ $formatDuration($workHoursTotalMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle ps-3"><span class="dash-dot" style="background:#1E293B"></span><span class="flex-grow-1"><span class="me-1">↳</span>Aktivitas Terjadwal (Jam Produktif)</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledInWorkMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#F59E0B"></span><span class="flex-grow-1">Aktivitas di Luar Jam Produktif</span><strong class="text-dark text-nowrap">{{ $formatDuration($scheduledOutsideWorkMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E42313"></span><span class="flex-grow-1">Olahraga &amp; Pemulihan</span><strong class="text-dark text-nowrap">{{ $formatDuration($recoveryMinutes) }}</strong></div>
-                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#8B5CF6"></span><span class="flex-grow-1">Jadwal Santai</span><strong class="text-dark text-nowrap">{{ $formatDuration($leisureMinutes) }}</strong></div>
+                    <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#8B5CF6"></span><span class="flex-grow-1">Istirahat / Santai</span><strong class="text-dark text-nowrap">{{ $formatDuration($leisureMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#0D9488"></span><span class="flex-grow-1">Tidur</span><strong class="text-dark text-nowrap">{{ $formatDuration($sleepMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#10B981"></span><span class="flex-grow-1">Istirahat Makan</span><strong class="text-dark text-nowrap">{{ $formatDuration($mealMinutes) }}</strong></div>
                     <div class="dash-legend-row d-flex align-items-center gap-2 dash-subtle"><span class="dash-dot" style="background:#E2E8F0"></span><span class="flex-grow-1">Waktu Luang / Transisi</span><strong class="text-dark text-nowrap">{{ $formatDuration($unallocatedMinutes) }}</strong></div>
@@ -289,12 +300,19 @@
                             @php
                                 $schedule = $item['schedule'];
                                 $eventColor = match($item['category']) { 'deep_work' => '#2563EB', 'gym' => '#E42313', 'leisure' => '#8B5CF6', default => '#10B981' };
-                                $eventLabel = match($item['category']) { 'deep_work' => 'Blok Kerja', 'gym' => 'Olahraga & Pemulihan', 'leisure' => 'Jadwal Santai', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
+                                $eventLabel = match($item['category']) { 'deep_work' => 'Aktivitas Produktif', 'gym' => 'Olahraga & Pemulihan', 'leisure' => 'Istirahat / Santai', 'meal_profile' => 'Kebiasaan Makan', 'meal_reminder' => 'Pengingat Makan', default => 'Istirahat' };
                             @endphp
                             <div class="dash-event" style="--event-color: {{ $eventColor }}" data-timeline-event data-start-at="{{ $item['starts_at']->toIso8601String() }}" data-manual="{{ $item['is_manual'] ? 'true' : 'false' }}" data-completed="{{ $item['is_completed'] ? 'true' : 'false' }}" @if ($item['is_manual'] && ! $item['is_completed'] && ! $item['is_missed']) data-archive-at="{{ $item['starts_at']->toIso8601String() }}" @endif>
-                                <span class="small fw-bold pt-1">{{ $item['start_time'] }}</span><span class="dash-event-dot"></span>
+                                <span class="small fw-bold pt-1">{{ $item['start_time'] ?? 'Hari ini' }}</span><span class="dash-event-dot"></span>
                                 <div class="dash-event-body p-3 {{ ! $item['is_manual'] && $item['is_past'] ? 'is-routine-past' : '' }}"><span class="dash-tag">{{ $eventLabel }}</span><div class="dash-event-content d-flex flex-wrap justify-content-between gap-2 mt-1"><div class="flex-grow-1"><div class="fw-bold small">{{ $item['title'] }}</div>
-                                    @if ($schedule)<div class="dash-subtle">{{ $schedule->duration_minutes }} menit @if ($schedule->focus_area) · Fokus: {{ $schedule->focus_area }} @endif @if ($schedule->location) · {{ $schedule->location }} @endif</div>@else<div class="dash-subtle">Waktu dari profil; durasi belum ditentukan.</div>@endif
+                                    @if ($schedule)
+                                        @php $dashTimeRange = $schedule->formattedTimeRange(); @endphp
+                                        @if ($dashTimeRange || $schedule->focus_area || $schedule->location)
+                                            <div class="dash-subtle">@if ($dashTimeRange){{ $dashTimeRange }}@endif @if ($schedule->focus_area){{ $dashTimeRange ? ' · ' : '' }}Fokus: {{ $schedule->focus_area }}@endif @if ($schedule->location){{ ($dashTimeRange || $schedule->focus_area) ? ' · ' : '' }}{{ $schedule->location }}@endif</div>
+                                        @endif
+                                    @else
+                                        <div class="dash-subtle">Waktu dari profil; durasi belum ditentukan.</div>
+                                    @endif
                                 </div>
                                 <div class="dash-event-actions d-flex flex-wrap align-items-start gap-2">
                                     <span data-timeline-status role="status" class="badge rounded-pill {{ $item['is_completed'] ? 'dash-status-done' : ($item['is_manual'] ? 'dash-status-overdue' : 'dash-status-past') }}" @if (! $item['is_completed'] && ! $item['is_past']) hidden @endif>{{ $item['is_completed'] ? 'Sudah dilakukan ✓' : ($item['is_manual'] ? 'Terlewat' : 'Sudah terlewat') }}</span>

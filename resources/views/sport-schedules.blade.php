@@ -42,7 +42,8 @@
                 <span class="kpi-icon"><i class="bi bi-heart-pulse"></i></span>
                 <div class="flex-grow-1">
                     <div class="fw-semibold">{{ $schedule->title }}</div>
-                    <div class="small text-secondary">{{ $currentOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }} · {{ $currentOccurrence->format('H:i') }} · {{ $schedule->duration_minutes }} menit</div>
+                    @php $sportTimeRange = $schedule->formattedTimeRange(); @endphp
+                    <div class="small text-secondary">{{ $currentOccurrence->locale('id')->isoFormat('dddd, D MMM YYYY') }}@if ($sportTimeRange) · {{ $sportTimeRange }}@endif</div>
                     @if ($isRecurring)
                         <div class="text-muted small mt-1"><i class="bi bi-calendar-event me-1"></i>Jadwal berikutnya: {{ $schedule->nextOccurrence()->locale('id')->isoFormat('dddd, D MMM YYYY') }}</div>
                     @endif
@@ -71,7 +72,8 @@
         @forelse ($sportHistory as $schedule)
             <article class="border rounded-3 p-3 mb-2">
                 <div class="fw-semibold">{{ $schedule->title }}</div>
-                <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }} · {{ substr($schedule->start_time, 0, 5) }} · {{ $schedule->duration_minutes }} menit</div>
+                @php $sportHistoryTimeRange = $schedule->formattedTimeRange(); @endphp
+                <div class="small text-secondary">{{ $weekdays[$schedule->day_of_week] ?? $schedule->day_of_week }}@if ($sportHistoryTimeRange) · {{ $sportHistoryTimeRange }}@endif</div>
                 <span class="badge rounded-pill {{ $schedule->missed_at ? 'text-bg-warning' : 'text-bg-success' }}">{{ $schedule->missed_at ? 'Terlewat' : 'Selesai' }}</span>
                 <div class="small text-secondary">{{ $schedule->missed_at ? 'Terlewat' : 'Selesai' }}: {{ ($schedule->missed_at ?? $schedule->completed_at)?->format('d/m/Y H:i') ?? 'Tanggal tidak tersedia' }}</div>
                 @if ($schedule->focus_area) <div class="small mt-1"><strong>Fokus:</strong> {{ $schedule->focus_area }}</div> @endif

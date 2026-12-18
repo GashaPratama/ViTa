@@ -81,8 +81,8 @@
                         <p class="small text-secondary mt-1 mb-0">Jika tanggal diisi, hari ditentukan otomatis dari tanggal tersebut.</p>
                     </div>
                     <div>
-                        <label class="form-label fw-semibold" for="{{ $rescheduleModalId }}Time">Jam mulai baru</label>
-                        <input class="form-control" id="{{ $rescheduleModalId }}Time" name="start_time" type="time" value="{{ substr($schedule->start_time, 0, 5) }}" required>
+                        <label class="form-label fw-semibold" for="{{ $rescheduleModalId }}Time">Jam mulai baru (Opsional)</label>
+                        <input class="form-control" id="{{ $rescheduleModalId }}Time" name="start_time" type="time" value="{{ $schedule->start_time ? substr($schedule->start_time, 0, 5) : '' }}">
                     </div>
                 </div>
                 <div class="modal-footer">

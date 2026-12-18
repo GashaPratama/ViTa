@@ -72,7 +72,7 @@
             .profile-form-col::-webkit-scrollbar-thumb,
             .profile-summary::-webkit-scrollbar-thumb { border-radius: 999px; background: #cbd5e1; }
         }
-        @media (min-width: 1200px) { .profile-routine-label { display: block; min-height: 2.6em; } }
+        @media (min-width: 1200px) { .profile-routine-label { display: block; white-space: nowrap; font-size: .88rem; } }
     </style>
 
     <div class="profile-page">
@@ -161,7 +161,7 @@
                     <section class="profile-card p-3 p-lg-4 mb-3" aria-labelledby="profile-routine-heading">
                         <div class="d-flex gap-3 mb-3">
                             <span class="profile-icon"><i class="bi bi-clock-history"></i></span>
-                            <div><h2 class="h5 fw-bold mb-1" id="profile-routine-heading">Jam Kerja, Screen Time &amp; Istirahat</h2><p class="small text-secondary mb-0">Bantu VITA memahami ritme aktivitas harianmu.</p></div>
+                            <div><h2 class="h5 fw-bold mb-1" id="profile-routine-heading">Jam Aktivitas, Screen Time &amp; Istirahat</h2><p class="small text-secondary mb-0">Bantu VITA memahami ritme aktivitas harianmu.</p></div>
                         </div>
                         <div class="row g-3">
                             <div class="col-sm-6 col-xl-3">
@@ -175,12 +175,12 @@
                                 @error('sleep_time') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-sm-6 col-xl-3">
-                                <label class="form-label fw-semibold profile-routine-label" for="screen_start">Mulai Jam Kerja (Screen Time)</label>
+                                <label class="form-label fw-semibold profile-routine-label" for="screen_start">Mulai Aktivitas</label>
                                 <input class="form-control @error('screen_start') is-invalid @enderror" id="screen_start" name="screen_start" type="time" value="{{ old('screen_start', $profile?->screen_start ? substr($profile->screen_start, 0, 5) : '') }}" required>
                                 @error('screen_start') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-sm-6 col-xl-3">
-                                <label class="form-label fw-semibold profile-routine-label" for="screen_end">Akhir Jam Kerja (Screen Time)</label>
+                                <label class="form-label fw-semibold profile-routine-label" for="screen_end">Selesai Aktivitas</label>
                                 <input class="form-control @error('screen_end') is-invalid @enderror" id="screen_end" name="screen_end" type="time" value="{{ old('screen_end', $profile?->screen_end ? substr($profile->screen_end, 0, 5) : '') }}" required>
                                 @error('screen_end') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>

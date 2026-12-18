@@ -191,14 +191,11 @@
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
                             <i class="bi bi-grid-1x2-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Dashboard</span>
                         </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.work') ? 'active' : '' }}" href="{{ route('schedules.work') }}" title="Jadwal Pekerjaan" aria-label="Jadwal Pekerjaan" @if (request()->routeIs('schedules.work')) aria-current="page" @endif>
-                            <i class="bi bi-briefcase-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Pekerjaan</span>
+                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.work', 'schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.work') }}" title="Aktivitas Harian" aria-label="Aktivitas Harian" @if (request()->routeIs('schedules.work', 'schedules.leisure')) aria-current="page" @endif>
+                            <i class="bi bi-calendar2-week-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Aktivitas Harian</span>
                         </a>
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
                             <i class="bi bi-heart-pulse-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.leisure') }}" title="Jadwal Santai" aria-label="Jadwal Santai" @if (request()->routeIs('schedules.leisure')) aria-current="page" @endif>
-                            <i class="bi bi-cup-hot sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Santai</span>
                         </a>
                         <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}" href="{{ route('teams.index') }}" title="Tim Kerja" aria-label="Tim Kerja" @if (request()->routeIs('teams.*')) aria-current="page" @endif>
                             <i class="bi bi-people sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Tim Kerja</span>
@@ -525,7 +522,7 @@
                 const visible = selectedDay === 'all' || card.dataset.day === day;
                 card.hidden = false;
                 card.classList.toggle('d-none', !visible);
-                if (visible) visibleCount++;
+                if (visible && !card.classList.contains('vita-cat-hidden')) visibleCount++;
             });
             filter.querySelectorAll('[data-schedule-filter-day]').forEach((button) => {
                 const active = button.dataset.scheduleFilterDay === selectedDay;
@@ -615,6 +612,38 @@
             initializeVitaDailyMeals();
         });
         document.addEventListener('click', (event) => {
+            const catButton = event.target.closest('[data-cat-filter]');
+            if (catButton) {
+                const filterContainer = catButton.closest('#activityCategoryFilter');
+                const container = catButton.closest('[data-schedule-day-container]');
+                const selected = catButton.dataset.catFilter;
+                if (filterContainer) {
+                    filterContainer.querySelectorAll('[data-cat-filter]').forEach((btn) => {
+                        const isActive = btn.dataset.catFilter === selected;
+                        btn.classList.toggle('bg-white', isActive);
+                        btn.classList.toggle('text-dark', isActive);
+                        btn.classList.toggle('shadow-sm', isActive);
+                        btn.classList.toggle('fw-semibold', isActive);
+                        btn.classList.toggle('bg-transparent', !isActive);
+                        btn.classList.toggle('text-secondary', !isActive);
+                        btn.setAttribute('aria-pressed', String(isActive));
+                    });
+                }
+                if (container) {
+                    let visibleCount = 0;
+                    container.querySelectorAll('[data-activity-category]').forEach((card) => {
+                        const matches = selected === 'all' || card.dataset.activityCategory === selected;
+                        card.classList.toggle('vita-cat-hidden', !matches);
+                        if (matches && !card.classList.contains('d-none')) visibleCount++;
+                    });
+                    const empty = container.querySelector('[data-schedule-filter-empty]');
+                    if (empty) {
+                        empty.hidden = false;
+                        empty.classList.toggle('d-none', visibleCount > 0);
+                    }
+                }
+                return;
+            }
             const button = event.target.closest('[data-schedule-filter-day]');
             if (!button) return;
             const container = button.closest('[data-schedule-day-container]');

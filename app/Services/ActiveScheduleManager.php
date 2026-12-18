@@ -54,19 +54,21 @@ class ActiveScheduleManager
         ActiveSchedule $schedule,
         ?string $dayOfWeek,
         ?string $scheduleDate,
-        string $startTime,
+        ?string $startTime,
         bool $recurringWeekly = false,
     ): ActiveSchedule {
         return DB::transaction(function () use ($user, $schedule, $dayOfWeek, $scheduleDate, $startTime, $recurringWeekly): ActiveSchedule {
             $this->lockUser($user);
             $current = $user->activeSchedules()->lockForUpdate()->findOrFail($schedule->getKey());
             $resolvedDay = $dayOfWeek ?? $current->day_of_week;
+            $resolvedTime = $startTime !== null && trim($startTime) !== '' ? $startTime : null;
             $occurrence = null;
 
             if (! $recurringWeekly) {
+                $occurrenceTime = $resolvedTime ?? '23:59';
                 $occurrence = $scheduleDate !== null
-                    ? CarbonImmutable::parse($scheduleDate.' '.$startTime, config('app.timezone'))
-                    : WeeklySchedule::nextOccurrence($resolvedDay, $startTime);
+                    ? CarbonImmutable::parse($scheduleDate.' '.$occurrenceTime, config('app.timezone'))
+                    : WeeklySchedule::nextOccurrence($resolvedDay, $occurrenceTime);
 
                 if ($occurrence->lessThanOrEqualTo(now(config('app.timezone')))) {
                     throw ValidationException::withMessages([
@@ -79,7 +81,7 @@ class ActiveScheduleManager
 
             $current->update([
                 'day_of_week' => $resolvedDay,
-                'start_time' => $startTime,
+                'start_time' => $resolvedTime,
                 'scheduled_at' => $occurrence,
                 'is_completed' => false,
                 'completed_at' => null,

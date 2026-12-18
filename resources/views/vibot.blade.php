@@ -27,7 +27,19 @@
         .vibot-conversation-action:hover { border-color: #ffffff70; background: #ffffff27; }
         .vibot-conversation-action.is-danger { color: #fff; background: #7f1d1d88; }
         .vibot-history .text-secondary { color: #ffffffb0 !important; }
-        .vibot-main { display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; background: #fff; }
+        .vibot-main { position: relative; display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; background: #fff; }
+        .vibot-drop-overlay { position: absolute; inset: .75rem; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; border: 2px dashed #e42313; border-radius: 1rem; background: rgba(255, 245, 244, .94); color: #991b1b; backdrop-filter: blur(4px); pointer-events: none; text-align: center; padding: 1.5rem; }
+        .vibot-drop-overlay[hidden] { display: none !important; }
+        .vibot-attachment-previews { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .65rem; }
+        .vibot-attachment-previews[hidden] { display: none !important; }
+        .vibot-preview-item { position: relative; display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .55rem; border: 1px solid #e2e8f0; border-radius: .75rem; background: #f8fafc; max-width: 220px; font-size: .78rem; color: #334155; }
+        .vibot-preview-thumb { width: 38px; height: 38px; border-radius: .5rem; object-fit: cover; flex-shrink: 0; }
+        .vibot-preview-remove { border: 0; background: #e2e8f0; color: #475569; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; line-height: 1; flex-shrink: 0; }
+        .vibot-preview-remove:hover { background: #e42313; color: #fff; }
+        .vibot-msg-attachments { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+        .vibot-msg-img { max-width: 220px; max-height: 180px; border-radius: .75rem; border: 1px solid #e2e8f0; object-fit: cover; }
+        .vibot-msg-doc { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .65rem; border-radius: .65rem; border: 1px solid #e2e8f0; background: #fff; color: #334155; font-size: .78rem; text-decoration: none; }
+        .vibot-msg-doc:hover { border-color: #e42313; color: #e42313; }
         .vibot-header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid #edf1f5; }
         .vibot-brand { display: flex; align-items: center; gap: .7rem; }
         .vibot-brand-icon, .vibot-avatar { display: grid; place-items: center; flex-shrink: 0; color: white; background: linear-gradient(145deg, #e42313, #b91c1c); }
@@ -50,11 +62,13 @@
         .vibot-message-content code { padding: .1rem .3rem; border-radius: .3rem; background: #f1f5f9; color: #be123c; }
         .vibot-user-avatar { width: 2rem; height: 2rem; display: grid; place-items: center; flex-shrink: 0; border-radius: .7rem; background: #e2e8f0; color: #475569; font-weight: 800; }
         .vibot-action-card { margin-top: .65rem; padding: .7rem .8rem; border: 1px solid #fecaca; border-radius: .8rem; background: #fff7f6; color: #7f1d1d; font-size: .75rem; }
-        .vibot-composer { flex-shrink: 0; padding: 1rem 1.25rem 1.1rem; border-top: 1px solid #edf1f5; background: white; }
-        .vibot-input-wrap { display: flex; align-items: flex-end; gap: .6rem; padding: .6rem; border: 1px solid #dfe5ed; border-radius: 1.1rem; background: #fff; box-shadow: 0 7px 20px rgba(30, 41, 59, .05); }
+        .vibot-composer { flex-shrink: 0; padding: .9rem 1.25rem 1.1rem; border-top: 1px solid #edf1f5; background: white; }
+        .vibot-input-wrap { display: flex; align-items: center; gap: .6rem; padding: .5rem .55rem; border: 1px solid #dfe5ed; border-radius: 1.1rem; background: #fff; box-shadow: 0 7px 20px rgba(30, 41, 59, .05); }
         .vibot-input-wrap:focus-within { border-color: #f09a92; box-shadow: 0 0 0 .2rem #e4231312; }
-        .vibot-input { max-height: 11rem; min-height: 2.6rem; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #1e293b; line-height: 1.5; }
+        .vibot-input { max-height: 11rem; min-height: 2.55rem; padding: .5rem .25rem; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #1e293b; line-height: 1.5; }
         .vibot-input-control { width: 2.55rem; height: 2.55rem; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: .8rem; }
+        .vibot-attach { color: #64748b; background: #f1f5f9; }
+        .vibot-attach:hover { color: #e42313; background: #fef2f2; }
         .vibot-mic { color: #64748b; background: #f1f5f9; }
         .vibot-mic.is-listening { color: white; background: #e42313; animation: vibot-pulse 1.2s infinite; }
         .vibot-send { color: white; background: #e42313; }
@@ -64,11 +78,17 @@
         .vibot-rename-dialog .form-control { min-height: 3rem; border-radius: .8rem; }
         .vibot-rename-dialog .form-control:focus { border-color: #f09a92; box-shadow: 0 0 0 .2rem #e4231318; }
         @keyframes vibot-pulse { 50% { box-shadow: 0 0 0 6px #e4231320; } }
+        @keyframes vibot-shimmer { 0% { background-position: 200% center; } 100% { background-position: -200% center; } }
+        @keyframes vibot-spark { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.18) rotate(12deg); } }
+        .vibot-avatar.is-thinking { animation: vibot-pulse 1.3s ease-in-out infinite; }
+        .vibot-avatar.is-thinking i { animation: vibot-spark 1.6s ease-in-out infinite; }
+        .vibot-thinking-pill { display: inline-flex; align-items: center; gap: .6rem; padding: .7rem 1rem; border: 1px solid #fee2e2; border-radius: 1rem 1rem 1rem .3rem; background: linear-gradient(135deg, #fff 0%, #fff7f6 100%); box-shadow: 0 4px 14px rgba(228, 35, 19, .06); }
+        .vibot-thinking-text { font-size: .86rem; font-weight: 600; background: linear-gradient(90deg, #475569 0%, #e42313 50%, #475569 100%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: vibot-shimmer 2.2s linear infinite; }
         .vibot-typing { display: inline-flex; gap: .25rem; align-items: center; }
-        .vibot-typing span { width: .35rem; height: .35rem; border-radius: 50%; background: #94a3b8; animation: vibot-dot 1s infinite alternate; }
-        .vibot-typing span:nth-child(2) { animation-delay: .2s; }
-        .vibot-typing span:nth-child(3) { animation-delay: .4s; }
-        @keyframes vibot-dot { to { opacity: .25; transform: translateY(-2px); } }
+        .vibot-typing span { width: .35rem; height: .35rem; border-radius: 50%; background: #e42313; opacity: .85; animation: vibot-dot .75s infinite alternate; }
+        .vibot-typing span:nth-child(2) { animation-delay: .18s; }
+        .vibot-typing span:nth-child(3) { animation-delay: .36s; }
+        @keyframes vibot-dot { to { opacity: .2; transform: translateY(-3px); } }
         @media (max-width: 991.98px) {
             .vibot-shell { position: relative; display: block; height: calc(100dvh - 6.5rem); }
             .vibot-history { position: absolute; inset: 0; z-index: 10; width: min(340px, 100%); height: 100%; border-right: 0; box-shadow: 14px 0 34px rgba(15, 23, 42, .25); }
@@ -127,7 +147,12 @@
             </div>
         </aside>
 
-        <section class="vibot-main">
+        <section class="vibot-main" id="vibotMain">
+            <div class="vibot-drop-overlay" id="vibotDropOverlay" hidden>
+                <i class="bi bi-cloud-arrow-up fs-1 text-danger" aria-hidden="true"></i>
+                <div class="fw-bold">Lepaskan file atau foto di sini</div>
+                <div class="small text-secondary">Mendukung JPG, PNG, WEBP, PDF, TXT, CSV, ICS · Maks. 5 MB</div>
+            </div>
             <header class="vibot-header">
                 <div class="vibot-brand">
                     <span class="vibot-brand-icon"><i class="bi bi-stars"></i></span>
@@ -161,7 +186,25 @@
                                 <span class="vibot-user-avatar">{{ mb_substr(auth()->user()->name, 0, 1) }}</span>
                             @endif
                             <div class="min-w-0">
-                                <div class="vibot-message-content" data-vibot-markdown>{{ $message->content }}</div>
+                                @if ($message->content !== '')
+                                    <div class="vibot-message-content" data-vibot-markdown>{{ $message->content }}</div>
+                                @endif
+                                @if (! empty($message->attachments))
+                                    <div class="vibot-msg-attachments">
+                                        @foreach ($message->attachments as $att)
+                                            @if (! empty($att['is_image']) && ! empty($att['url']))
+                                                <a href="{{ $att['url'] }}" target="_blank" rel="noopener noreferrer">
+                                                    <img class="vibot-msg-img" src="{{ $att['url'] }}" alt="{{ $att['name'] ?? 'Lampiran gambar' }}">
+                                                </a>
+                                            @elseif (! empty($att['url']))
+                                                <a class="vibot-msg-doc" href="{{ $att['url'] }}" target="_blank" rel="noopener noreferrer">
+                                                    <i class="bi bi-file-earmark-text text-danger"></i>
+                                                    <span class="text-truncate" style="max-width: 180px;">{{ $att['name'] ?? 'Dokumen' }}</span>
+                                                </a>
+                                            @endif
+                                        @endforeach
+                                    </div>
+                                @endif
                                 @php($tools = $message->tool_action_summary['tools_called'] ?? [])
                                 @if ($tools !== [])
                                     <div class="vibot-action-card">
@@ -188,12 +231,14 @@
             <footer class="vibot-composer">
                 <form id="vibotForm" action="{{ route('vibot.send') }}">
                     @csrf
+                    <input type="file" id="vibotFileInput" class="d-none" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.ics,image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv,text/calendar">
+                    <div class="vibot-attachment-previews" id="vibotAttachmentPreviews" hidden></div>
                     <div class="vibot-input-wrap">
-                        <textarea class="vibot-input" id="vibotInput" name="message" rows="1" maxlength="8000" placeholder="Tanya ViBOT atau beri perintah jadwal..." aria-label="Pesan untuk ViBOT" required></textarea>
+                        <button class="vibot-input-control vibot-attach" id="vibotAttach" type="button" aria-label="Lampirkan file atau foto" title="Lampirkan file atau foto (maks. 5 MB)"><i class="bi bi-paperclip"></i></button>
+                        <textarea class="vibot-input" id="vibotInput" name="message" rows="1" maxlength="8000" placeholder="Tanya ViBOT atau beri perintah jadwal..." aria-label="Pesan untuk ViBOT"></textarea>
                         <button class="vibot-input-control vibot-mic" id="vibotMic" type="button" aria-label="Dikte suara"><i class="bi bi-mic-fill"></i></button>
                         <button class="vibot-input-control vibot-send" id="vibotSend" type="submit" aria-label="Kirim pesan"><i class="bi bi-arrow-up"></i></button>
                     </div>
-                    <div class="small text-secondary mt-2">Enter untuk kirim · Shift+Enter untuk baris baru · Data konteks dikirim ke OpenAI</div>
                 </form>
             </footer>
         </section>
@@ -366,7 +411,7 @@
                 });
             }
 
-            function appendMessage(role, content, summary = {}) {
+            function appendMessage(role, content, summary = {}, attachments = []) {
                 messages.querySelector('[data-vibot-empty]')?.remove();
                 const article = document.createElement('article');
                 article.className = `vibot-message ${role}`;
@@ -379,11 +424,42 @@
                 }
                 const wrapper = document.createElement('div');
                 wrapper.className = 'min-w-0';
-                const body = document.createElement('div');
-                body.className = 'vibot-message-content';
-                body.textContent = content;
-                renderMarkdown(body);
-                wrapper.append(body);
+                if (content) {
+                    const body = document.createElement('div');
+                    body.className = 'vibot-message-content';
+                    body.textContent = content;
+                    renderMarkdown(body);
+                    wrapper.append(body);
+                }
+                if (Array.isArray(attachments) && attachments.length) {
+                    const attWrap = document.createElement('div');
+                    attWrap.className = 'vibot-msg-attachments';
+                    attachments.forEach((att) => {
+                        if (att.is_image && att.url) {
+                            const link = document.createElement('a');
+                            link.href = att.url;
+                            link.target = '_blank';
+                            link.rel = 'noopener noreferrer';
+                            const img = document.createElement('img');
+                            img.className = 'vibot-msg-img';
+                            img.src = att.url;
+                            img.alt = att.name || 'Lampiran gambar';
+                            link.append(img);
+                            attWrap.append(link);
+                        } else {
+                            const doc = document.createElement(att.url ? 'a' : 'span');
+                            doc.className = 'vibot-msg-doc';
+                            if (att.url) {
+                                doc.href = att.url;
+                                doc.target = '_blank';
+                                doc.rel = 'noopener noreferrer';
+                            }
+                            doc.innerHTML = `<i class="bi bi-file-earmark-text text-danger"></i><span class="text-truncate" style="max-width: 180px;">${escapeHtml(att.name || 'Dokumen')}</span>`;
+                            attWrap.append(doc);
+                        }
+                    });
+                    wrapper.append(attWrap);
+                }
 
                 const tools = Array.isArray(summary.tools_called) ? summary.tools_called : [];
                 if (role === 'assistant' && tools.length) {
@@ -406,11 +482,12 @@
                 return article;
             }
 
-            function typingMessage() {
+            function typingMessage(hasAttachments = false) {
                 const article = document.createElement('article');
                 article.className = 'vibot-message assistant';
                 article.dataset.typing = 'true';
-                article.innerHTML = '<span class="vibot-avatar"><i class="bi bi-stars"></i></span><div class="vibot-message-content"><span class="vibot-typing"><span></span><span></span><span></span></span></div>';
+                const label = hasAttachments ? 'ViBOT sedang menganalisis lampiran' : 'ViBOT sedang berpikir';
+                article.innerHTML = `<span class="vibot-avatar is-thinking"><i class="bi bi-stars"></i></span><div class="vibot-thinking-pill"><span class="vibot-thinking-text">${label}</span><span class="vibot-typing" aria-hidden="true"><span></span><span></span><span></span></span></div>`;
                 messages.append(article);
                 scrollToEnd();
                 return article;
@@ -471,30 +548,153 @@
                 window.history.replaceState({ url: targetUrl }, '', targetUrl);
             }, { signal: pageEvents.signal });
 
+            const vibotMain = document.getElementById('vibotMain');
+            const dropOverlay = document.getElementById('vibotDropOverlay');
+            const fileInput = document.getElementById('vibotFileInput');
+            const attachButton = document.getElementById('vibotAttach');
+            const previewContainer = document.getElementById('vibotAttachmentPreviews');
+            const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'txt', 'csv', 'ics'];
+            const maxFileBytes = 5 * 1024 * 1024;
+            let pendingFiles = [];
+            let dragDepth = 0;
+
+            function renderAttachmentPreviews() {
+                previewContainer.innerHTML = '';
+                previewContainer.hidden = pendingFiles.length === 0;
+                pendingFiles.forEach((file, index) => {
+                    const item = document.createElement('div');
+                    item.className = 'vibot-preview-item';
+                    if (file.type.startsWith('image/')) {
+                        const img = document.createElement('img');
+                        img.className = 'vibot-preview-thumb';
+                        const objUrl = URL.createObjectURL(file);
+                        img.src = objUrl;
+                        img.alt = file.name;
+                        img.onload = () => URL.revokeObjectURL(objUrl);
+                        item.append(img);
+                    } else {
+                        const icon = document.createElement('i');
+                        icon.className = 'bi bi-file-earmark-text text-danger fs-5 flex-shrink-0';
+                        item.append(icon);
+                    }
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'text-truncate flex-grow-1';
+                    nameSpan.textContent = file.name;
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'vibot-preview-remove';
+                    removeBtn.setAttribute('aria-label', `Hapus ${file.name}`);
+                    removeBtn.innerHTML = '&times;';
+                    removeBtn.addEventListener('click', () => {
+                        pendingFiles.splice(index, 1);
+                        renderAttachmentPreviews();
+                    });
+                    item.append(nameSpan, removeBtn);
+                    previewContainer.append(item);
+                });
+            }
+
+            function addAttachments(fileList) {
+                Array.from(fileList || []).forEach((file) => {
+                    if (pendingFiles.length >= 5) {
+                        showVitaNotification('Maksimal 5 lampiran per pesan.', true);
+                        return;
+                    }
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    if (!allowedExts.includes(ext)) {
+                        showVitaNotification(`Format ${file.name} tidak didukung. Gunakan JPG, PNG, WEBP, PDF, TXT, CSV, atau ICS.`, true);
+                        return;
+                    }
+                    if (file.size > maxFileBytes) {
+                        showVitaNotification(`Ukuran ${file.name} melebihi batas 5 MB.`, true);
+                        return;
+                    }
+                    pendingFiles.push(file);
+                });
+                renderAttachmentPreviews();
+            }
+
+            attachButton?.addEventListener('click', () => fileInput?.click(), { signal: pageEvents.signal });
+            fileInput?.addEventListener('change', () => {
+                addAttachments(fileInput.files);
+                fileInput.value = '';
+            }, { signal: pageEvents.signal });
+
+            if (vibotMain && dropOverlay) {
+                vibotMain.addEventListener('dragenter', (event) => {
+                    if (!event.dataTransfer?.types?.includes('Files')) return;
+                    event.preventDefault();
+                    dragDepth++;
+                    dropOverlay.hidden = false;
+                }, { signal: pageEvents.signal });
+
+                vibotMain.addEventListener('dragover', (event) => {
+                    if (!event.dataTransfer?.types?.includes('Files')) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'copy';
+                }, { signal: pageEvents.signal });
+
+                vibotMain.addEventListener('dragleave', (event) => {
+                    if (!event.dataTransfer?.types?.includes('Files')) return;
+                    event.preventDefault();
+                    dragDepth = Math.max(0, dragDepth - 1);
+                    if (dragDepth === 0) dropOverlay.hidden = true;
+                }, { signal: pageEvents.signal });
+
+                vibotMain.addEventListener('drop', (event) => {
+                    event.preventDefault();
+                    dragDepth = 0;
+                    dropOverlay.hidden = true;
+                    if (event.dataTransfer?.files?.length) {
+                        addAttachments(event.dataTransfer.files);
+                    }
+                }, { signal: pageEvents.signal });
+            }
+
+            input.addEventListener('paste', (event) => {
+                const items = Array.from(event.clipboardData?.items || []);
+                const imageFiles = items
+                    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+                    .map((item) => item.getAsFile())
+                    .filter(Boolean);
+                if (imageFiles.length) {
+                    addAttachments(imageFiles);
+                }
+            }, { signal: pageEvents.signal });
+
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
                 const message = input.value.trim();
-                if (!message || sending) return;
+                if ((!message && pendingFiles.length === 0) || sending) return;
+                const filesToSend = [...pendingFiles];
+                const previewAtts = filesToSend.map((file) => ({
+                    name: file.name,
+                    is_image: file.type.startsWith('image/'),
+                    url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null,
+                }));
                 const isNewConversation = !conversationId;
                 sending = true;
                 sendButton.disabled = true;
-                appendMessage('user', message);
+                appendMessage('user', message, {}, previewAtts);
                 input.value = '';
+                pendingFiles = [];
+                renderAttachmentPreviews();
                 resizeInput();
-                const typing = typingMessage();
+                const typing = typingMessage(filesToSend.length > 0);
 
                 try {
+                    const formData = new FormData();
+                    if (message) formData.append('message', message);
+                    if (conversationId) formData.append('conversation_id', conversationId);
+                    filesToSend.forEach((file) => formData.append('attachments[]', file));
+
                     const response = await fetch(form.action, {
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',
-                            'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': csrfToken,
                         },
-                        body: JSON.stringify({
-                            message,
-                            conversation_id: conversationId || null,
-                        }),
+                        body: formData,
                     });
                     const result = await response.json();
                     if (!response.ok || !result.success) {

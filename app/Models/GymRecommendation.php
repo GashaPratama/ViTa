@@ -62,4 +62,20 @@ class GymRecommendation extends Model
     {
         return WeeklySchedule::nextOccurrence($this->day_of_week, $this->start_time);
     }
+
+    public function formattedTimeRange(): ?string
+    {
+        if ($this->start_time === null || trim($this->start_time) === '') {
+            return null;
+        }
+
+        $startFormatted = substr($this->start_time, 0, 5);
+        if ($this->duration_minutes !== null && $this->duration_minutes > 0) {
+            $start = CarbonImmutable::createFromFormat('H:i', $startFormatted, config('app.timezone'));
+
+            return $startFormatted.' - '.$start->addMinutes($this->duration_minutes)->format('H:i');
+        }
+
+        return $startFormatted;
+    }
 }

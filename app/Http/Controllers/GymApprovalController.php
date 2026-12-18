@@ -70,8 +70,8 @@ class GymApprovalController extends Controller
             ->findOrFail($rec->getKey());
         $overrides = $request->validate([
             'day_of_week' => ['sometimes', 'required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
-            'start_time' => ['sometimes', 'required', 'date_format:H:i'],
-            'duration_minutes' => ['sometimes', 'required', 'integer', in_array($ownedRecommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 'between:1,180' : 'between:15,180'],
+            'start_time' => ['sometimes', 'nullable', 'date_format:H:i'],
+            'duration_minutes' => ['sometimes', 'nullable', 'integer', in_array($ownedRecommendation->activity_category, ['eye_break', 'meal_reminder'], true) ? 'between:1,180' : 'between:15,180'],
             'workout_type' => ['sometimes', 'required', 'string', 'max:120'],
             'focus_area' => ['sometimes', $ownedRecommendation->activity_category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:255'],
             'location' => ['sometimes', in_array($ownedRecommendation->activity_category, ['gym', 'leisure'], true) ? 'nullable' : 'prohibited', 'string', 'max:255'],
@@ -220,7 +220,7 @@ class GymApprovalController extends Controller
             $start = in_array($schedule->category, ['gym', 'deep_work', 'leisure'], true)
                 ? $schedule->plannedOccurrence()
                 : WeeklySchedule::nextOccurrence($schedule->day_of_week, $schedule->start_time);
-            $end = $start->addMinutes($schedule->duration_minutes);
+            $end = $start->addMinutes($schedule->duration_minutes ?? 60);
             $lines = [
                 ...$lines,
                 'BEGIN:VEVENT',
