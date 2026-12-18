@@ -99,7 +99,11 @@ class ActiveSchedule extends Model
             return CarbonImmutable::instance($this->scheduled_at);
         }
 
-        $reference = ($this->updated_at ?? $this->created_at)->copy()->startOfDay()->subSecond();
+        $baseTimestamp = $this->updated_at ?? $this->created_at ?? now(config('app.timezone'));
+        $reference = CarbonImmutable::instance($baseTimestamp)
+            ->setTimezone(config('app.timezone'))
+            ->startOfDay()
+            ->subSecond();
 
         return WeeklySchedule::nextOccurrence($this->day_of_week, $this->start_time, $reference);
     }

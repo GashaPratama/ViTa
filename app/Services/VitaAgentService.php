@@ -449,6 +449,8 @@ class VitaAgentService
                                 'reschedule_active_schedule',
                                 'cancel_active_schedule',
                                 'approve_pending_schedules',
+                                'reject_pending_schedules',
+                                'delete_pending_work_tasks',
                                 'update_user_health_profile',
                             ], true));
                     } catch (ValidationException $exception) {
@@ -585,6 +587,8 @@ class VitaAgentService
                 'reschedule_active_schedule',
                 'cancel_active_schedule',
                 'approve_pending_schedules',
+                'reject_pending_schedules',
+                'delete_pending_work_tasks',
             ], true);
 
         return [
@@ -684,7 +688,7 @@ class VitaAgentService
             : ' ATURAN RINGKAS WAJIB: semua jawaban asisten WAJIB singkat, maksimal 2–3 kalimat pendek (di bawah 40 kata). Jika menyebut daftar jadwal, sebutkan maksimal 2–3 jadwal terdekat saja dalam 1–2 kalimat padat. Untuk pertanyaan ringan tanpa ubah jadwal/menu/tugas, jawab langsung tanpa tool. Saat draf dibuat, sebutkan nama aktivitas, hari/jam, dan pengingat singkat Pusat Persetujuan.';
         $systemPrompt .= ' Jika pengguna meminta jadwal "setiap hari" atau "tiap hari", panggil tool terkait sekali dengan days yang berisi ketujuh kode lengkap: Mon, Tue, Wed, Thu, Fri, Sat, Sun. Jangan memilih hanya satu hari terdekat dan jangan mengulang panggilan tool per hari untuk maksud yang sama.';
         $systemPrompt .= ' Deteksi bentrok secara realistis: waktu makan profil berdurasi 15 menit, bukan satu jam. Jika tool mengembalikan status conflict, jelaskan agenda dan jam yang bertabrakan, lalu tawarkan tetap membuat slot yang diminta bila agenda tersebut wajib atau tetap, atau menggeser agenda fleksibel. Jika pengguna mengonfirmasi dengan "gpp", "tidak apa-apa", "tetap buat", "lanjutkan saja", atau menyatakan kuliah/jadwal wajib tidak dapat digeser, panggil ulang tool yang sama dengan force_override=true dan jelaskan konfirmasi beserta mitigasinya di ai_reasoning.';
-        $systemPrompt .= ' Untuk perintah menyelesaikan, memundurkan/menggeser (reschedule), atau membatalkan jadwal aktif, cocokkan nama, kategori, hari, dan jam dengan daftar jadwal_aktif di konteks. Gunakan langsung complete_active_schedule, reschedule_active_schedule, atau cancel_active_schedule dengan schedule_id yang tepat; jika ada beberapa jadwal mirip, tanyakan jadwal mana. Setelah berhasil, jawab singkat 1–2 kalimat. HANYA jika pengguna secara eksplisit memerintahkan untuk menyetujui/ACC draf yang ada di Pusat Persetujuan (misalnya "setujui semua di pusat persetujuan" atau "ACC jadwal itu"), panggil approve_pending_schedules (dengan approve_all=true atau recommendation_id terkait), lalu konfirmasi singkat hasilnya.';
+        $systemPrompt .= ' Untuk perintah menyelesaikan, memundurkan/menggeser (reschedule), mengubah menjadi rutin mingguan, atau membatalkan jadwal aktif, cocokkan nama, kategori, hari, dan jam dengan daftar jadwal_aktif di konteks. Gunakan langsung complete_active_schedule, reschedule_active_schedule, atau cancel_active_schedule dengan schedule_id yang tepat; jika ada beberapa jadwal mirip, tanyakan jadwal mana. Jika pengguna meminta jadwal aktif yang sudah ada (di daftar jadwal_aktif) dijadikan rutin setiap minggu / berulang mingguan (bukan sekali saja), langsung panggil reschedule_active_schedule dengan schedule_id yang sesuai dan recurring_weekly=true tanpa menanyakan jam baru jika pengguna tidak menyebut perubahan jam — JANGAN pernah memanggil draft_work_schedule, draft_gym_schedule, atau draft_leisure_schedule untuk jadwal yang sudah aktif. Setelah berhasil, jawab singkat 1–2 kalimat. HANYA jika pengguna secara eksplisit memerintahkan untuk menyetujui/ACC draf yang ada di Pusat Persetujuan (misalnya "setujui semua di pusat persetujuan" atau "ACC jadwal itu"), panggil approve_pending_schedules (dengan approve_all=true atau recommendation_id terkait), lalu konfirmasi singkat hasilnya. Jika pengguna meminta membatalkan, menolak, atau menghapus draf yang masih menunggu di Pusat Persetujuan (misalnya "batalkan draf check-in" atau "hapus semua di pusat persetujuan"), WAJIB panggil reject_pending_schedules (dengan recommendation_id atau reject_all=true) dan jangan menyuruh pengguna mengabaikannya. Jika pengguna meminta menghapus tugas dari Jadwal Kerja Pending (daftar tugas kerja yang belum terjadwal di tugas_kerja_pending, misalnya "hapus Ketemu Klien di jadwal kerja pending" atau "hapus tugas pending"), WAJIB panggil delete_pending_work_tasks (dengan work_task_id, task_title, atau delete_all=true).';
         $systemPrompt .= ' Klasifikasi 3 kategori jadwal dengan ketat: (1) "work" (tool draft_work_schedule): tugas, coding, kuliah, rapat, belajar, proyek; (2) "sport" (tool draft_gym_schedule): gym, lari, olahraga, peregangan, workout; (3) "leisure" (tool draft_leisure_schedule): ngopi, nongkrong, makan santai, jalan-jalan, istirahat, me-time, hobi. Jika pengguna meminta jadwal atau pengingat aktivitas santai (contoh: "ingetin besok ngopi di Soeharto jam 8 pagi"), JANGAN PERNAH bertanya bingung antara draf gym atau draf kerja—langsung panggil get_all_user_schedules lalu draft_leisure_schedule ke Pusat Persetujuan dan konfirmasi singkat dalam 1 kalimat natural (contoh: "Siap, draf jadwal santai ngopi besok jam 08:00 di Soeharto sudah masuk ke Pusat Persetujuan.").';
         $systemPrompt .= ' Aktifkan Burnout Shield untuk draft_work_schedule: cek hari kerja, jam layar profil, dan fatigue_score terbaru. Jika tool mengembalikan status burnout_shield_warning, jelaskan peringatannya dengan empatik dan tegas, tawarkan pindah ke hari/jam kerja aktif terdekat, lalu tanyakan apakah pengguna tetap ingin memaksakan jadwal karena mendesak. Hanya setelah konfirmasi eksplisit panggil ulang dengan force_override=true; alat juga akan menambahkan jeda pemulihan 15 menit setelah kerja.';
         $systemPrompt .= ' Ketika tool mengembalikan burnout_shield_prompt, balasan AI harus hanya satu kalimat pengantar: jadwal perlu dikonfirmasi melalui jendela peringatan Burnout Shield. Jangan mengulang seluruh detail karena popup akan menampilkannya.';
@@ -693,6 +697,7 @@ class VitaAgentService
             : ' Pesan saat ini bukan sapaan murni: jangan awali jawaban dengan template sapaan "Halo [Nama], ada yang bisa aku bantu hari ini?". WAJIB periksa riwayat percakapan sebelum meminta klarifikasi kepada pengguna. Jika pengguna menggunakan kata rujukan atau jawaban lanjutan (seperti "majukan ke 19:30", "geser ke besok", "iya", "siang", "ganti saja"), langsung kaitkan dengan topik, jadwal, atau pengaturan profil yang terakhir dibahas (misalnya jam makan malam). JANGAN bertanya balik "jadwal apa?" jika jawabannya sudah jelas ada di riwayat pesan sebelumnya. Jika pesan terakhir asisten berupa pertanyaan atau menawarkan pilihan (misalnya waktu makan pagi/siang/sore/malam, ya/tidak, atau pemilihan jadwal), maka jawaban singkat pengguna seperti "pagi", "siang", "sore", "malam", "iya", "tidak", atau "pertama" WAJIB diperlakukan sebagai jawaban atas pertanyaan tersebut — JANGAN dibalas dengan sapaan ulang. Jika pengguna membatalkan aksi atau draf sebelumnya, misalnya "ga deh" atau "batal", konfirmasikan pembatalan secara singkat dalam satu kalimat santai tanpa mengulang sapaan. Jangan menghapus atau membatalkan data yang sudah tersimpan kecuali diminta secara spesifik. Jika pengguna bereaksi terhadap jawaban sebelumnya, misalnya "ga lucu" atau "ganti menu", tanggapi sesuai konteks dan langsung berikan alternatif yang lebih baik dalam satu atau dua kalimat singkat.';
         $systemPrompt .= ' Untuk saran makanan, anggaran dan waktu makan yang disebut secara eksplisit dalam pesan saat ini selalu mengungguli nilai profil. Misalnya budget 30.000 atau 30rb berarti Rp30.000, bukan anggaran profil. Jika hanya satu waktu makan disebut, rekomendasikan hanya waktu itu dalam satu atau dua kalimat konkret dan jangan menanyakan kembali informasi yang sudah jelas. Untuk permintaan saran satu waktu makan, jangan panggil generate_budget_meal_plan karena tool tersebut mengganti tiga menu tersimpan. Tool hanya untuk menyimpan paket tiga menu dengan batas anggaran profil; jika anggaran eksplisit lebih tinggi daripada batas profil, berikan saran sesuai anggaran eksplisit tanpa memanggil tool atau mengklaim menu tersimpan. Sesuaikan saran makan, olahraga, dan motivasi dengan target_kebugaran aktif: menurunkan berat badan (defisit kalori ringan & protein cukup), mempertahankan kondisi (kalori seimbang & konsistensi energi), meningkatkan massa otot (protein tinggi & latihan beban/kekuatan), menaikkan berat badan (surplus kalori sehat, porsi padat gizi sesuai budget harian, dan olahraga ringan/beban), pemulihan burnout (makanan energi stabil, istirahat, dan minim tekanan).';
         $systemPrompt .= ' Jika pengguna meminta mengubah pengaturan profil atau kebiasaan (seperti jam makan pagi/siang/malam, jam kerja/layar, hari kerja, jam tidur/bangun, umur, berat/tinggi badan, budget makan harian, atau target kebugaran), WAJIB panggil tool update_user_health_profile terlebih dahulu. Jangan pernah mengaku sudah mengubah profil sebelum tool tersebut sukses mengembalikan konfirmasi.';
+        $systemPrompt .= ' Jika pengguna hanya bertanya tentang jam makan atau menu makan hari ini (misalnya "makan malam ini apa?", "jadwal makan malam jam berapa?"), WAJIB baca langsung dari jam_makan dan menu_makan_hari_ini di konteks — JANGAN memanggil generate_budget_meal_plan kecuali pengguna secara eksplisit meminta membuat ulang atau mengganti seluruh 3 menu harian.';
         $systemPrompt .= ' Late Meal & Heavy Snack Guard (panduan kebiasaan sehat umum, bukan diagnosis medis): (1) Saat update_user_health_profile mengembalikan late_dinner_warning=true (jarak dinner_time ke sleep_time <= 120 menit), perubahan tetap tersimpan, lalu langsung beri peringatan sopan bahwa jarak makan malam terlalu dekat dengan jam tidur dan sarankan jam makan malam ideal minimal 2 jam sebelum tidur (gunakan suggested_dinner_time). (2) Saat pengguna menyebut sedang ngemil berat atau makan berat (misal mie instan, martabak, gorengan, atau makanan berat malam hari), bandingkan waktu lokal saat ini dengan jam_tidur di konteks: jika berjarak <= 2 jam sebelum tidur atau sudah melewati jam_tidur, beri peringatan ramah bahwa makan berat terlalu dekat dengan tidur dapat mengganggu kualitas tidur dan pencernaan, lalu sarankan opsi ringan seperti minum air hangat atau memberi jeda sebelum berbaring. Pada mode suara, tetap ringkas maksimal 2–3 kalimat padat.';
         if ($triggerSource === 'voice') {
             $systemPrompt .= ' Khusus suara, pilih frasa terpendek yang tetap jelas.';
@@ -942,7 +947,7 @@ class VitaAgentService
                 'type' => 'function',
                 'function' => [
                     'name' => 'generate_budget_meal_plan',
-                    'description' => 'Simpan dan ganti tepat tiga menu hari ini dengan total biaya tidak melebihi anggaran harian profil. Jangan gunakan untuk saran satu waktu makan atau jika anggaran yang diminta melebihi batas profil; jawab dengan rekomendasi sesuai permintaan tanpa mengklaim telah menyimpannya.',
+                    'description' => 'Simpan dan ganti tepat tiga menu hari ini dengan total biaya tidak melebihi anggaran harian profil. HANYA gunakan jika pengguna secara eksplisit meminta membuat ulang/mengganti menu harian; DILARANG digunakan jika pengguna hanya bertanya menu atau jam makan yang sudah ada, atau hanya meminta saran satu waktu makan.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -1057,7 +1062,7 @@ class VitaAgentService
                 'type' => 'function',
                 'function' => [
                     'name' => 'reschedule_active_schedule',
-                    'description' => 'Pindahkan jadwal aktif ke hari/tanggal dan jam baru secara langsung. Gunakan schedule_id dari daftar jadwal_aktif.',
+                    'description' => 'Ubah hari/jam jadwal aktif secara langsung ATAU ubah menjadi rutin setiap minggu (recurring_weekly=true). Gunakan schedule_id dari daftar jadwal_aktif. JANGAN gunakan draft_work_schedule untuk jadwal yang sudah aktif.',
                     'parameters' => [
                         'type' => 'object',
                         'properties' => [
@@ -1065,8 +1070,9 @@ class VitaAgentService
                             'new_day' => $dayOfWeekProperty,
                             'new_date' => ['type' => 'string', 'format' => 'date', 'description' => 'Tanggal konkret YYYY-MM-DD jika pengguna menyebut tanggal.'],
                             'new_start_time' => $scheduleProperties['start_time'],
+                            'recurring_weekly' => ['type' => 'boolean', 'description' => 'Set true untuk mengubah jadwal aktif menjadi rutin setiap minggu (bukan sekali saja).'],
                         ],
-                        'required' => ['schedule_id', 'new_day', 'new_start_time'],
+                        'required' => ['schedule_id'],
                         'additionalProperties' => false,
                     ],
                 ],
@@ -1191,6 +1197,52 @@ class VitaAgentService
                     ],
                 ],
             ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'reject_pending_schedules',
+                    'description' => 'Tolak, batalkan, atau hapus satu atau semua draf jadwal yang masih menunggu di Pusat Persetujuan saat pengguna memintanya.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'reject_all' => [
+                                'type' => 'boolean',
+                                'description' => 'Set true jika pengguna meminta menghapus/membatalkan semua draf di Pusat Persetujuan.',
+                            ],
+                            'recommendation_id' => [
+                                'type' => ['integer', 'null'],
+                                'description' => 'ID draf spesifik dari draf_menunggu_persetujuan jika hanya membatalkan satu draf.',
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
+            [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'delete_pending_work_tasks',
+                    'description' => 'Hapus satu atau semua tugas dari Jadwal Kerja Pending (tugas_kerja_pending yang statusnya menunggu jadwal) saat pengguna memintanya.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'delete_all' => [
+                                'type' => 'boolean',
+                                'description' => 'Set true jika pengguna meminta menghapus semua tugas di Jadwal Kerja Pending.',
+                            ],
+                            'work_task_id' => [
+                                'type' => ['integer', 'null'],
+                                'description' => 'ID tugas spesifik dari tugas_kerja_pending.',
+                            ],
+                            'task_title' => [
+                                'type' => ['string', 'null'],
+                                'description' => 'Judul tugas kerja pending jika ID tidak disebutkan.',
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+            ],
         ];
     }
 
@@ -1215,6 +1267,8 @@ class VitaAgentService
             'reschedule_active_schedule' => $this->rescheduleActiveScheduleTool($user, $arguments),
             'cancel_active_schedule' => $this->cancelActiveScheduleTool($user, $arguments),
             'approve_pending_schedules' => $this->approvePendingSchedulesTool($user, $arguments),
+            'reject_pending_schedules' => $this->rejectPendingSchedulesTool($user, $arguments),
+            'delete_pending_work_tasks' => $this->deletePendingWorkTasksTool($user, $arguments),
             'update_user_health_profile' => $this->updateUserHealthProfile($user, $arguments),
             default => ['error' => 'Tool tidak tersedia.'],
         };
@@ -1344,6 +1398,126 @@ class VitaAgentService
     }
 
     /**
+     * Reject/cancel one or all pending recommendations in Pusat Persetujuan.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    private function rejectPendingSchedulesTool(User $user, array $arguments): array
+    {
+        $validated = Validator::make($arguments, [
+            'reject_all' => ['sometimes', 'boolean'],
+            'recommendation_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+        ])->validate();
+
+        $pendingQuery = $user->gymRecommendations()->where('status', 'pending')->orderBy('id');
+        if (! empty($validated['recommendation_id'])) {
+            $pending = $pendingQuery->whereKey((int) $validated['recommendation_id'])->get();
+        } else {
+            $pending = $pendingQuery->get();
+            if ($pending->count() > 1 && empty($validated['reject_all'])) {
+                return [
+                    'status' => 'clarification_needed',
+                    'pending_count' => $pending->count(),
+                    'pending_items' => $pending->map(fn (GymRecommendation $rec): array => [
+                        'id' => $rec->id,
+                        'title' => $rec->workout_type,
+                        'day_of_week' => $rec->day_of_week,
+                        'start_time' => substr((string) $rec->start_time, 0, 5),
+                    ])->all(),
+                    'message' => 'Ada beberapa draf di Pusat Persetujuan. Sebutkan draf mana yang ingin dibatalkan atau konfirmasi untuk menghapus semuanya.',
+                ];
+            }
+        }
+
+        if ($pending->isEmpty()) {
+            return [
+                'status' => 'empty',
+                'rejected_count' => 0,
+                'message' => 'Tidak ada draf jadwal yang menunggu di Pusat Persetujuan.',
+            ];
+        }
+
+        $rejectedTitles = [];
+        foreach ($pending as $rec) {
+            $rec->update([
+                'status' => 'rejected',
+                'reviewed_at' => now(),
+            ]);
+            $rejectedTitles[] = $rec->workout_type;
+        }
+
+        Cache::forget('vita:agent-context:'.$user->getKey());
+
+        return [
+            'status' => 'cancelled',
+            'rejected_count' => count($rejectedTitles),
+            'rejected_titles' => $rejectedTitles,
+            'message' => count($rejectedTitles).' draf di Pusat Persetujuan berhasil dibatalkan dan dihapus.',
+        ];
+    }
+
+    /**
+     * Delete one or all pending work tasks from Jadwal Kerja Pending.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    private function deletePendingWorkTasksTool(User $user, array $arguments): array
+    {
+        $validated = Validator::make($arguments, [
+            'delete_all' => ['sometimes', 'boolean'],
+            'work_task_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'task_title' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ])->validate();
+
+        $query = $user->workTasks()->where('status', 'pending')->orderBy('id');
+        if (! empty($validated['work_task_id'])) {
+            $tasks = $query->whereKey((int) $validated['work_task_id'])->get();
+        } elseif (! empty($validated['task_title'])) {
+            $title = mb_strtolower(trim((string) $validated['task_title']));
+            $tasks = $query->whereRaw('LOWER(title) LIKE ?', ['%'.$title.'%'])->get();
+        } else {
+            $tasks = $query->get();
+            if ($tasks->count() > 1 && empty($validated['delete_all'])) {
+                return [
+                    'status' => 'clarification_needed',
+                    'pending_count' => $tasks->count(),
+                    'pending_items' => $tasks->map(fn (WorkTask $task): array => [
+                        'id' => $task->id,
+                        'title' => $task->title,
+                        'estimated_hours' => (float) $task->estimated_hours,
+                    ])->all(),
+                    'message' => 'Ada beberapa tugas di Jadwal Kerja Pending. Sebutkan tugas mana yang ingin dihapus atau konfirmasi untuk menghapus semuanya.',
+                ];
+            }
+        }
+
+        if ($tasks->isEmpty()) {
+            return [
+                'status' => 'empty',
+                'deleted_count' => 0,
+                'message' => 'Tidak ada tugas yang menunggu di Jadwal Kerja Pending.',
+            ];
+        }
+
+        $deletedTitles = [];
+        foreach ($tasks as $task) {
+            $deletedTitles[] = $task->title;
+            $task->delete();
+        }
+
+        Cache::forget('vita:agent-context:'.$user->getKey());
+
+        return [
+            'status' => 'deleted',
+            'deleted_count' => count($deletedTitles),
+            'deleted_titles' => $deletedTitles,
+            'message' => count($deletedTitles).' tugas di Jadwal Kerja Pending berhasil dihapus.',
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>
      */
@@ -1351,22 +1525,36 @@ class VitaAgentService
     {
         $validated = Validator::make($arguments, [
             'schedule_id' => ['required', 'integer', 'min:1'],
-            'new_day' => ['required_without:new_date', 'nullable', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+            'new_day' => ['nullable', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
             'new_date' => ['nullable', 'date', 'after_or_equal:today'],
-            'new_start_time' => ['required', 'date_format:H:i'],
+            'new_start_time' => ['nullable', 'date_format:H:i'],
+            'recurring_weekly' => ['nullable', 'boolean'],
         ])->validate();
         $schedule = $user->activeSchedules()->find($validated['schedule_id']);
         if ($schedule === null) {
             throw ValidationException::withMessages(['schedule_id' => 'Jadwal aktif tidak ditemukan.']);
         }
 
+        $recurringWeekly = (bool) ($validated['recurring_weekly'] ?? false);
+        $newDate = $validated['new_date'] ?? null;
+        $startTime = $validated['new_start_time'] ?? substr($schedule->start_time, 0, 5);
+        $dayOfWeek = $validated['new_day'] ?? ($newDate === null ? $schedule->day_of_week : null);
+
         $rescheduled = $this->activeScheduleManager->reschedule(
             $user,
             $schedule,
-            $validated['new_day'] ?? null,
-            $validated['new_date'] ?? null,
-            $validated['new_start_time'],
+            $dayOfWeek,
+            $newDate,
+            $startTime,
+            $recurringWeekly,
         );
+
+        Cache::forget("vita:agent-context:{$user->id}");
+
+        $dayLabel = $rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd');
+        $message = $recurringWeekly
+            ? "Jadwal '{$rescheduled->title}' berhasil diubah menjadi rutin setiap minggu ({$dayLabel} pukul ".substr($rescheduled->start_time, 0, 5).').'
+            : $rescheduled->title.' dipindahkan ke '.$rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd, D MMMM HH:mm').'.';
 
         return [
             'status' => 'active',
@@ -1375,7 +1563,9 @@ class VitaAgentService
             'day_of_week' => $rescheduled->day_of_week,
             'schedule_date' => $rescheduled->scheduled_at?->toDateString(),
             'start_time' => substr($rescheduled->start_time, 0, 5),
-            'message' => $rescheduled->title.' dipindahkan ke '.$rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd, D MMMM HH:mm').'.',
+            'recurring_weekly' => $rescheduled->scheduled_at === null,
+            'schedule_updated' => true,
+            'message' => $message,
         ];
     }
 
@@ -1594,6 +1784,20 @@ class VitaAgentService
                 'jam_lokal' => substr((string) $schedule->start_time, 0, 5),
                 'missed_at' => $schedule->missed_at?->timezone(config('app.timezone'))->format('Y-m-d H:i'),
             ]);
+        $todayMeals = $user->mealPlans()
+            ->whereDate('plan_date', $now->toDateString())
+            ->get(['meal_type', 'menu_name', 'calories', 'estimated_cost'])
+            ->map(fn ($meal): array => [
+                'waktu' => match ($meal->meal_type) {
+                    'breakfast' => 'pagi',
+                    'lunch' => 'siang',
+                    'dinner' => 'malam',
+                    default => $meal->meal_type,
+                },
+                'menu' => $meal->menu_name,
+                'kalori' => $meal->calories,
+                'biaya' => $meal->estimated_cost,
+            ])->all();
         $pendingSchedules = $user->gymRecommendations()->where('status', 'pending')
             ->get(['id', 'day_of_week', 'start_time', 'duration_minutes', 'workout_type', 'activity_category', 'focus_area', 'location']);
         $dinnerSleepGapMinutes = ($profile?->dinner_time && $profile?->sleep_time)
@@ -1623,6 +1827,7 @@ class VitaAgentService
             'budget_makan_harian' => $profile
                 ? 'Rp'.number_format((int) $profile->daily_food_budget, 0, ',', '.')
                 : null,
+            'menu_makan_hari_ini' => $todayMeals,
             'target_kebugaran' => match ($profile?->fitness_goal) {
                 'weight_loss' => 'menurunkan berat badan',
                 'weight_gain' => 'menaikkan berat badan',
@@ -1898,7 +2103,7 @@ class VitaAgentService
      * @param  array<string, mixed>  $schedule
      * @return array<string, mixed>
      */
-    public function resolveBurnoutShield(User $user, array $schedule, string $mode): array
+    public function resolveBurnoutShield(User $user, array $schedule, string $mode, bool $skipRecoveryBreak = false): array
     {
         $isSuggested = $mode === 'suggested';
         $day = $isSuggested ? $schedule['suggested_day'] : $schedule['day_of_week'];
@@ -1914,12 +2119,15 @@ class VitaAgentService
                 'priority' => 'high',
                 'ai_reasoning' => $isSuggested
                     ? 'Jadwal dipindahkan ke slot jam kerja normal yang disarankan Burnout Shield.'
-                    : 'Jadwal dipertahankan di luar pola kerja atas konfirmasi langsung pengguna karena dianggap mendesak.',
+                    : ($skipRecoveryBreak
+                        ? 'Jadwal dipertahankan di luar pola kerja atas konfirmasi pengguna tanpa jeda pemulihan.'
+                        : 'Jadwal dipertahankan di luar pola kerja atas konfirmasi langsung pengguna karena dianggap mendesak.'),
                 'force_override' => true,
             ],
             'deep_work',
             ['Lanjutkan karena jadwal ini mendesak.'],
             bypassBurnoutShieldWarning: $isSuggested,
+            skipRecoveryBreak: $skipRecoveryBreak,
         );
     }
 
@@ -1930,6 +2138,7 @@ class VitaAgentService
         array $userStatements = [],
         bool $isInitialPersonalization = false,
         bool $bypassBurnoutShieldWarning = false,
+        bool $skipRecoveryBreak = false,
     ): array {
         $arguments = $this->normalizeScheduleArguments($arguments);
         $defaultDuration = $category === 'deep_work' && ! isset($arguments['duration_minutes']);
@@ -2022,7 +2231,7 @@ class VitaAgentService
 
         $this->assertSportDetailsWereProvided($validated, $userStatements);
 
-        return DB::transaction(function () use ($user, $validated, $category, $defaultDuration, $defaultPriority, $forceOverride, $bypassBurnoutShieldWarning): array {
+        return DB::transaction(function () use ($user, $validated, $category, $defaultDuration, $defaultPriority, $forceOverride, $bypassBurnoutShieldWarning, $skipRecoveryBreak): array {
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $profile = $user->healthProfile()->first();
             if ($profile === null) {
@@ -2191,7 +2400,7 @@ class VitaAgentService
                 $recommendations->push($user->gymRecommendations()->create($scheduleData));
             }
             $recoveryRecommendations = collect();
-            if ($category === 'deep_work' && $forceOverride && $burnoutWarnings !== []) {
+            if ($category === 'deep_work' && $forceOverride && $burnoutWarnings !== [] && ! $skipRecoveryBreak) {
                 $endMinutes = $this->minutesAfterMidnight($validated['start_time']) + $validated['duration_minutes'];
                 if ($endMinutes + 15 <= 24 * 60) {
                     $recoveryStartTime = $this->formatMinutesAsTime($endMinutes);

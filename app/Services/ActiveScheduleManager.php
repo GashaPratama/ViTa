@@ -55,22 +55,30 @@ class ActiveScheduleManager
         ?string $dayOfWeek,
         ?string $scheduleDate,
         string $startTime,
+        bool $recurringWeekly = false,
     ): ActiveSchedule {
-        return DB::transaction(function () use ($user, $schedule, $dayOfWeek, $scheduleDate, $startTime): ActiveSchedule {
+        return DB::transaction(function () use ($user, $schedule, $dayOfWeek, $scheduleDate, $startTime, $recurringWeekly): ActiveSchedule {
             $this->lockUser($user);
             $current = $user->activeSchedules()->lockForUpdate()->findOrFail($schedule->getKey());
-            $occurrence = $scheduleDate !== null
-                ? CarbonImmutable::parse($scheduleDate.' '.$startTime, config('app.timezone'))
-                : WeeklySchedule::nextOccurrence($dayOfWeek ?? $current->day_of_week, $startTime);
+            $resolvedDay = $dayOfWeek ?? $current->day_of_week;
+            $occurrence = null;
 
-            if ($occurrence->lessThanOrEqualTo(now(config('app.timezone')))) {
-                throw ValidationException::withMessages([
-                    'schedule_date' => 'Pilih tanggal dan jam yang masih akan datang.',
-                ]);
+            if (! $recurringWeekly) {
+                $occurrence = $scheduleDate !== null
+                    ? CarbonImmutable::parse($scheduleDate.' '.$startTime, config('app.timezone'))
+                    : WeeklySchedule::nextOccurrence($resolvedDay, $startTime);
+
+                if ($occurrence->lessThanOrEqualTo(now(config('app.timezone')))) {
+                    throw ValidationException::withMessages([
+                        'schedule_date' => 'Pilih tanggal dan jam yang masih akan datang.',
+                    ]);
+                }
+
+                $resolvedDay = $scheduleDate !== null ? $occurrence->format('l') : $resolvedDay;
             }
 
             $current->update([
-                'day_of_week' => $scheduleDate !== null ? $occurrence->format('l') : ($dayOfWeek ?? $current->day_of_week),
+                'day_of_week' => $resolvedDay,
                 'start_time' => $startTime,
                 'scheduled_at' => $occurrence,
                 'is_completed' => false,

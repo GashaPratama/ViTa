@@ -448,17 +448,20 @@ class AgentController extends Controller
             'suggested_day' => ['required_if:mode,suggested', 'nullable', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
             'suggested_time' => ['required_if:mode,suggested', 'nullable', 'date_format:H:i'],
             'category' => ['sometimes', 'in:deep_work'],
+            'skip_recovery_break' => ['sometimes', 'boolean'],
         ]);
+        $skipRecoveryBreak = (bool) ($validated['skip_recovery_break'] ?? false);
         $result = $agent->resolveBurnoutShield(
             $request->user(),
             $validated,
             $validated['mode'],
+            $skipRecoveryBreak,
         );
 
         return response()->json([
             'success' => true,
             'message' => $validated['mode'] === 'force'
-                ? 'Draf kerja dan jeda pemulihan 15 menit berhasil dibuat.'
+                ? ($skipRecoveryBreak ? 'Draf kerja berhasil dibuat tanpa jeda pemulihan.' : 'Draf kerja dan jeda pemulihan 15 menit berhasil dibuat.')
                 : 'Draf dipindahkan ke jam kerja aman dan menunggu persetujuan.',
             'result' => $result,
             'pending_count' => $approvalGrouper->pendingCount($request->user()),
@@ -473,7 +476,7 @@ class AgentController extends Controller
         }
 
         $config = $agent->realtimeSessionConfig($request->user());
-        $model = (string) config('services.openai.realtime_model', 'gpt-4o-realtime-preview');
+        $model = (string) config('services.openai.realtime_model', 'gpt-realtime-mini');
         $voice = (string) config('services.openai.tts_voice', 'echo');
         $baseUrl = rtrim((string) config('services.openai.base_url', 'https://api.openai.com/v1'), '/');
 
@@ -482,14 +485,29 @@ class AgentController extends Controller
                 ->withToken($apiKey)
                 ->connectTimeout(5)
                 ->timeout(20)
-                ->post($baseUrl.'/realtime/sessions', [
-                    'model' => $model,
-                    'voice' => $voice,
-                    'instructions' => $config['instructions'],
-                    'tools' => $config['tools'],
-                    'tool_choice' => 'auto',
-                    'turn_detection' => [
-                        'type' => 'server_vad',
+                ->post($baseUrl.'/realtime/client_secrets', [
+                    'session' => [
+                        'type' => 'realtime',
+                        'model' => $model,
+                        'instructions' => $config['instructions'],
+                        'tools' => $config['tools'],
+                        'tool_choice' => 'auto',
+                        'audio' => [
+                            'input' => [
+                                'transcription' => [
+                                    'model' => 'gpt-4o-mini-transcribe',
+                                ],
+                                'turn_detection' => [
+                                    'type' => 'server_vad',
+                                    'threshold' => 0.65,
+                                    'prefix_padding_ms' => 400,
+                                    'silence_duration_ms' => 1000,
+                                ],
+                            ],
+                            'output' => [
+                                'voice' => $voice,
+                            ],
+                        ],
                     ],
                 ]);
         } catch (ConnectionException $exception) {
@@ -517,8 +535,16 @@ class AgentController extends Controller
         }
 
         $sessionPayload = $response->json();
-        if (is_array($sessionPayload) && empty($sessionPayload['model'])) {
-            $sessionPayload['model'] = $model;
+        if (is_array($sessionPayload)) {
+            if (empty($sessionPayload['model'])) {
+                $sessionPayload['model'] = $model;
+            }
+            if (empty($sessionPayload['client_secret']['value']) && ! empty($sessionPayload['value'])) {
+                $sessionPayload['client_secret'] = [
+                    'value' => $sessionPayload['value'],
+                    'expires_at' => $sessionPayload['expires_at'] ?? null,
+                ];
+            }
         }
 
         return response()->json($sessionPayload)->header('Cache-Control', 'no-store');

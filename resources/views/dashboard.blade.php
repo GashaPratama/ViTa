@@ -362,7 +362,7 @@
             if (!donutAllocationCard || !timelineScheduleCard) return;
 
             const syncHeight = () => {
-                if (window.innerWidth >= 992) {
+                if (window.innerWidth >= 1200) {
                     timelineScheduleCard.style.height = `${donutAllocationCard.offsetHeight}px`;
                 } else {
                     timelineScheduleCard.style.height = 'auto';

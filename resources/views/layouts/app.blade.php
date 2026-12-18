@@ -788,6 +788,13 @@
             initializeVitaScheduleDayFilters();
             executeVitaPageScripts(page);
             initializeVitaDailyMeals();
+            window.requestAnimationFrame(() => {
+                const donut = document.getElementById('donutAllocationCard');
+                const timelineCard = document.getElementById('timelineScheduleCard');
+                if (donut && timelineCard) {
+                    timelineCard.style.height = window.innerWidth >= 1200 ? `${donut.offsetHeight}px` : 'auto';
+                }
+            });
             const refreshedTimeline = currentMain.querySelector('.dash-timeline-scroll');
             if (refreshedTimeline) refreshedTimeline.scrollTop = timelineScrollTop;
             openModals.forEach((modal) => {
@@ -1162,6 +1169,7 @@
                         suggested_day: activeBurnoutShieldPrompt.suggested_day,
                         suggested_time: activeBurnoutShieldPrompt.suggested_time,
                         category: activeBurnoutShieldPrompt.category || 'deep_work',
+                        skip_recovery_break: mode === 'force' && forceButton.dataset.skipBreak === '1',
                         mode,
                     }),
                 });
@@ -1182,6 +1190,7 @@
             } catch (error) {
                 showVitaNotification(error.message, true);
             } finally {
+                delete forceButton.dataset.skipBreak;
                 forceButton.disabled = false;
                 suggestedButton.disabled = false;
             }

@@ -132,11 +132,39 @@
                     0%, 100% { height: 5px; }
                     50% { height: 18px; }
                 }
+                .vita-core-stage {
+                    padding: 24px 12px 20px;
+                    min-height: 210px;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    background: radial-gradient(circle at 50% 42%, rgba(228, 35, 19, 0.06) 0%, rgba(255, 255, 255, 0) 70%);
+                    border-radius: 18px;
+                }
+                .vita-core-orb {
+                    width: 108px;
+                    height: 108px;
+                }
+                .vita-core-caption {
+                    margin-top: 16px;
+                    font-size: 0.95rem;
+                    font-weight: 700;
+                    letter-spacing: 0.01em;
+                    text-transform: none;
+                }
+                .vita-core-subcaption {
+                    margin-top: 4px;
+                    font-size: 0.78rem;
+                    color: #64748b;
+                    text-align: center;
+                    max-width: 240px;
+                }
                 @media (prefers-reduced-motion: reduce) {
                     .vita-ring-1, .vita-ring-2, .vita-ring-3, .vita-core-glow, .vita-core-radar, .vita-wave-bar { animation: none !important; }
                 }
             </style>
-            <div class="vita-core-stage" id="vitaCore" data-vita-state="idle" aria-hidden="true">
+            <div class="vita-core-stage" id="vitaCore" data-vita-state="idle">
                 <div class="vita-core-orb">
                     <span class="vita-core-radar"></span>
                     <svg class="vita-core-svg" viewBox="0 0 100 100">
@@ -152,18 +180,16 @@
                         <span class="vita-wave-bar"></span>
                     </div>
                 </div>
-                <div class="vita-core-caption" id="vita-core-caption">VITA Core · Siap</div>
+                <div class="vita-core-caption" id="vita-core-caption">VITA siap ngobrol</div>
+                <div class="vita-core-subcaption" id="vita-core-subcaption">Tekan tombol di bawah untuk mulai bicara.</div>
             </div>
-            <div class="assistant-answer-card">
-                <div class="assistant-answer-heading"><i class="bi bi-stars"></i>Jawaban VITA</div>
-                @php
-                    $assistantProfile = auth()->user()?->healthProfile;
-                    $assistantSleepStart = substr((string) ($assistantProfile?->sleep_start ?: '22:00'), 0, 5);
-                    $assistantWakeTime = substr((string) ($assistantProfile?->wake_time ?: '05:00'), 0, 5);
-                @endphp
-                <div id="vita-agent-response" class="assistant-message" role="status" aria-live="polite">
-                    Hai, {{ auth()->user()->name }}! Silakan tanyakan sesuatu kepada VITA.
-                </div>
+            @php
+                $assistantProfile = auth()->user()?->healthProfile;
+                $assistantSleepStart = substr((string) ($assistantProfile?->sleep_start ?: '22:00'), 0, 5);
+                $assistantWakeTime = substr((string) ($assistantProfile?->wake_time ?: '05:00'), 0, 5);
+            @endphp
+            <div id="vita-agent-response" class="visually-hidden" role="status" aria-live="polite">
+                Hai, {{ auth()->user()->name }}! Silakan tanyakan sesuatu kepada VITA.
             </div>
             
             <div class="d-grid">
@@ -171,13 +197,9 @@
                     <i class="bi bi-mic-fill me-2"></i>Aktifkan VITA (Voice)
                 </button>
             </div>
-            <form id="vita-agent-form" action="{{ route('agent.interact') }}">
-                @csrf
-                <div class="input-group assistant-input-group">
-                    <input class="form-control" id="vita-agent-prompt" name="prompt" type="text" maxlength="4000" placeholder="Tulis perintah untuk VITA..." aria-label="Perintah untuk VITA" required>
-                    <button class="btn btn-primary assistant-submit" type="submit" aria-label="Kirim perintah"><i class="bi bi-arrow-up"></i></button>
-                </div>
-            </form>
+            <div class="text-center small text-secondary">
+                Ingin mengetik? <a class="vita-nav-link fw-semibold text-primary text-decoration-none" href="{{ route('vibot.index') }}">Gunakan ViBOT</a>.
+            </div>
             <a class="vita-nav-link small text-center text-decoration-none" href="{{ route('approvals.index') }}">
                 <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Pusat Persetujuan
             </a>
@@ -191,14 +213,14 @@
 @push('scripts')
     <script>
         (() => {
-            const form = document.getElementById('vita-agent-form');
-            const promptInput = document.getElementById('vita-agent-prompt');
+            const interactUrl = @json(route('agent.interact'));
             const voiceButton = document.getElementById('vita-voice-toggle');
             const soundButton = document.getElementById('vita-sound-toggle');
             const voiceStatus = document.getElementById('vita-voice-status');
             const answer = document.getElementById('vita-agent-response');
             const vitaCore = document.getElementById('vitaCore');
             const vitaCoreCaption = document.getElementById('vita-core-caption');
+            const vitaCoreSubcaption = document.getElementById('vita-core-subcaption');
             const token = document.querySelector('meta[name="csrf-token"]').content;
             const userName = @json(auth()->user()->name);
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -220,6 +242,7 @@
             const shieldVoiceStatus = document.getElementById('burnoutShieldVoiceStatus');
             let shieldVoiceActive = false;
             let shieldVoiceReady = false;
+            let burnoutShieldCooldownUntil = 0;
             let externalSpeechActive = false;
             let isPersonalizing = false;
             let revealFallbackTimer = null;
@@ -263,26 +286,33 @@
                     vitaCore.dataset.vitaState = state;
                 }
                 const captions = {
-                    idle: 'VITA Core · Siap',
-                    listening: 'Mendengarkan...',
-                    thinking: 'VITA sedang berpikir...',
-                    speaking: 'VITA berbicara...',
+                    idle: 'VITA siap ngobrol',
+                    listening: 'Mendengarkan kamu...',
+                    thinking: 'Sebentar ya...',
+                    speaking: 'VITA sedang berbicara...',
+                };
+                const subcaptions = {
+                    idle: 'Tekan tombol di bawah untuk mulai bicara.',
+                    listening: 'Silakan bicara, aku menyimak.',
+                    thinking: 'Sedang mengecek jadwal & datamu.',
+                    speaking: 'Kamu bisa langsung menyela kapan saja.',
                 };
                 if (vitaCoreCaption) {
                     vitaCoreCaption.textContent = captions[state] || captions.idle;
                 }
+                if (vitaCoreSubcaption) {
+                    vitaCoreSubcaption.textContent = subcaptions[state] || subcaptions.idle;
+                }
                 const statusLabels = {
-                    idle: `Siap membantu, ${userName}`,
+                    idle: `Siap ngobrol, ${userName}`,
                     listening: 'Mendengarkan...',
-                    thinking: 'VITA sedang berpikir...',
-                    speaking: 'VITA berbicara...',
+                    thinking: 'Sebentar ya...',
+                    speaking: 'VITA sedang berbicara...',
                 };
                 setVoiceStatus(statusLabels[state] || statusLabels.idle);
             }
 
-            function setCompactCore(compact) {
-                vitaCore?.classList.toggle('is-compact', compact);
-            }
+            function setCompactCore() {}
 
             function setVoiceEnabled(enabled) {
                 voiceEnabled = enabled;
@@ -408,7 +438,7 @@
                 let redirectingToVerification = false;
 
                 try {
-                    const response = await fetch(form.action, {
+                    const response = await fetch(interactUrl, {
                         method: 'POST',
                         headers: {
                             'Accept': 'application/json',
@@ -485,27 +515,19 @@
                 }
             }
 
-            form.addEventListener('submit', (event) => {
-                event.preventDefault();
-                window.unlockVitaAudio?.();
-                if (isProcessing || isSpeaking) return;
-                const prompt = promptInput.value;
-                if (!prompt.trim()) return;
-
-                promptInput.value = '';
-                syncVitaCoreState('thinking');
-                sendPrompt(prompt, 'chat');
-            });
-
             document.addEventListener('click', (event) => {
                 const button = event.target.closest('[data-vita-prompt]');
                 if (button) {
+                    window.unlockVitaAudio?.();
                     const panel = document.getElementById('vitaAssistantPanel');
                     if (!panel.classList.contains('show')) {
                         bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
                     }
-                    promptInput.value = button.dataset.vitaPrompt;
-                    form.requestSubmit();
+                    const promptText = button.dataset.vitaPrompt || '';
+                    if (promptText.trim() && !isProcessing && !isSpeaking) {
+                        syncVitaCoreState('thinking');
+                        sendPrompt(promptText, 'chat');
+                    }
                 }
             });
 
@@ -651,6 +673,43 @@
                 }
             });
 
+            function handleBurnoutShieldVoiceCommand(transcript) {
+                if (!shieldVoiceActive || !shieldVoiceReady) return false;
+                const command = normalizeSpeechText(transcript);
+                if (!command) return false;
+                const suppressRealtimeDuplicate = () => {
+                    burnoutShieldCooldownUntil = Date.now() + 5000;
+                    if (realtimeDataChannel?.readyState === 'open') {
+                        try {
+                            realtimeDataChannel.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
+                            realtimeDataChannel.send(JSON.stringify({ type: 'response.cancel' }));
+                        } catch {}
+                    }
+                };
+                if (['tetap buat', 'tetep buat', 'tetap', 'tetep', 'lanjut', 'paksa', 'iya buat', 'buat aja'].some((phrase) => command.includes(phrase))) {
+                    suppressRealtimeDuplicate();
+                    const skipBreak = /(gausah|ga usah|gak usah|nggak usah|tidak usah|tanpa|jangan pakai|jangan pake|skip)\b.*\b(pemulihan|jeda|istirahat)\b|\b(tanpa|gausah|ga usah|gak usah|nggak usah|tidak usah)\s+(pemulihan|jeda)\b/i.test(command);
+                    const forceBtn = document.getElementById('burnoutShieldForce');
+                    if (forceBtn) {
+                        forceBtn.dataset.skipBreak = skipBreak ? '1' : '0';
+                        forceBtn.click();
+                    }
+                    return true;
+                }
+                if (['pindah', 'besok', 'jam kerja', 'aman'].some((phrase) => command.includes(phrase))) {
+                    suppressRealtimeDuplicate();
+                    document.getElementById('burnoutShieldSuggested')?.click();
+                    return true;
+                }
+                if (['batal', 'tutup', 'tidak', 'enggak', 'gak jadi'].some((phrase) => command.includes(phrase))) {
+                    suppressRealtimeDuplicate();
+                    bootstrap.Modal.getOrCreateInstance(shieldModal).hide();
+                    return true;
+                }
+                shieldVoiceStatus.textContent = 'Ucapkan tetap buat, pindah, atau batalkan.';
+                return false;
+            }
+
             function createRecognition() {
                 recognition = new SpeechRecognition();
                 recognition.lang = 'id-ID';
@@ -712,6 +771,7 @@
                     }
                 };
                 recognition.onresult = (event) => {
+                    if (!shieldVoiceActive && (isProcessing || isSpeaking)) return;
                     const results = Array.from(event.results);
                     const finalResults = results
                         .filter((result) => result.isFinal && result[0]);
@@ -722,29 +782,28 @@
                     const confidence = finalResults.length > 0
                         ? Math.min(...finalResults.map((result) => Number(result[0].confidence)))
                         : 0.9;
-
-                    if (finalTranscript) {
-                        submitVoiceTranscript(finalTranscript, confidence);
-                        return;
-                    }
-
                     const interimTranscript = results
                         .map((result) => result[0]?.transcript?.trim() || '')
                         .filter(Boolean)
                         .join(' ');
-                    if (!interimTranscript || handledCurrentUtterance) return;
-                    latestInterimTranscript = interimTranscript;
+                    const candidateTranscript = finalTranscript || interimTranscript;
+
+                    if (!candidateTranscript) return;
+                    if (shieldVoiceActive) {
+                        handleBurnoutShieldVoiceCommand(candidateTranscript);
+                        return;
+                    }
+                    if (handledCurrentUtterance) return;
+                    latestInterimTranscript = candidateTranscript;
                     if (!shieldVoiceActive) {
-                        setVoiceStatus(`Mendengar: "${interimTranscript}"`);
+                        setVoiceStatus(`Mendengar: "${candidateTranscript}"`);
                     }
                     clearSilenceTimer();
-                    const quickGreetings = ['halo', 'hai', 'hello', 'hi', 'tes', 'vita', 'halo vita', 'hey vita'];
-                    const isQuickGreeting = quickGreetings.includes(latestInterimTranscript.trim().toLowerCase());
                     speechSilenceTimer = window.setTimeout(() => {
                         if (latestInterimTranscript && !handledCurrentUtterance) {
-                            submitVoiceTranscript(latestInterimTranscript, 0.9);
+                            submitVoiceTranscript(latestInterimTranscript, confidence);
                         }
-                    }, isQuickGreeting ? 400 : 650);
+                    }, 1100);
                 };
                 recognition.onspeechstart = () => {
                     if (!shieldVoiceActive && (isProcessing || isSpeaking)) {
@@ -787,14 +846,28 @@
                 }
                 if (recognition && (isListening || isStartingRecognition)) recognition.abort();
                 cancelVitaSpeech();
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = true;
+                }
+                realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
+                if (realtimeDataChannel?.readyState === 'open') {
+                    try { realtimeDataChannel.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
+                }
             });
 
             shieldModal.addEventListener('shown.bs.modal', () => {
-                if (!SpeechRecognition) {
+                if (!SpeechRecognition && !realtimePeerConnection) {
                     shieldVoiceStatus.textContent = 'Browser tidak mendukung perintah suara. Gunakan tombol pada jendela ini.';
                 }
-                speak('Peringatan Burnout Shield. Jadwal ini di luar jam kerjamu. Katakan tetap buat, pindah ke jam kerja aman, atau batalkan.', () => {
-                    if (!shieldVoiceActive || !SpeechRecognition) return;
+                speak('Di luar jam kerja. Mau tetap buat, pindah jam aman, atau batal?', () => {
+                    if (!shieldVoiceActive) return;
+                    if (realtimePeerConnection && realtimeDataChannel?.readyState === 'open') {
+                        shieldVoiceReady = true;
+                        realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = true; });
+                        shieldVoiceStatus.textContent = 'Mendengarkan pilihanmu...';
+                        return;
+                    }
+                    if (!SpeechRecognition) return;
                     if (!recognition) createRecognition();
                     shieldVoiceReady = true;
                     resumeVoiceListening();
@@ -809,12 +882,32 @@
                 }
                 if (recognition && (isListening || isStartingRecognition)) recognition.abort();
                 cancelVitaSpeech();
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = true;
+                }
+                realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
+                if (realtimeDataChannel?.readyState === 'open') {
+                    try { realtimeDataChannel.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
+                }
             });
 
             shieldModal.addEventListener('hidden.bs.modal', () => {
                 shieldVoiceActive = false;
+                burnoutShieldCooldownUntil = Date.now() + 8000;
                 shieldVoiceStatus.textContent = '';
-                resumeVoiceListening();
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = !soundEnabled;
+                }
+                if (realtimePeerConnection) {
+                    if (realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
+                    }
+                    realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = true; });
+                    isListening = true;
+                    syncVitaCoreState('listening');
+                } else {
+                    resumeVoiceListening();
+                }
             });
 
             window.addEventListener('vita:external-speech-start', () => {
@@ -825,6 +918,13 @@
                 }
                 if (recognition && (isListening || isStartingRecognition)) recognition.abort();
                 cancelVitaSpeech();
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = true;
+                }
+                realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
+                if (realtimeDataChannel?.readyState === 'open') {
+                    try { realtimeDataChannel.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
+                }
             });
             window.addEventListener('vita:external-speech-end', () => {
                 externalSpeechActive = false;
@@ -897,7 +997,9 @@
                                 output: JSON.stringify(toolOutput),
                             },
                         }));
-                        realtimeDataChannel.send(JSON.stringify({ type: 'response.create' }));
+                        if (!payload?.burnout_shield_prompt) {
+                            realtimeDataChannel.send(JSON.stringify({ type: 'response.create' }));
+                        }
                     }
 
                     if (payload?.profile_updated) {
@@ -912,7 +1014,11 @@
                             });
                         }
                     }
-                    if (payload?.burnout_shield_prompt) {
+                    if (payload?.burnout_shield_prompt && !shieldVoiceActive && Date.now() >= burnoutShieldCooldownUntil) {
+                        burnoutShieldCooldownUntil = Date.now() + 8000;
+                        if (realtimeDataChannel?.readyState === 'open') {
+                            realtimeDataChannel.send(JSON.stringify({ type: 'input_audio_buffer.clear' }));
+                        }
                         window.showVitaBurnoutShield?.(payload.burnout_shield_prompt);
                     }
                     if (payload?.profile_updated || payload?.schedule_updated || payload?.refresh) {
@@ -961,7 +1067,7 @@
                         stopRealtimeVoice();
                         return;
                     }
-                    const ephemeralKey = sessionData?.client_secret?.value;
+                    const ephemeralKey = sessionData?.value || sessionData?.client_secret?.value;
                     if (!sessionResponse.ok || !ephemeralKey) {
                         console.error('VITA Realtime Session Error:', sessionResponse.status, sessionData);
                         const apiError = sessionData?.detail
@@ -971,7 +1077,16 @@
                     }
                     const realtimeModel = sessionData?.model || 'gpt-4o-realtime-preview';
 
-                    const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    if (realtimePeerConnection) {
+                        return;
+                    }
+                    const micStream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true,
+                        },
+                    });
                     realtimeMicStream = micStream;
 
                     const pc = new RTCPeerConnection();
@@ -1000,6 +1115,28 @@
 
                     const dc = pc.createDataChannel('oai-events');
                     realtimeDataChannel = dc;
+                    const processedCallIds = new Set();
+                    let micResumeTimer = null;
+                    let responseHadAudio = false;
+                    let pendingToolCount = 0;
+
+                    const scheduleMicResume = () => {
+                        if (micResumeTimer !== null) {
+                            window.clearTimeout(micResumeTimer);
+                        }
+                        micResumeTimer = window.setTimeout(() => {
+                            micResumeTimer = null;
+                            if (!realtimePeerConnection || isSpeaking || pendingToolCount > 0) return;
+                            if (shieldVoiceActive && !shieldVoiceReady) return;
+                            if (dc.readyState === 'open') {
+                                try { dc.send(JSON.stringify({ type: 'input_audio_buffer.clear' })); } catch {}
+                            }
+                            realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = true; });
+                            isListening = true;
+                            syncVitaCoreState('listening');
+                        }, 350);
+                    };
+
                     dc.onopen = () => {
                         isProcessing = false;
                         isListening = true;
@@ -1020,11 +1157,25 @@
                             isListening = true;
                             syncVitaCoreState('listening');
                         } else if (msg.type === 'conversation.item.input_audio_transcription.completed' && msg.transcript) {
+                            if (shieldVoiceActive && shieldVoiceReady) {
+                                handleBurnoutShieldVoiceCommand(String(msg.transcript));
+                                if (realtimeDataChannel?.readyState === 'open') {
+                                    try { realtimeDataChannel.send(JSON.stringify({ type: 'response.cancel' })); } catch {}
+                                }
+                                return;
+                            }
                             realtimeUserStatements.push(String(msg.transcript));
                             realtimeUserStatements = realtimeUserStatements.slice(-10);
                         } else if (msg.type === 'response.created') {
+                            if (micResumeTimer !== null) {
+                                window.clearTimeout(micResumeTimer);
+                                micResumeTimer = null;
+                            }
                             realtimeLiveTranscript = '';
+                            responseHadAudio = false;
                             isSpeaking = false;
+                            isListening = false;
+                            realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
                             syncVitaCoreState('thinking');
                         } else if ((msg.type === 'response.audio_transcript.delta' || msg.type === 'response.output_audio_transcript.delta') && msg.delta) {
                             realtimeLiveTranscript += msg.delta;
@@ -1037,23 +1188,39 @@
                                 setCompactCore(finalText.length > 90);
                             }
                         } else if (msg.type === 'output_audio_buffer.started' || msg.type === 'response.audio.started' || msg.type === 'response.output_audio.delta') {
+                            responseHadAudio = true;
+                            if (micResumeTimer !== null) {
+                                window.clearTimeout(micResumeTimer);
+                                micResumeTimer = null;
+                            }
                             if (!isSpeaking) {
                                 isSpeaking = true;
+                                isListening = false;
+                                realtimeMicStream?.getAudioTracks().forEach((track) => { track.enabled = false; });
                                 syncVitaCoreState('speaking');
                             }
-                        } else if (msg.type === 'output_audio_buffer.stopped' || msg.type === 'response.audio.done' || msg.type === 'response.done') {
+                        } else if (msg.type === 'output_audio_buffer.stopped' || msg.type === 'output_audio_buffer.cleared') {
                             isSpeaking = false;
-                            isListening = true;
-                            syncVitaCoreState('listening');
+                            responseHadAudio = false;
+                            scheduleMicResume();
+                        } else if (msg.type === 'response.done') {
+                            if (!responseHadAudio && !isSpeaking && pendingToolCount === 0) {
+                                scheduleMicResume();
+                            }
                         } else if (msg.type === 'response.function_call_arguments.done') {
-                            handleRealtimeToolCall(msg);
+                            if (!msg.call_id || processedCallIds.has(msg.call_id)) return;
+                            processedCallIds.add(msg.call_id);
+                            pendingToolCount++;
+                            handleRealtimeToolCall(msg).finally(() => {
+                                pendingToolCount = Math.max(0, pendingToolCount - 1);
+                            });
                         }
                     };
 
                     const offer = await pc.createOffer();
                     await pc.setLocalDescription(offer);
 
-                    const sdpResponse = await fetch(`https://api.openai.com/v1/realtime?model=${encodeURIComponent(realtimeModel)}`, {
+                    const sdpResponse = await fetch('https://api.openai.com/v1/realtime/calls', {
                         method: 'POST',
                         headers: {
                             'Authorization': `Bearer ${ephemeralKey}`,
