@@ -309,10 +309,21 @@
                         <div id="burnoutShieldSuggestedSlot" class="fw-semibold"></div>
                     </div>
                 </div>
-                <div class="modal-footer flex-wrap gap-2 px-4 py-3">
-                    <button class="btn btn-light border me-auto" type="button" data-bs-dismiss="modal">Batalkan</button>
-                    <button class="btn btn-outline-dark" id="burnoutShieldSuggested" type="button">Pindah ke Jam Kerja Aman</button>
-                    <button class="btn btn-danger" id="burnoutShieldForce" type="button"><i class="bi bi-shield-exclamation me-1"></i>Tetap Buat + Jeda 15 Menit</button>
+                <div class="modal-footer d-block px-4 py-3">
+                    <div class="row g-2 align-items-stretch">
+                        <div class="col-md-4 d-flex flex-column">
+                            <button class="btn btn-light border w-100" type="button" data-bs-dismiss="modal">Batalkan</button>
+                            <div class="text-secondary text-center mt-1" style="font-size: 0.72rem; line-height: 1.35;">Menghindari beban tambahan &amp; menjaga energi istirahat</div>
+                        </div>
+                        <div class="col-md-4 d-flex flex-column">
+                            <button class="btn btn-outline-dark w-100" id="burnoutShieldSuggested" type="button">Pindah ke Jam Kerja Aman</button>
+                            <div class="text-secondary text-center mt-1" style="font-size: 0.72rem; line-height: 1.35;">Menjaga durasi tidur &amp; performa fokus esok hari</div>
+                        </div>
+                        <div class="col-md-4 d-flex flex-column">
+                            <button class="btn btn-danger w-100" id="burnoutShieldForce" type="button"><i class="bi bi-shield-exclamation me-1"></i>Tetap Buat + Jeda 15 Menit</button>
+                            <div class="text-secondary text-center mt-1" style="font-size: 0.72rem; line-height: 1.35;">Tetap dijadwalkan dengan jeda pemulihan mata &amp; stres</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1210,6 +1221,11 @@
                 }
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('burnoutShieldModal')).hide();
                 showVitaNotification(result.message);
+                if (result.fresh_instructions) {
+                    window.dispatchEvent(new CustomEvent('vita:realtime-sync', {
+                        detail: { instructions: result.fresh_instructions },
+                    }));
+                }
                 if (Number.isInteger(result.pending_count)) {
                     const sidebarBadge = document.getElementById('sidebar-pending-badge');
                     const mobileBadge = document.getElementById('mobile-pending-badge');

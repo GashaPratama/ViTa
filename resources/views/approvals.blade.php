@@ -57,7 +57,8 @@
             <a class="btn btn-sm {{ $selectedCategory === 'eye_break' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'eye_break']) }}" @if ($selectedCategory === 'eye_break') aria-current="page" @endif>Jeda Mata</a>
             <a class="btn btn-sm {{ $selectedCategory === 'meal_reminder' ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('approvals.index', ['category' => 'meal_reminder']) }}" @if ($selectedCategory === 'meal_reminder') aria-current="page" @endif>Pengingat Makan</a>
         </nav>
-        <div class="row g-3">
+        <div style="max-height: 480px; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;">
+        <div class="row g-3 m-0">
             @forelse ($pendingGroups as $group)
                 @php
                     $recommendation = $group['recommendation'];
@@ -133,9 +134,20 @@
                             </div>
                         </div>
 
-                        <div class="alert alert-danger-subtle border-0 mt-3 mb-3">
-                            <div class="small fw-bold text-danger-emphasis mb-1"><i class="bi bi-stars me-1"></i>Alasan Keputusan VITA</div>
-                            <div class="small text-body-secondary">{{ $recommendation->ai_reasoning ?? 'Alasan belum tersedia.' }}</div>
+                        @php
+                            $reasonText = $recommendation->ai_reasoning ?? 'Alasan belum tersedia.';
+                            $isShieldOverride = ($group['is_burnout_shield'] ?? false) || str_contains($reasonText, '[Burnout Shield]');
+                        @endphp
+                        <div class="rounded-3 border p-3 mt-3 mb-3 {{ $isShieldOverride ? 'border-warning-subtle bg-warning-subtle' : 'border-success-subtle bg-success-subtle' }}">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                <span class="small fw-bold {{ $isShieldOverride ? 'text-warning-emphasis' : 'text-success-emphasis' }}">
+                                    <i class="bi {{ $isShieldOverride ? 'bi-shield-exclamation' : 'bi-stars' }} me-1"></i>Alasan Keputusan VITA
+                                </span>
+                                <span class="badge rounded-pill {{ $isShieldOverride ? 'bg-danger-subtle text-danger-emphasis border border-danger-subtle' : 'bg-white text-success-emphasis border border-success-subtle' }}" style="font-size: 0.7rem;">
+                                    <i class="bi {{ $isShieldOverride ? 'bi-lightning-charge' : 'bi-battery-charging' }} me-1"></i>{{ $isShieldOverride ? 'Alasan & Dampak Energi · Override' : 'Alasan & Dampak Energi · Slot Aman' }}
+                                </span>
+                            </div>
+                            <div class="small text-body">{{ $reasonText }}</div>
                         </div>
 
                         <div class="d-flex flex-wrap gap-2">
@@ -260,14 +272,15 @@
                 </div>
             @endforelse
         </div>
+        </div>
     </section>
 
     <section class="vita-card p-3 p-lg-4 mb-4">
         <div class="section-eyebrow">Riwayat keputusan</div>
         <h2 class="h5 fw-bold mt-1 mb-3">Rekomendasi yang sudah ditinjau</h2>
-        <div class="table-responsive">
+        <div class="table-responsive border rounded-3" style="max-height: 360px; overflow-y: auto; scrollbar-width: thin;">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-light sticky-top">
                     <tr><th>Aktivitas</th><th>Hari &amp; Jam</th><th>Status</th><th>Ditinjau</th></tr>
                 </thead>
                 <tbody>
@@ -294,9 +307,9 @@
             <span class="kpi-icon"><i class="bi bi-journal-code"></i></span>
             <div><div class="section-eyebrow">Transparansi Agentic AI</div><h2 class="h5 fw-bold mt-1 mb-0">Agent Execution Log</h2></div>
         </div>
-        <div class="table-responsive">
+        <div class="table-responsive border rounded-3" style="max-height: 360px; overflow-y: auto; scrollbar-width: thin;">
             <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+                <thead class="table-light sticky-top">
                     <tr><th>Waktu</th><th>Trigger</th><th>Prompt</th><th>Tools dipanggil</th><th>Status</th></tr>
                 </thead>
                 <tbody>

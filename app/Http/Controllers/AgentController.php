@@ -466,6 +466,7 @@ class AgentController extends Controller
                 : 'Draf dipindahkan ke jam kerja aman dan menunggu persetujuan.',
             'result' => $result,
             'pending_count' => $approvalGrouper->pendingCount($request->user()),
+            'fresh_instructions' => $agent->realtimeSessionConfig($request->user())['instructions'],
         ]);
     }
 
@@ -576,6 +577,9 @@ class AgentController extends Controller
             $arguments,
             $validated['user_statements'] ?? [],
         );
+        if (! empty($payload['refresh']) || ! empty($payload['profile_updated']) || ! empty($payload['schedule_updated'])) {
+            $payload['fresh_instructions'] = $agent->realtimeSessionConfig($request->user())['instructions'];
+        }
 
         return response()->json($payload)->header('Cache-Control', 'no-store');
     }
@@ -633,6 +637,9 @@ class AgentController extends Controller
             'refresh' => $result['refresh'],
             'profile_updated' => $result['profile_updated'] ?? false,
             'burnout_shield_prompt' => $result['burnout_shield_prompt'] ?? null,
+            'fresh_instructions' => ($result['refresh'] || ($result['profile_updated'] ?? false))
+                ? $agent->realtimeSessionConfig($request->user())['instructions']
+                : null,
         ]);
     }
 }

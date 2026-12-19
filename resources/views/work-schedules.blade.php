@@ -228,6 +228,7 @@
     <section class="vita-card p-3 p-lg-4" aria-labelledby="work-history-heading">
         <div class="section-eyebrow">Riwayat</div>
         <h2 class="h5 fw-bold mt-1 mb-3" id="work-history-heading">Riwayat Aktivitas Harian</h2>
+        <div style="max-height: 360px; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;">
         @forelse ($workHistory as $schedule)
             @php
                 $historyMeta = $resolveActivityMeta($schedule);
@@ -245,6 +246,7 @@
         @empty
             <p class="small text-secondary mb-0">Belum ada riwayat aktivitas harian.</p>
         @endforelse
+        </div>
         {{ $workHistory->links('pagination::bootstrap-5') }}
     </section>
 

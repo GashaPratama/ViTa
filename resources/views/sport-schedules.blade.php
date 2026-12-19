@@ -69,6 +69,7 @@
     <section class="vita-card p-3 p-lg-4 mb-4" aria-labelledby="sport-history-heading">
         <div class="section-eyebrow">Riwayat</div>
         <h2 class="h5 fw-bold mt-1 mb-3" id="sport-history-heading">Log Olahraga &amp; Kondisi</h2>
+        <div style="max-height: 360px; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;">
         @forelse ($sportHistory as $schedule)
             <article class="border rounded-3 p-3 mb-2">
                 <div class="fw-semibold">{{ $schedule->title }}</div>
@@ -83,11 +84,13 @@
         @empty
             <p class="small text-secondary mb-0">Belum ada riwayat olahraga.</p>
         @endforelse
+        </div>
         {{ $sportHistory->links('pagination::bootstrap-5') }}
     </section>
     <section class="vita-card p-3 p-lg-4" aria-labelledby="assessment-history-heading">
         <h2 class="h5 fw-bold mb-3" id="assessment-history-heading">Riwayat Penilaian Kesehatan</h2>
         <p class="small text-secondary">Menampilkan hingga 10 penilaian terbaru; bukan diagnosis medis.</p>
+        <div style="max-height: 320px; overflow-y: auto; scrollbar-width: thin; padding-right: 4px;">
         @forelse ($assessmentHistory as $entry)
             <div class="border rounded-3 p-3 mb-2 small">
                 <strong>{{ $entry->created_at?->format('d/m/Y H:i') }}</strong>
@@ -97,5 +100,6 @@
         @empty
             <p class="small text-secondary mb-0">Belum ada penilaian kesehatan.</p>
         @endforelse
+        </div>
     </section>
 @endsection

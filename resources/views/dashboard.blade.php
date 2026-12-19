@@ -251,7 +251,7 @@
                     <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasProfile ? 'bi-check-circle-fill text-success' : 'bi-1-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Lengkapi profil kesehatan</strong><div class="dash-subtle">Berat badan, tinggi, jam tidur, jam layar, dan anggaran makan.</div></div>
                         @if ($hasProfile)<span class="badge text-bg-success">Selesai</span>@else<a class="vita-nav-link btn btn-sm btn-outline-primary" href="{{ route('profile.edit') }}">Isi profil</a>@endif
                     </div>
-                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasAssessment && ! $needsPersonalization ? 'bi-check-circle-fill text-success' : 'bi-2-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Personalisasi AI VITA</strong><div class="dash-subtle">Menghitung skor kelelahan awal serta menyusun draf olahraga dan menu makan.</div></div>
+                    <div class="border rounded-3 p-3 d-flex fl ex-wrap align-items-center gap-3"><i class="bi {{ $hasAssessment && ! $needsPersonalization ? 'bi-check-circle-fill text-success' : 'bi-2-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Personalisasi AI VITA</strong><div class="dash-subtle">Menghitung skor kelelahan awal serta menyusun draf olahraga dan menu makan.</div></div>
                         @if ($hasAssessment && ! $needsPersonalization)
                             <span class="badge text-bg-success">Selesai</span>
                         @elseif ($hasProfile)
@@ -368,9 +368,7 @@
                     <a href="{{ route('calendar.download') }}" class="btn btn-sm btn-light border align-self-start fw-semibold"><i class="bi bi-calendar-plus me-1"></i>Ekspor .ics</a>
                 </div>
                 <div class="dash-timeline-scroll flex-grow-1 overflow-y-auto pe-2 pb-2">
-                @if ($activeSchedules->isEmpty() && $completedToday->isEmpty())
-                    <div class="text-center py-4"><div class="fs-1 text-secondary opacity-50"><i class="bi bi-calendar2-heart"></i></div><p class="text-secondary mt-2">Belum ada agenda disetujui untuk hari ini.</p><button class="btn btn-outline-primary btn-sm" type="button" data-vita-prompt="Bantu rancang jadwal hari ini dengan mempertimbangkan tugas, olahraga, dan waktu makan. Buat draf untuk persetujuan saya.">Minta VITA Rancang Jadwal Hari Ini</button></div>
-                @endif
+
                 <div class="{{ $timeline->isNotEmpty() ? 'dash-timeline' : '' }}" data-vita-timeline data-vita-auto-archive data-server-now="{{ $timelineNow->toIso8601String() }}" data-day-end="{{ $timelineNow->copy()->addDay()->startOfDay()->toIso8601String() }}">
                         @foreach ($timeline as $item)
                             @php
@@ -521,6 +519,8 @@
                 window.vitaDashboardHeightObserver = observer;
             }
             window.addEventListener('resize', syncHeight, { passive: true });
+
+            syn
         })();
     </script>
 @endsection

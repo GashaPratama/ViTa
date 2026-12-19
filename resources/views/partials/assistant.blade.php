@@ -1073,6 +1073,12 @@
                     if (payload?.file_upload_prompt?.open_file_dropzone) {
                         openVitaVoiceDropzone(payload.file_upload_prompt);
                     }
+                    if (payload?.fresh_instructions && realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({
+                            type: 'session.update',
+                            session: { instructions: payload.fresh_instructions },
+                        }));
+                    }
                     if (payload?.profile_updated || payload?.schedule_updated || payload?.refresh) {
                         refreshDynamicContainers().catch((error) => {
                             console.error('Pembaruan tampilan VITA Live gagal.', error);
@@ -1388,6 +1394,12 @@
                     if (result.burnout_shield_prompt) {
                         window.showVitaBurnoutShield?.(result.burnout_shield_prompt);
                     }
+                    if (result.fresh_instructions && realtimeDataChannel?.readyState === 'open') {
+                        realtimeDataChannel.send(JSON.stringify({
+                            type: 'session.update',
+                            session: { instructions: result.fresh_instructions },
+                        }));
+                    }
                     if (result.refresh || result.profile_updated) {
                         refreshDynamicContainers().catch((error) => {
                             console.error('Pembaruan tampilan gagal.', error);
@@ -1418,6 +1430,16 @@
                     showVitaNotification(error.message || 'Gagal menganalisis file.', true);
                 }
             }
+
+            window.addEventListener('vita:realtime-sync', (event) => {
+                const instructions = event.detail?.instructions;
+                if (instructions && realtimeDataChannel?.readyState === 'open') {
+                    realtimeDataChannel.send(JSON.stringify({
+                        type: 'session.update',
+                        session: { instructions },
+                    }));
+                }
+            });
 
             voiceDropzoneClose?.addEventListener('click', closeVitaVoiceDropzone);
             voiceBrowseBtn?.addEventListener('click', () => voiceFileInput?.click());

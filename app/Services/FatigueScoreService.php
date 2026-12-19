@@ -41,6 +41,22 @@ class FatigueScoreService
         $hasAssessment = $assessment !== null;
         $baseScore = $hasAssessment ? (int) $assessment->fatigue_score : 35;
 
+        $dayCodes = [
+            'Monday' => 'Mon',
+            'Tuesday' => 'Tue',
+            'Wednesday' => 'Wed',
+            'Thursday' => 'Thu',
+            'Friday' => 'Fri',
+            'Saturday' => 'Sat',
+            'Sunday' => 'Sun',
+        ];
+        $isWorkDay = true;
+        if ($profile !== null) {
+            $workDays = $profile->effectiveWorkDays();
+            $todayCode = $dayCodes[$today] ?? $today;
+            $isWorkDay = in_array($todayCode, $workDays, true);
+        }
+
         $activeToday = $user->activeSchedules()
             ->unfinished()
             ->where('is_completed', false)
@@ -65,18 +81,6 @@ class FatigueScoreService
 
         $offHoursCount = 0;
         if ($profile !== null) {
-            $dayCodes = [
-                'Monday' => 'Mon',
-                'Tuesday' => 'Tue',
-                'Wednesday' => 'Wed',
-                'Thursday' => 'Thu',
-                'Friday' => 'Fri',
-                'Saturday' => 'Sat',
-                'Sunday' => 'Sun',
-            ];
-            $workDays = $profile->effectiveWorkDays();
-            $todayCode = $dayCodes[$today] ?? $today;
-            $isWorkDay = in_array($todayCode, $workDays, true);
             $screenStart = $this->minutesAfterMidnight($profile->screen_start);
             $screenEnd = $this->minutesAfterMidnight($profile->screen_end);
 
@@ -85,15 +89,34 @@ class FatigueScoreService
                     $offHoursCount++;
                     continue;
                 }
+                if ($schedule->start_time === null) {
+                    continue;
+                }
 
                 $startMinutes = $this->minutesAfterMidnight($schedule->start_time);
-                $endMinutes = $startMinutes + $schedule->duration_minutes;
+                $endMinutes = $startMinutes + ($schedule->duration_minutes ?? 60);
                 if ($this->isOutsideScreenWindow($startMinutes, $endMinutes, $screenStart, $screenEnd)) {
                     $offHoursCount++;
                 }
             }
         }
         $offHoursDelta = $offHoursCount * 10;
+
+        $sleepHours = $assessment?->sleep_hours !== null
+            ? (float) $assessment->sleep_hours
+            : ($profile !== null ? round($this->durationHours($profile->sleep_time, $profile->wake_time), 1) : null);
+        $rawScreenHours = $assessment?->screen_hours !== null
+            ? (float) $assessment->screen_hours
+            : ($profile !== null ? round($this->durationHours($profile->screen_start, $profile->screen_end), 1) : null);
+
+        if (! $isWorkDay) {
+            if ($hasAssessment && $rawScreenHours !== null && $rawScreenHours > 8) {
+                $baseScore = max(0, $baseScore - (int) round(($rawScreenHours - 8) * 4));
+            }
+            $screenHours = 0.0;
+        } else {
+            $screenHours = $rawScreenHours;
+        }
 
         $completedSportCount = $completedToday->where('category', 'gym')->count();
         $completedLeisureCount = $completedToday->where('category', 'leisure')->count();
@@ -108,21 +131,22 @@ class FatigueScoreService
             default => ['Tinggi · Burnout Shield Aktif', '#E42313', 'text-danger'],
         };
 
-        $sleepHours = $assessment?->sleep_hours !== null
-            ? (float) $assessment->sleep_hours
-            : ($profile !== null ? round($this->durationHours($profile->sleep_time, $profile->wake_time), 1) : null);
-        $screenHours = $assessment?->screen_hours !== null
-            ? (float) $assessment->screen_hours
-            : ($profile !== null ? round($this->durationHours($profile->screen_start, $profile->screen_end), 1) : null);
-
         $microParts = [];
         if ($sleepHours !== null) {
             $microParts[] = 'Tidur '.$this->formatDecimal($sleepHours).' jam';
         }
         if ($screenHours !== null) {
-            $microParts[] = 'Layar '.$this->formatDecimal($screenHours).' jam';
+            $microParts[] = $isWorkDay
+                ? 'Aktivitas harian '.$this->formatDecimal($screenHours).' jam'
+                : 'Aktivitas harian 0 jam (Hari libur)';
         }
         $microParts[] = ($completedSportCount + $completedLeisureCount).' pemulihan selesai';
+
+        $baseDetail = ! $isWorkDay
+            ? 'Hari libur (tidur '.$this->formatDecimal($sleepHours ?? 0).'j, aktivitas harian 0j).'
+            : ($hasAssessment
+                ? 'Health Assessment terbaru (tidur '.$this->formatDecimal($sleepHours ?? 0).'j, aktivitas harian '.$this->formatDecimal($screenHours ?? 0).'j).'
+                : 'Skor awal default (belum ada Health Assessment).');
 
         $breakdown = [
             [
@@ -130,9 +154,7 @@ class FatigueScoreService
                 'label' => 'Base Score Profil',
                 'delta' => (string) $baseScore,
                 'badge' => 'text-bg-light text-dark',
-                'detail' => $hasAssessment
-                    ? 'Health Assessment terbaru (tidur '.$this->formatDecimal($sleepHours ?? 0).'j, layar '.$this->formatDecimal($screenHours ?? 0).'j).'
-                    : 'Skor awal default (belum ada Health Assessment).',
+                'detail' => $baseDetail,
             ],
             [
                 'icon' => 'bi-laptop',
