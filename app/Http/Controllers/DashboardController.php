@@ -34,9 +34,8 @@ class DashboardController extends Controller
         $completedSetupSteps = collect([
             $hasProfile,
             $hasAssessment && ! $needsPersonalization,
-            $hasApprovedSchedule,
         ])->filter()->count();
-        $setupComplete = $hasProfile && $hasAssessment && $hasApprovedSchedule;
+        $setupComplete = $hasProfile && $hasAssessment && ! $needsPersonalization;
         $mealTotalCost = (int) $mealPlans->sum('estimated_cost');
         $dailyFoodBudget = (int) ($profile?->daily_food_budget ?? 0);
         $priorityTasks = $user->workTasks()

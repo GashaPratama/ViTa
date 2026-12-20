@@ -263,9 +263,6 @@ class AgentController extends Controller
         }
 
         $assessmentCount = $user->healthAssessments()->count();
-        $pendingRecommendationCount = $user->gymRecommendations()
-            ->where('status', 'pending')
-            ->count();
 
         try {
             $result = $agent->personalize($user);
@@ -280,18 +277,16 @@ class AgentController extends Controller
             'get_pending_work_tasks',
             'calculate_health_and_fatigue_metrics',
             'generate_budget_meal_plan',
-            'draft_gym_schedule',
         ];
         $allToolsCalled = array_diff($requiredTools, $result['tools_called']) === [];
         $assessmentCreated = $user->healthAssessments()->count() > $assessmentCount;
         $todayMealCount = $user->mealPlans()->whereDate('plan_date', today())->count();
-        $pendingRecommendationCreated = $user->gymRecommendations()
-            ->where('status', 'pending')
-            ->count() > $pendingRecommendationCount;
 
-        if (! $allToolsCalled || ! $assessmentCreated || $todayMealCount !== 3 || ! $pendingRecommendationCreated) {
+        if (! $allToolsCalled || ! $assessmentCreated || $todayMealCount !== 3) {
             return $this->personalizationResponse($request, 'dashboard', 'warning', 'Personalisasi belum lengkap. Periksa kembali profil atau coba jalankan lagi.');
         }
+
+        Cache::forget('vita:agent-context:'.$user->getKey());
 
         $user->healthProfile()
             ->whereKey($profile->id)
@@ -302,7 +297,7 @@ class AgentController extends Controller
             return $this->personalizationResponse($request, 'dashboard', 'warning', 'Profil berubah saat personalisasi berjalan. Jalankan personalisasi ulang untuk data terbaru.');
         }
 
-        return $this->personalizationResponse($request, 'dashboard', 'status', 'Personalisasi berhasil. VITA menyiapkan analisis, menu, dan draf jadwal untuk ditinjau.');
+        return $this->personalizationResponse($request, 'dashboard', 'status', 'Personalisasi berhasil. Memori profil VITA, skor kelelahan, dan menu makan harian telah disinkronkan.');
     }
 
     private function personalizationResponse(Request $request, string $route, string $level, string $message): JsonResponse|RedirectResponse

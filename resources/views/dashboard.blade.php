@@ -244,14 +244,14 @@
         @if (! $setupComplete)
             <section class="dash-card p-4 mb-4">
                 <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-                    <div><div class="dash-eyebrow">Mulai dari sini</div><h2 class="h5 dash-section-title mt-1 mb-1">Checklist Persiapan &amp; Personalisasi VITA</h2><p class="dash-subtle mb-0">{{ $needsPersonalization && $hasAssessment ? 'Profil diperbarui; jalankan personalisasi ulang agar rekomendasi tetap sesuai.' : 'Lengkapi tiga langkah untuk rekomendasi yang sesuai rutinitasmu.' }}</p></div>
-                    <span class="badge rounded-pill text-bg-light border align-self-start">{{ (int) $hasProfile + (int) ($hasAssessment && ! $needsPersonalization) + (int) $hasApprovedSchedule }} / 3 selesai</span>
+                    <div><div class="dash-eyebrow">Mulai dari sini</div><h2 class="h5 dash-section-title mt-1 mb-1">Checklist Persiapan &amp; Personalisasi VITA</h2><p class="dash-subtle mb-0">{{ $needsPersonalization && $hasAssessment ? 'Profil diperbarui; jalankan personalisasi ulang agar memori AI tetap sinkron.' : 'Lengkapi dua langkah agar AI VITA mengenali seluruh profil dan rutinitasmu.' }}</p></div>
+                    <span class="badge rounded-pill text-bg-light border align-self-start">{{ (int) $hasProfile + (int) ($hasAssessment && ! $needsPersonalization) }} / 2 selesai</span>
                 </div>
                 <div class="d-grid gap-2">
-                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasProfile ? 'bi-check-circle-fill text-success' : 'bi-1-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Lengkapi profil kesehatan</strong><div class="dash-subtle">Berat badan, tinggi, jam tidur, jam layar, dan anggaran makan.</div></div>
+                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasProfile ? 'bi-check-circle-fill text-success' : 'bi-1-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Lengkapi profil kesehatan</strong><div class="dash-subtle">Berat badan, tinggi, jam tidur, jam aktivitas harian, dan anggaran makan.</div></div>
                         @if ($hasProfile)<span class="badge text-bg-success">Selesai</span>@else<a class="vita-nav-link btn btn-sm btn-outline-primary" href="{{ route('profile.edit') }}">Isi profil</a>@endif
                     </div>
-                    <div class="border rounded-3 p-3 d-flex fl ex-wrap align-items-center gap-3"><i class="bi {{ $hasAssessment && ! $needsPersonalization ? 'bi-check-circle-fill text-success' : 'bi-2-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Personalisasi AI VITA</strong><div class="dash-subtle">Menghitung skor kelelahan awal serta menyusun draf olahraga dan menu makan.</div></div>
+                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasAssessment && ! $needsPersonalization ? 'bi-check-circle-fill text-success' : 'bi-2-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Personalisasi AI VITA</strong><div class="dash-subtle">Menghitung skor kelelahan, menyinkronkan memori profil AI, dan menyusun menu makan.</div></div>
                         @if ($hasAssessment && ! $needsPersonalization)
                             <span class="badge text-bg-success">Selesai</span>
                         @elseif ($hasProfile)
@@ -259,15 +259,6 @@
                             <div id="vita-personalize-status" class="w-100 small" role="status" aria-live="polite"></div>
                         @else
                             <a class="vita-nav-link btn btn-sm btn-outline-secondary" href="{{ route('profile.edit') }}">Lengkapi profil dahulu</a>
-                        @endif
-                    </div>
-                    <div class="border rounded-3 p-3 d-flex flex-wrap align-items-center gap-3"><i class="bi {{ $hasApprovedSchedule ? 'bi-check-circle-fill text-success' : 'bi-3-circle text-primary' }} fs-5"></i><div class="flex-grow-1"><strong>Setujui jadwal latihan</strong><div class="dash-subtle">Tinjau draf sebelum dimasukkan ke agenda.</div></div>
-                        @if ($hasApprovedSchedule)
-                            <span class="badge text-bg-success">Selesai</span>
-                        @elseif ($hasAssessment)
-                            <a class="vita-nav-link btn btn-sm btn-outline-primary" href="{{ route('approvals.index') }}">Buka Pusat Persetujuan</a>
-                        @else
-                            <span class="small text-secondary">Menunggu personalisasi</span>
                         @endif
                     </div>
                 </div>

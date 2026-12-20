@@ -333,7 +333,9 @@ class VitaAgentService
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
                 $requestPayload = [
                     'model' => $configuration['model'],
-                    'max_tokens' => $mode === 'chat_page' ? ($attachments !== [] ? 700 : 500) : 150,
+                    'max_tokens' => $triggerSource === 'profile_update'
+                        ? 900
+                        : ($mode === 'chat_page' ? ($attachments !== [] ? 700 : 500) : 150),
                     'temperature' => 0.7,
                     'messages' => $messages,
                 ];
@@ -345,7 +347,7 @@ class VitaAgentService
                 $response = Http::acceptJson()
                     ->withToken($configuration['api_key'])
                     ->connectTimeout(5)
-                    ->timeout($attachments !== [] ? 45 : 15)
+                    ->timeout(($attachments !== [] || $triggerSource === 'profile_update') ? 45 : 15)
                     ->post(
                         rtrim($configuration['base_url'], '/').'/chat/completions',
                         $requestPayload,
@@ -932,8 +934,10 @@ class VitaAgentService
 
         return $this->interact(
             $user,
-            'Jalankan personalisasi awal secara lengkap. Sebelum menjawab, gunakan tool get_user_biometrics_and_habits, get_pending_work_tasks, dan calculate_health_and_fatigue_metrics, lalu gunakan generate_budget_meal_plan untuk menyimpan tepat tiga menu hari ini yang total biayanya tidak melebihi budget harian, dan gunakan draft_gym_schedule untuk membuat satu draf aktivitas yang menyesuaikan beban kerja, rutinitas makan, jadwal aktif, dan kondisi kelelahan saya. Jangan melewati tool-tool tersebut dan jangan menyetujui aktivitas secara otomatis.',
+            'Jalankan personalisasi profil secara lengkap agar AI VITA mengingat seluruh profil dan kebiasaan terbaru saya. Sebelum menjawab, panggil tool: (1) get_user_biometrics_and_habits, (2) get_pending_work_tasks, (3) calculate_health_and_fatigue_metrics, dan (4) generate_budget_meal_plan untuk menyimpan tepat tiga menu hari ini (sarapan, makan siang, makan malam) yang total biayanya tidak melebihi daily_food_budget serta sesuai target_kebugaran dan kalori profil. Jangan membuat draf jadwal olahraga atau jadwal apa pun saat personalisasi ini.',
             'profile_update',
+            [],
+            'chat_page',
         );
     }
 
