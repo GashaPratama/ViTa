@@ -1,70 +1,237 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# VITA — Virtual Interactive Time Assistant
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+> **AI Co-Pilot Produktivitas & Kesehatan Digital berbasis *Agentic AI*, *Human-in-the-Loop*, dan *Burnout Shield* untuk membantu talenta ekonomi digital menata aktivitas harian, fokus, dan pemulihan secara seimbang.**
 
-## Menu harian VITA
+Dibangun untuk kompetisi **Tech League 2026 (GDG on Campus IPB University)** — Cabang *Software Development* dengan tema ***"Agentic Era: Human-AI Collaboration in the Digital Economy"***.
 
-VITA menyusun menu makan otomatis untuk pengguna terverifikasi yang telah mengisi profil. Anggaran, tujuan kebugaran, dan rekomendasi kalori yang tersedia dikirim ke penyedia AI; pemakaian API dapat menimbulkan biaya. Menu yang sudah tersimpan tidak ditimpa oleh proses otomatis.
+### Tautan Cepat
+- 🌐 **Live Deployment:** [https://vitaagent.online](https://vitaagent.online)
+- 👀 **Preview Hub:** [https://vitaagent.online/preview](https://vitaagent.online/preview)
+- 🎬 **Video Demonstrasi:** `[Masukkan URL Video Demonstrasi di sini — misal YouTube / Google Drive]`
 
-Scheduler Laravel memeriksa menu yang belum tersedia setiap jam. Untuk menjalankannya di server, tambahkan satu entri cron (sesuaikan direktori aplikasi):
+---
 
-```cron
-* * * * * cd /path/to/vita-app && php artisan schedule:run >> /dev/null 2>&1
+## 1. Key Features
+
+### 1.1 Agen AI Otonom Berbasis *Tool Calling* (Arsitektur Modular)
+VITA tidak sekadar menjawab obrolan teks, melainkan bertindak sebagai agen otonom yang terhubung langsung dengan 17 *agentic tools* untuk membaca profil kesehatan, mengecek jadwal aktif dan draf, menyusun jadwal aktivitas/olahraga/santai, menghitung skor kelelahan, hingga memperbarui menu makan harian sesuai anggaran.
+
+Orkestrasi agen dipecah secara modular di bawah `app/Services/Agent/`:
+- `app/Services/VitaAgentService.php` — *Orchestrator* utama untuk *tool-calling loop* (hingga 8 iterasi), sesi *Realtime Voice*, dan pencatatan audit `AgentLog`.
+- `app/Services/Agent/AgentPromptBuilder.php` — Pembangun *system prompt*, konteks personalisasi pengguna, kesadaran jam tidur (WIB), dan aturan perilaku per kanal (`voice`, `chat`, `whatsapp`, `profile_update`).
+- `app/Services/Agent/AgentToolRegistry.php` — Registrasi skema definisi seluruh *tools* untuk OpenAI Chat Completions maupun OpenAI Realtime API.
+- `app/Services/Agent/Tools/` — *Handler* eksekusi per domain:
+  - `ActivityToolHandler.php` (Aktivitas Harian, tugas pending, *reschedule*, pembatalan, penyelesaian, dan unggah file)
+  - `WorkoutToolHandler.php` (draf Jadwal Olahraga & kelengkapan detail fokus/lokasi)
+  - `ApprovalToolHandler.php` (persetujuan dan penolakan draf di Pusat Persetujuan)
+  - `ProfileToolHandler.php` (biometrik, *Digital Fatigue*, profil kesehatan, dan menu makan sesuai budget)
+  - `ScheduleValidationHelper.php` (validasi bentrok jadwal, jendela bangun/tidur, dan evaluasi *Burnout Shield*)
+
+### 1.2 *Risk-Based Human-in-the-Loop* (Pusat Persetujuan)
+VITA menerapkan mekanisme kendali manusia (*Human-in-the-Loop*) agar keputusan AI tetap transparan dan dapat diaudit (*Explainable AI*):
+- Setiap rekomendasi jadwal baru dari AI disertai **Alasan Keputusan VITA & Dampak Energi** dan masuk ke **Pusat Persetujuan** sebelum aktif di kalender pengguna (terutama wajib pada interaksi suara *VITA Assistant* serta saat terdeteksi bentrok atau risiko *Burnout Shield* pada kanal teks ViBOT & WhatsApp).
+- Pengguna dapat meninjau, mengedit hari/jam, menyetujui, atau menolak draf secara satuan maupun massal—baik melalui UI web maupun perintah eksplisit lewat suara/chat.
+
+### 1.3 *Burnout Shield* & Pemantauan *Digital Fatigue Score*
+- **Digital Fatigue Score (`FatigueScoreService`):** Menghitung skor kelelahan harian secara dinamis berdasarkan profil tidur, beban aktivitas layar harian (sadar hari kerja vs hari libur), lembur di luar jam kerja, serta sesi pemulihan (olahraga dan istirahat) yang diselesaikan.
+- **Burnout Shield:** Otomatis mendeteksi apabila pengguna menjadwalkan aktivitas kerja/belajar di luar jam layar normal, pada hari libur, atau saat skor kelelahan tinggi (≥ 70/100). VITA menawarkan pemindahan ke slot jam kerja aman terdekat, atau tetap menjadwalkan dengan **jeda pemulihan 15 menit** otomatis bila pengguna mengonfirmasi urgensi.
+- **Late Meal Guard:** Memberi peringatan ramah saat jadwal makan malam terlalu dekat dengan jam tidur (≤ 2 jam).
+
+### 1.4 Integrasi *Omnichannel* WhatsApp 2-Arah (Fonnte)
+- **Verifikasi OTP Nomor WhatsApp:** Pengguna dapat menghubungkan dan memverifikasi nomor WhatsApp di halaman Profil melalui kode OTP 6 digit berbasis *Cache* (berlaku 5 menit) dengan popup modal interaktif.
+- **Bot 2-Arah dengan Memori Konteks (`POST /api/webhooks/whatsapp`):** Dilindungi validasi *webhook secret token* (`hash_equals`) dan *rate limiting* (`throttle:20,1`). Terhubung penuh ke `VitaAgentService` dengan memori percakapan tersimpan di sesi `"WhatsApp Bot"`, sehingga pengguna dapat mengecek jadwal, membuat draf, menyetujui/menolak Pusat Persetujuan, atau menandai kegiatan selesai langsung dari WhatsApp.
+- **Pengingat Jadwal Otomatis Setiap 15 Menit (`vita:send-wa-reminders`):** Dijalankan melalui Laravel Scheduler (`everyMinute()`), mengirim notifikasi berformat khusus pada **H-30 menit**, **H-15 menit**, dan **H-0 (waktu mulai)** dengan opsi cepat untuk **Ubah jadwal** atau **Batalkan** tanpa pernah membatalkan/menyelesaikan kegiatan secara sepihak.
+
+### 1.5 Dukungan Analisis Dokumen & Gambar (*Multimodal*)
+- Pengguna dapat mengunggah atau *drag-and-drop* foto (`jpg`, `jpeg`, `png`, `webp`) maupun dokumen (`pdf`, `txt`, `csv`, `ics`, maks. 5 MB) melalui **ViBOT** maupun *voice-triggered dropzone* di **VITA Assistant**.
+- VITA mampu mengekstrak daftar jadwal (misalnya jadwal kuliah, jadwal UAS, atau daftar tugas bertanggal) dan otomatis mengarahkannya ke kategori **Aktivitas Harian** atau **Jadwal Olahraga**, dengan dukungan jam mulai dan durasi opsional.
+
+---
+
+## 2. Tech Stack
+
+| Lapisan | Teknologi & Versi |
+| :--- | :--- |
+| **Backend** | PHP `^8.3`, Laravel Framework `^13.17`, Laravel Tinker `^3.0` |
+| **Frontend** | Blade Templates, Vanilla JavaScript (WebRTC Realtime Audio & Drag-and-Drop), Tailwind CSS `^4.0.0` (`@tailwindcss/vite`), Bootstrap 5, Vite `^8.0.0`, `laravel-vite-plugin ^3.1` |
+| **Database** | MySQL 8.0+ (produksi) / SQLite (dukungan pengembangan lokal) |
+| **AI & Voice API** | OpenAI API — Chat & Multimodal (`gpt-4.1-mini`), Realtime Voice WebRTC (`gpt-realtime-mini`), Text-to-Speech (`gpt-4o-mini-tts`) |
+| **Messaging API** | Fonnte WhatsApp REST API (`https://api.fonnte.com/send` & Webhook 2-arah) |
+| **Hosting & Deployment** | Hostinger (Production Hosting di `https://vitaagent.online`) |
+
+---
+
+## 3. System Prerequisites
+
+Pastikan lingkungan pengembangan lokal memenuhi kebutuhan minimal berikut:
+- **PHP** `>= 8.3` (dengan ekstensi standar Laravel: `mbstring`, `pdo_mysql`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`)
+- **Composer** `>= 2.6`
+- **Node.js** `>= 20.x` & **NPM** `>= 10.x`
+- **MySQL** `>= 8.0` (atau MariaDB `>= 10.6` / SQLite untuk uji cepat)
+- **Akun & API Key OpenAI** (untuk fitur VITA Assistant, ViBOT, dan personalisasi)
+- **Akun & Device Token Fonnte** (untuk fitur OTP WhatsApp, bot 2-arah, dan pengingat otomatis)
+- **Opsional:** `ngrok` atau Cloudflare Tunnel untuk meneruskan *webhook* Fonnte ke `localhost` saat pengujian lokal
+
+---
+
+## 4. Environment Variables
+
+Salin `.env.example` menjadi `.env`, lalu sesuaikan variabel berikut. **Jangan pernah mengunggah token atau *secret* asli ke repositori.**
+
+| Variabel | Keterangan | Contoh / Default |
+| :--- | :--- | :--- |
+| `APP_NAME` | Nama aplikasi | `VITA` |
+| `APP_ENV` | Lingkungan aplikasi | `local` / `production` |
+| `APP_KEY` | Kunci enkripsi Laravel (diisi via `artisan key:generate`) | `base64:...` |
+| `APP_URL` | URL utama aplikasi | `http://localhost:8000` |
+| `DB_CONNECTION` | Driver database (`mysql` atau `sqlite`) | `mysql` |
+| `DB_HOST` | Host server database | `127.0.0.1` |
+| `DB_PORT` | Port database | `3306` |
+| `DB_DATABASE` | Nama database | `vita_db` |
+| `DB_USERNAME` | Username database | `root` |
+| `DB_PASSWORD` | Password database | *(kosongkan / isi sesuai lokal)* |
+| `OPENAI_API_KEY` | API Key OpenAI untuk chat, multimodal, dan voice | `sk-...` |
+| `OPENAI_BASE_URL` | Base URL OpenAI API (opsional) | `https://api.openai.com/v1` |
+| `OPENAI_MODEL` | Model utama untuk *tool calling* & analisis dokumen | `gpt-4.1-mini` |
+| `OPENAI_CONVERSATION_MODEL` | Model percakapan teks | `gpt-4.1-mini` |
+| `OPENAI_REALTIME_MODEL` | Model WebRTC Realtime Voice | `gpt-realtime-mini` |
+| `OPENAI_TTS_MODEL` | Model *fallback* Text-to-Speech | `gpt-4o-mini-tts` |
+| `OPENAI_TTS_VOICE` | Karakter suara TTS | `echo` |
+| `VITA_REALTIME_ENABLED` | Aktifkan/nonaktifkan jalur Realtime WebRTC | `true` |
+| `FONNTE_TOKEN` | Device Token dari dashboard Fonnte | *(token Fonnte Anda)* |
+| `FONNTE_API_URL` | Endpoint kirim pesan Fonnte | `https://api.fonnte.com/send` |
+| `FONNTE_WEBHOOK_SECRET` | Token rahasia query `?token=...` untuk validasi *webhook* | *(string acak rahasia)* |
+
+Contoh blok konfigurasi tambahan di `.env`:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=vita_db
+DB_USERNAME=root
+DB_PASSWORD=
+
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_MODEL=gpt-4.1-mini
+OPENAI_CONVERSATION_MODEL=gpt-4.1-mini
+OPENAI_REALTIME_MODEL=gpt-realtime-mini
+OPENAI_TTS_MODEL=gpt-4o-mini-tts
+OPENAI_TTS_VOICE=echo
+VITA_REALTIME_ENABLED=true
+
+FONNTE_TOKEN=your_fonnte_device_token_here
+FONNTE_API_URL=https://api.fonnte.com/send
+FONNTE_WEBHOOK_SECRET=your_random_webhook_secret_here
 ```
 
-Untuk pengembangan lokal, jalankan `php artisan schedule:work`. Jika scheduler tidak berjalan, menu tetap dicoba secara otomatis saat dashboard dibuka. Server yang menjalankan scheduler dan aplikasi harus menggunakan cache bersama yang mendukung atomic lock.
+> **Catatan Webhook Fonnte:** Atur URL *webhook* pada dashboard Fonnte ke:
+> `https://domain-anda/api/webhooks/whatsapp?token=ISI_FONNTE_WEBHOOK_SECRET`
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 5. Getting Started
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+Ikuti langkah berurutan berikut untuk menjalankan VITA secara lokal:
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. **Clone repositori**
+   ```bash
+   git clone <URL_REPOSITORI_ANDA>
+   cd vita-app
+   ```
 
-## Learning Laravel
+2. **Install dependency backend & frontend**
+   ```bash
+   composer install
+   npm install
+   ```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+3. **Siapkan file environment & application key**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Buka `.env` lalu lengkapi kredensial database, `OPENAI_API_KEY`, `FONNTE_TOKEN`, dan `FONNTE_WEBHOOK_SECRET`.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+4. **Buat symlink storage & jalankan migrasi database**
+   ```bash
+   php artisan storage:link
+   php artisan migrate
+   ```
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+5. **Build asset frontend**
+   ```bash
+   npm run build
+   ```
+   *(Atau gunakan `npm run dev` untuk mode pengembangan dengan HMR).*
 
-## Agentic Development
+6. **Jalankan server aplikasi**
+   ```bash
+   php artisan serve
+   ```
+   Aplikasi dapat diakses di `http://localhost:8000`.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+7. **Jalankan Laravel Scheduler (wajib untuk pengingat WhatsApp otomatis)**
+   Buka terminal terpisah dan jalankan:
+   ```bash
+   php artisan schedule:work
+   ```
+   *(Pada server produksi, daftarkan cron `* * * * * php /path/to/artisan schedule:run >> /dev/null 2>&1`).*
 
-```bash
-composer require laravel/boost --dev
+---
 
-php artisan boost:install
-```
+## 6. Usage Example
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Berikut alur penggunaan *end-to-end* yang dapat diuji langsung:
 
-## Contributing
+### Skenario A — Interaksi Teks (ViBOT / WhatsApp) & *Burnout Shield*
+1. Buka **ViBOT** di aplikasi web (atau kirim pesan ke nomor WhatsApp bot VITA setelah verifikasi OTP di halaman **Profil**).
+2. Ketik: `"Cek skor Digital Fatigue dan jadwal saya hari ini dong."` — VITA memanggil tool `get_all_user_schedules` serta membaca skor *Digital Fatigue* terbaru.
+3. Ketik: `"Buatkan jadwal belajar coding malam ini jam 22:30 selama 30 menit."`
+4. Karena pukul `22:30` berada di luar jam layar profil, **Burnout Shield** aktif dan menawarkan pemindahan ke slot jam kerja aman esok pagi atau tetap membuat dengan jeda pemulihan 15 menit.
+5. Balas `"Buat saja"` — VITA mengeksekusi *override* dengan menyisipkan draf aktivitas **belajar coding** beserta **Jeda Pemulihan Burnout Shield (15 Menit)** ke Pusat Persetujuan.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Skenario B — Interaksi Suara (*VITA Assistant*) ke Pusat Persetujuan
+1. Klik tombol melayang **VITA Assistant** di pojok kanan bawah dan aktifkan **VITA Voice**.
+2. Ucapkan: `"Tolong buatkan jadwal jogging besok jam 4 sore selama 30 menit di taman kota."`
+3. VITA memanggil `draft_gym_schedule`, menyimpan draf ke **Pusat Persetujuan** lengkap dengan alasan keputusan dan dampak energi, lalu merespons secara lisan agar pengguna meninjau di Pusat Persetujuan.
+4. Buka menu **Pusat Persetujuan** (atau perintahkan lewat suara: *"Setujui jadwal jogging tadi"*) untuk mengaktifkan jadwal ke agenda.
 
-## Code of Conduct
+### Skenario C — Menerima & Merespons Pengingat WhatsApp 15 Menit
+1. Saat sebuah jadwal aktif mendekati waktu mulai (**H-30**, **H-15**, dan **H-0**), scheduler `vita:send-wa-reminders` mengirim notifikasi khusus berheader `🔔 *PENGINGAT JADWAL VITA*`.
+2. Pengguna dapat membalas langsung di WhatsApp:
+   - `"Geser jadi 15 menit lagi"` → VITA langsung memindahkan jadwal aktif.
+   - `"Batalkan saja"` → VITA membatalkan jadwal aktif.
+   - `"Sudah selesai"` → VITA menandai jadwal selesai (dapat dilakukan kapan saja, termasuk sebelum waktu mulai tiba).
+   - Jika tidak dibalas, jadwal tetap berjalan normal tanpa dibatalkan otomatis.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## 7. Demo Credentials
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Untuk mempermudah Dewan Juri melakukan *smoke test* secara langsung pada deployment produksi di **[https://vitaagent.online](https://vitaagent.online)**, gunakan akun demo sintetis berikut:
 
-## License
+| Field | Nilai |
+| :--- | :--- |
+| **URL Login** | `https://vitaagent.online/login` |
+| **Email Demo** | `[demo@vitaagent.online — ganti dengan email akun demo produksi]` |
+| **Password Demo** | `[VitaDemo2026! — ganti dengan password akun demo produksi]` |
+| **Status Data** | Data sintetis (*dummy*) profil kesehatan, sampel aktivitas harian, dan draf persetujuan |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+> **Catatan:** Jangan menyimpan data pribadi sensitif pada akun demo. Pengguna juga dapat mendaftar akun baru secara mandiri melalui halaman registrasi atau meninjau ringkasan interaktif di **[https://vitaagent.online/preview](https://vitaagent.online/preview)**.
+
+---
+
+## 8. License & Acknowledgments
+
+### Lisensi
+Proyek ini dirilis di bawah lisensi **[MIT License](https://opensource.org/licenses/MIT)**.
+
+### Pustaka & Layanan Pihak Ketiga
+- **[Laravel Framework](https://laravel.com)** — *Backend web framework* PHP.
+- **[OpenAI API](https://platform.openai.com)** — Layanan *Large Language Model*, *Tool Calling*, *Multimodal Vision/Document*, *Realtime Voice (WebRTC)*, dan *Text-to-Speech*.
+- **[Fonnte](https://fonnte.com)** — Gateway WhatsApp API untuk OTP, *webhook* 2-arah, dan notifikasi jadwal.
+- **[Tailwind CSS](https://tailwindcss.com)**, **[Bootstrap 5](https://getbootstrap.com)**, & **[Vite](https://vite.dev)** — *Styling* dan *asset bundler* frontend.
+
+### Deklarasi Penggunaan Alat Bantu AI
+Sesuai ketentuan orisinalitas kompetisi **Tech League 2026**, tim pengembang menyatakan bahwa alat bantu AI (*AI coding assistant*) digunakan secara bertanggung jawab sebagai pendamping dalam proses *refactoring*, penulisan dokumentasi, dan percepatan implementasi kode, sementara arsitektur sistem, perancangan fitur, integrasi *tool calling*, pengujian alur bisnis, serta validasi keamanan sepenuhnya dirancang, ditinjau, dan diverifikasi oleh tim pengembang.
