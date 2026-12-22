@@ -26,6 +26,7 @@ class ActiveSchedule extends Model
         'completed_at',
         'missed_at',
         'scheduled_at',
+        'wa_notified_at',
         'health_note',
     ];
 
@@ -37,6 +38,7 @@ class ActiveSchedule extends Model
             'completed_at' => 'datetime',
             'missed_at' => 'datetime',
             'scheduled_at' => 'datetime',
+            'wa_notified_at' => 'datetime',
             'health_note' => 'encrypted',
         ];
     }

@@ -46,4 +46,10 @@ return [
         'tts_voice' => env('OPENAI_TTS_VOICE', 'echo'),
     ],
 
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN', ''),
+        'url' => env('FONNTE_API_URL', 'https://api.fonnte.com/send'),
+        'webhook_secret' => env('FONNTE_WEBHOOK_SECRET', ''),
+    ],
+
 ];

@@ -10,6 +10,7 @@ use App\Http\Controllers\HealthProfileController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VibotController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Controllers\WorkTaskController;
 use App\Http\Middleware\ArchiveMissedSchedules;
 use App\Http\Middleware\EnsureEmailIsVerified;
@@ -72,6 +73,12 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::delete('/work-tasks/{workTask}', [WorkTaskController::class, 'destroy'])->name('work-tasks.destroy');
     Route::get('/health-profile', [HealthProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/health-profile', [HealthProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/phone/send-otp', [HealthProfileController::class, 'sendPhoneOtp'])
+        ->middleware('throttle:5,1')
+        ->name('profile.phone.send-otp');
+    Route::post('/profile/phone/verify-otp', [HealthProfileController::class, 'verifyPhoneOtp'])
+        ->middleware('throttle:5,1')
+        ->name('profile.phone.verify-otp');
 
     Route::get('/gym-approvals', [GymApprovalController::class, 'index'])->name('gym.index');
     Route::post('/gym-approvals/{rec}/approve', [GymApprovalController::class, 'approve'])
@@ -106,3 +113,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
         ->middleware('throttle:15,1')
         ->name('vita.analyze-file');
 });
+
+Route::post('/api/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])
+    ->middleware('throttle:20,1')
+    ->name('webhooks.whatsapp');

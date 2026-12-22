@@ -35,3 +35,4 @@ Artisan::command('vita:generate-daily-meals', function (VitaAgentService $agent)
 })->purpose('Generate missing daily meal plans');
 
 Schedule::command('vita:generate-daily-meals')->hourly()->withoutOverlapping()->runInBackground();
+Schedule::command('vita:send-wa-reminders')->everyMinute()->withoutOverlapping();

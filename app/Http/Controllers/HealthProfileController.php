@@ -4,10 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
+use App\Services\WhatsAppService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class HealthProfileController extends Controller
@@ -33,10 +37,11 @@ class HealthProfileController extends Controller
         ]);
     }
 
-    public function update(Request $request, VitaAgentService $agent): RedirectResponse
+    public function update(Request $request, VitaAgentService $agent, WhatsAppService $whatsapp): RedirectResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'phone_number' => ['nullable', 'string', 'max:25'],
             'age' => ['required', 'integer', 'between:13,120'],
             'weight_kg' => ['required', 'numeric', 'between:20,300'],
             'height_cm' => ['required', 'numeric', 'between:100,250'],
@@ -74,10 +79,32 @@ class HealthProfileController extends Controller
         $user = $request->user();
         $previousGoal = $user->healthProfile()->value('fitness_goal');
         $name = $validated['name'];
-        unset($validated['name']);
+        $rawPhone = (string) ($validated['phone_number'] ?? '');
+        $normalizedPhone = $rawPhone !== '' ? $whatsapp->normalizePhoneNumber($rawPhone) : '';
+        $normalizedPhone = $normalizedPhone !== '' ? $normalizedPhone : null;
 
-        DB::transaction(function () use ($user, $name, $validated): void {
-            $user->update(['name' => $name]);
+        if ($normalizedPhone !== null && ! preg_match('/^62\d{8,14}$/', $normalizedPhone)) {
+            throw ValidationException::withMessages([
+                'phone_number' => 'Format nomor WhatsApp tidak valid. Gunakan awalan 08 atau 628.',
+            ]);
+        }
+
+        if ($normalizedPhone !== null && \App\Models\User::query()->where('phone_number', $normalizedPhone)->whereKeyNot($user->id)->exists()) {
+            throw ValidationException::withMessages([
+                'phone_number' => 'Nomor WhatsApp ini sudah digunakan oleh akun lain.',
+            ]);
+        }
+
+        $phoneChanged = $normalizedPhone !== $user->phone_number;
+        unset($validated['name'], $validated['phone_number']);
+
+        DB::transaction(function () use ($user, $name, $normalizedPhone, $phoneChanged, $validated): void {
+            $userAttributes = ['name' => $name];
+            if ($phoneChanged) {
+                $userAttributes['phone_number'] = $normalizedPhone;
+                $userAttributes['phone_verified_at'] = null;
+            }
+            $user->update($userAttributes);
             $profile = $user->healthProfile()->updateOrCreate(
                 ['user_id' => $user->id],
                 $validated,
@@ -133,5 +160,92 @@ class HealthProfileController extends Controller
         return redirect()
             ->route('dashboard')
             ->with('status', 'Profil & kebiasaan diperbarui dan analisis kesehatan berhasil dijalankan.');
+    }
+
+    public function sendPhoneOtp(Request $request, WhatsAppService $whatsapp): JsonResponse
+    {
+        $user = $request->user();
+        $rawPhone = (string) ($request->input('phone_number') ?? $user->phone_number ?? '');
+        $normalizedPhone = $whatsapp->normalizePhoneNumber($rawPhone);
+
+        if ($normalizedPhone === '' || ! preg_match('/^62\d{8,14}$/', $normalizedPhone)) {
+            return response()->json([
+                'message' => 'Masukkan nomor WhatsApp yang valid terlebih dahulu (contoh: 081234567890).',
+            ], 422);
+        }
+
+        $existsElsewhere = \App\Models\User::query()
+            ->where('phone_number', $normalizedPhone)
+            ->whereKeyNot($user->id)
+            ->exists();
+
+        if ($existsElsewhere) {
+            return response()->json([
+                'message' => 'Nomor WhatsApp ini sudah digunakan oleh akun lain.',
+            ], 422);
+        }
+
+        if ($normalizedPhone !== $user->phone_number) {
+            $user->update([
+                'phone_number' => $normalizedPhone,
+                'phone_verified_at' => null,
+            ]);
+        }
+
+        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        Cache::put('wa_otp_'.$user->id, [
+            'code' => $otp,
+            'phone' => $normalizedPhone,
+        ], now()->addMinutes(5));
+
+        $sent = $whatsapp->sendMessage(
+            $normalizedPhone,
+            "🔐 Kode verifikasi VITA kamu: *{$otp}*. Berlaku 5 menit. Jangan bagikan kode ini kepada siapa pun."
+        );
+
+        if (! $sent) {
+            return response()->json([
+                'message' => 'Gagal mengirim kode OTP ke WhatsApp. Pastikan konfigurasi Fonnte aktif dan nomor terdaftar di WhatsApp.',
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Kode OTP berhasil dikirim ke WhatsApp '.$normalizedPhone.'.',
+            'phone_number' => $normalizedPhone,
+        ]);
+    }
+
+    public function verifyPhoneOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'otp' => ['required', 'digits:6'],
+        ], [
+            'otp.required' => 'Kode OTP wajib diisi.',
+            'otp.digits' => 'Kode OTP harus berupa 6 digit angka.',
+        ]);
+
+        $user = $request->user();
+        $cacheKey = 'wa_otp_'.$user->id;
+        $cached = Cache::get($cacheKey);
+
+        if (! is_array($cached)
+            || ($cached['code'] ?? null) !== $validated['otp']
+            || ($cached['phone'] ?? null) !== $user->phone_number
+        ) {
+            return response()->json([
+                'message' => 'Kode OTP salah atau sudah kedaluwarsa.',
+            ], 422);
+        }
+
+        $user->update([
+            'phone_verified_at' => now(),
+        ]);
+        Cache::forget($cacheKey);
+
+        return response()->json([
+            'message' => 'Nomor WhatsApp berhasil diverifikasi!',
+            'phone_number' => $user->phone_number,
+            'verified' => true,
+        ]);
     }
 }

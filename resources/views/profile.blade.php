@@ -139,6 +139,42 @@
                                     @error('age') <div class="invalid-feedback">{{ $message }}</div> @enderror
                                 </div>
                             </div>
+                            @php
+                                $currentPhone = old('phone_number', auth()->user()->phone_number);
+                                $isPhoneVerified = auth()->user()->phone_verified_at !== null && filled(auth()->user()->phone_number) && $currentPhone === auth()->user()->phone_number;
+                            @endphp
+                            <div class="col-12">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                    <label class="form-label fw-semibold mb-0" for="phone_number">
+                                        Nomor Handphone / WhatsApp <span class="text-secondary fw-normal small">(Opsional)</span>
+                                    </label>
+                                    <span id="wa-status-badge"
+                                          class="badge rounded-pill {{ $isPhoneVerified ? 'text-bg-success' : (filled($currentPhone) ? 'text-bg-warning' : 'd-none') }}">
+                                        {{ $isPhoneVerified ? 'Terverifikasi' : 'Belum Diverifikasi' }}
+                                    </span>
+                                </div>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-whatsapp text-success"></i></span>
+                                    <input class="form-control @error('phone_number') is-invalid @enderror"
+                                           id="phone_number"
+                                           name="phone_number"
+                                           type="text"
+                                           inputmode="tel"
+                                           maxlength="25"
+                                           placeholder="081234567890 atau 6281234567890"
+                                           value="{{ $currentPhone }}">
+                                    <button class="btn btn-outline-danger fw-semibold {{ (! $isPhoneVerified && filled($currentPhone)) ? '' : 'd-none' }}"
+                                            type="button"
+                                            id="wa-verify-btn">
+                                        Verifikasi
+                                    </button>
+                                    @error('phone_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="form-text">Hubungkan nomor WhatsApp untuk menerima pengingat jadwal -30 menit dan mengobrol langsung dengan VITA AI via WhatsApp.</div>
+                                <div class="small text-success fw-semibold mt-1 d-none" id="wa-inline-verified-msg">
+                                    <i class="bi bi-check-circle-fill me-1"></i>Nomor WhatsApp berhasil diverifikasi.
+                                </div>
+                            </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold" for="weight_kg">Berat badan</label>
                                 <div class="input-group">
@@ -271,4 +307,231 @@
             </div>
         </div>
     </div>
+
+    <div class="modal fade" id="waOtpModal" tabindex="-1" aria-labelledby="waOtpModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom-0 pb-1">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="profile-icon" style="width:2.25rem;height:2.25rem;font-size:1rem;">
+                            <i class="bi bi-whatsapp text-success"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title fw-bold mb-0" id="waOtpModalLabel">Verifikasi Nomor WhatsApp</h5>
+                            <p class="small text-secondary mb-0">Kode 6 digit dikirim ke <strong id="wa-modal-phone">—</strong></p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body pt-3">
+                    <div class="alert alert-danger py-2 px-3 small d-none" id="wa-otp-error" role="alert"></div>
+                    <div class="alert alert-success py-2 px-3 small d-none" id="wa-otp-info" role="status"></div>
+
+                    <label class="form-label fw-semibold small" for="wa-otp-input">Masukkan Kode OTP (6 Digit)</label>
+                    <input type="text"
+                           class="form-control form-control-lg text-center fw-bold"
+                           id="wa-otp-input"
+                           maxlength="6"
+                           inputmode="numeric"
+                           autocomplete="one-time-code"
+                           placeholder="••••••"
+                           style="letter-spacing: 0.45em; font-size: 1.35rem;">
+                    <div class="d-flex align-items-center justify-content-between mt-3">
+                        <span class="small text-secondary" id="wa-resend-timer">Kirim ulang tersedia dalam 60 detik</span>
+                        <button type="button" class="btn btn-link btn-sm p-0 fw-semibold text-decoration-none d-none" id="wa-resend-btn">
+                            Kirim Ulang Kode
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary fw-semibold px-4" id="wa-confirm-otp-btn">Konfirmasi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const phoneInput = document.getElementById('phone_number');
+            const statusBadge = document.getElementById('wa-status-badge');
+            const verifyBtn = document.getElementById('wa-verify-btn');
+            const inlineVerifiedMsg = document.getElementById('wa-inline-verified-msg');
+            const modalEl = document.getElementById('waOtpModal');
+            if (!phoneInput || !verifyBtn || !modalEl) return;
+
+            const modalPhone = document.getElementById('wa-modal-phone');
+            const otpInput = document.getElementById('wa-otp-input');
+            const otpError = document.getElementById('wa-otp-error');
+            const otpInfo = document.getElementById('wa-otp-info');
+            const resendTimer = document.getElementById('wa-resend-timer');
+            const resendBtn = document.getElementById('wa-resend-btn');
+            const confirmBtn = document.getElementById('wa-confirm-otp-btn');
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+            let verifiedPhone = @json($isPhoneVerified ? auth()->user()->phone_number : null);
+            let countdownHandle = null;
+
+            const normalizePhone = (value) => {
+                const digits = (value || '').replace(/\D+/g, '');
+                if (!digits) return '';
+                if (digits.startsWith('0')) return '62' + digits.slice(1);
+                if (digits.startsWith('8')) return '62' + digits;
+                return digits;
+            };
+
+            const syncBadgeState = () => {
+                const normalized = normalizePhone(phoneInput.value);
+                inlineVerifiedMsg?.classList.add('d-none');
+
+                if (!normalized) {
+                    statusBadge.className = 'badge rounded-pill d-none';
+                    verifyBtn.classList.add('d-none');
+                    return;
+                }
+
+                if (verifiedPhone && normalized === verifiedPhone) {
+                    statusBadge.className = 'badge rounded-pill text-bg-success';
+                    statusBadge.textContent = 'Terverifikasi';
+                    verifyBtn.classList.add('d-none');
+                } else {
+                    statusBadge.className = 'badge rounded-pill text-bg-warning';
+                    statusBadge.textContent = 'Belum Diverifikasi';
+                    verifyBtn.classList.remove('d-none');
+                }
+            };
+
+            const startCountdown = () => {
+                if (countdownHandle) clearInterval(countdownHandle);
+                let seconds = 60;
+                resendBtn.classList.add('d-none');
+                resendTimer.classList.remove('d-none');
+                resendTimer.textContent = `Kirim ulang tersedia dalam ${seconds} detik`;
+
+                countdownHandle = setInterval(() => {
+                    seconds -= 1;
+                    if (seconds <= 0) {
+                        clearInterval(countdownHandle);
+                        countdownHandle = null;
+                        resendTimer.classList.add('d-none');
+                        resendBtn.classList.remove('d-none');
+                    } else {
+                        resendTimer.textContent = `Kirim ulang tersedia dalam ${seconds} detik`;
+                    }
+                }, 1000);
+            };
+
+            const showError = (msg) => {
+                otpError.textContent = msg;
+                otpError.classList.remove('d-none');
+                otpInfo.classList.add('d-none');
+            };
+
+            const showInfo = (msg) => {
+                otpInfo.textContent = msg;
+                otpInfo.classList.remove('d-none');
+                otpError.classList.add('d-none');
+            };
+
+            const requestOtp = async (openModal = true) => {
+                verifyBtn.disabled = true;
+                resendBtn.disabled = true;
+                otpError.classList.add('d-none');
+
+                try {
+                    const response = await fetch(@json(route('profile.phone.send-otp')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ phone_number: phoneInput.value }),
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        const errMsg = data?.message || 'Gagal mengirim kode OTP.';
+                        if (openModal) {
+                            modalPhone.textContent = normalizePhone(phoneInput.value) || phoneInput.value;
+                            window.bootstrap?.Modal.getOrCreateInstance(modalEl).show();
+                        }
+                        showError(errMsg);
+                        return;
+                    }
+
+                    if (data.phone_number) {
+                        phoneInput.value = data.phone_number;
+                        modalPhone.textContent = data.phone_number;
+                    }
+                    verifiedPhone = null;
+                    syncBadgeState();
+                    otpInput.value = '';
+                    showInfo(data.message || 'Kode OTP dikirim ke WhatsApp.');
+                    startCountdown();
+
+                    if (openModal) {
+                        window.bootstrap?.Modal.getOrCreateInstance(modalEl).show();
+                        setTimeout(() => otpInput.focus(), 250);
+                    }
+                } catch {
+                    if (openModal) {
+                        window.bootstrap?.Modal.getOrCreateInstance(modalEl).show();
+                    }
+                    showError('Terjadi gangguan jaringan saat mengirim OTP.');
+                } finally {
+                    verifyBtn.disabled = false;
+                    resendBtn.disabled = false;
+                }
+            };
+
+            phoneInput.addEventListener('input', syncBadgeState);
+            verifyBtn.addEventListener('click', () => requestOtp(true));
+            resendBtn.addEventListener('click', () => requestOtp(false));
+
+            otpInput.addEventListener('input', () => {
+                otpInput.value = otpInput.value.replace(/\D+/g, '').slice(0, 6);
+            });
+
+            confirmBtn.addEventListener('click', async () => {
+                const otp = otpInput.value.trim();
+                if (!/^\d{6}$/.test(otp)) {
+                    showError('Masukkan 6 digit kode OTP.');
+                    return;
+                }
+
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = 'Memeriksa...';
+
+                try {
+                    const response = await fetch(@json(route('profile.phone.verify-otp')), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrfToken,
+                        },
+                        body: JSON.stringify({ otp }),
+                    });
+
+                    const data = await response.json();
+                    if (!response.ok) {
+                        showError(data?.message || 'Kode OTP salah atau sudah kedaluwarsa.');
+                        return;
+                    }
+
+                    verifiedPhone = data.phone_number || normalizePhone(phoneInput.value);
+                    syncBadgeState();
+                    inlineVerifiedMsg?.classList.remove('d-none');
+                    window.bootstrap?.Modal.getOrCreateInstance(modalEl).hide();
+                } catch {
+                    showError('Terjadi gangguan jaringan saat memverifikasi OTP.');
+                } finally {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = 'Konfirmasi';
+                }
+            });
+        });
+    </script>
 @endsection
