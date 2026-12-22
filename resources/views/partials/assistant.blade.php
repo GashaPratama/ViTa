@@ -977,6 +977,9 @@
             });
             window.addEventListener('vita:external-speech-end', () => {
                 externalSpeechActive = false;
+                if (realtimeAudioElement) {
+                    realtimeAudioElement.muted = !soundEnabled;
+                }
                 resumeVoiceListening();
             });
 
@@ -1076,7 +1079,7 @@
                     if (payload?.fresh_instructions && realtimeDataChannel?.readyState === 'open') {
                         realtimeDataChannel.send(JSON.stringify({
                             type: 'session.update',
-                            session: { instructions: payload.fresh_instructions },
+                            session: { type: 'realtime', instructions: payload.fresh_instructions },
                         }));
                     }
                     if (payload?.profile_updated || payload?.schedule_updated || payload?.refresh) {
@@ -1158,8 +1161,12 @@
                     realtimeAudioElement = audioEl;
 
                     pc.ontrack = (event) => {
-                        if (event.streams[0]) {
-                            audioEl.srcObject = event.streams[0];
+                        const remoteStream = event.streams?.[0] || (event.track ? new MediaStream([event.track]) : null);
+                        if (remoteStream) {
+                            audioEl.srcObject = remoteStream;
+                            audioEl.muted = !soundEnabled;
+                            audioEl.volume = 1;
+                            audioEl.play().catch(() => {});
                         }
                     };
                     pc.onconnectionstatechange = () => {
@@ -1253,6 +1260,12 @@
                             }
                         } else if (msg.type === 'output_audio_buffer.started' || msg.type === 'response.audio.started' || msg.type === 'response.output_audio.delta') {
                             responseHadAudio = true;
+                            if (realtimeAudioElement && !shieldVoiceActive && !externalSpeechActive) {
+                                realtimeAudioElement.muted = !soundEnabled;
+                                if (realtimeAudioElement.paused) {
+                                    realtimeAudioElement.play().catch(() => {});
+                                }
+                            }
                             if (micResumeTimer !== null) {
                                 window.clearTimeout(micResumeTimer);
                                 micResumeTimer = null;
@@ -1397,7 +1410,7 @@
                     if (result.fresh_instructions && realtimeDataChannel?.readyState === 'open') {
                         realtimeDataChannel.send(JSON.stringify({
                             type: 'session.update',
-                            session: { instructions: result.fresh_instructions },
+                            session: { type: 'realtime', instructions: result.fresh_instructions },
                         }));
                     }
                     if (result.refresh || result.profile_updated) {
@@ -1436,7 +1449,7 @@
                 if (instructions && realtimeDataChannel?.readyState === 'open') {
                     realtimeDataChannel.send(JSON.stringify({
                         type: 'session.update',
-                        session: { instructions },
+                        session: { type: 'realtime', instructions },
                     }));
                 }
             });

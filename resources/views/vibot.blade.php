@@ -11,7 +11,8 @@
         .vibot-history-brand-icon { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .7rem; color: #b91c1c; background: white; box-shadow: 0 7px 18px #5f0d1230; }
         .vibot-new-chat { min-height: 3rem; border: 1px solid #ffffff42 !important; border-radius: .9rem !important; background: #ffffff16 !important; color: #fff !important; box-shadow: none; font-weight: 700; text-align: left; }
         .vibot-new-chat:hover { border-color: #ffffff78 !important; background: #ffffff27 !important; }
-        .vibot-history-list { min-height: 0; overflow-y: auto; }
+        .vibot-history-list { min-height: 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+        .vibot-history-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
         .vibot-history-heading { color: #ffffffa8; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
         .vibot-history-item { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .28rem; padding: .15rem; border-radius: .8rem; transition: background .16s ease; }
         .vibot-history-item:hover { background: #ffffff14; }
@@ -45,7 +46,8 @@
         .vibot-brand-icon, .vibot-avatar { display: grid; place-items: center; flex-shrink: 0; color: white; background: linear-gradient(145deg, #e42313, #b91c1c); }
         .vibot-brand-icon { width: 2.5rem; height: 2.5rem; border-radius: .85rem; }
         .vibot-avatar { width: 2rem; height: 2rem; border-radius: .7rem; font-size: .82rem; }
-        .vibot-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(1rem, 3vw, 2rem); scroll-behavior: smooth; background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%); }
+        .vibot-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(1rem, 3vw, 2rem); scroll-behavior: smooth; background: linear-gradient(180deg, #fff 0%, #fbfcfe 100%); scrollbar-width: none; -ms-overflow-style: none; }
+        .vibot-messages::-webkit-scrollbar { width: 0; height: 0; display: none; }
         .vibot-empty { width: min(760px, 100%); margin: 6vh auto 0; text-align: center; }
         .vibot-empty .vibot-avatar { width: 3.5rem; height: 3.5rem; margin: 0 auto 1rem; border-radius: 1.1rem; font-size: 1.35rem; }
         .vibot-suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 2rem; text-align: left; }
