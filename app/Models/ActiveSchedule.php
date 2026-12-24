@@ -46,12 +46,13 @@ class ActiveSchedule extends Model
     #[Scope]
     protected function unfinished(Builder $query): void
     {
-        $query->where(function (Builder $query): void {
-            $query->whereNotIn('category', ['gym', 'deep_work', 'leisure'])
-                ->orWhere(function (Builder $query): void {
-                    $query->where('is_completed', false)->whereNull('completed_at')->whereNull('missed_at');
-                });
-        });
+        $query->whereNull('missed_at')
+            ->where(function (Builder $query): void {
+                $query->whereNotIn('category', ['gym', 'deep_work', 'leisure'])
+                    ->orWhere(function (Builder $query): void {
+                        $query->where('is_completed', false)->whereNull('completed_at');
+                    });
+            });
     }
 
     #[Scope]

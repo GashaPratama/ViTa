@@ -154,7 +154,15 @@ class VitaAgentService
         $pendingSportRecommendationId = null;
         $burnoutShieldPrompt = null;
         $fileUploadPrompt = null;
-        $history = array_slice($history, -8);
+        $history = array_map(
+            static fn (array $item): array => [
+                'role' => $item['role'],
+                'content' => mb_strlen((string) ($item['content'] ?? '')) > 800
+                    ? mb_substr((string) $item['content'], 0, 800).'...'
+                    : (string) ($item['content'] ?? ''),
+            ],
+            array_slice($history, -6),
+        );
         $sleepInfo = $this->promptBuilder->sleepScheduleAwareness($user);
         $bedtimeCacheKey = 'vita:bedtime_greeted:'.$user->getKey();
         $shouldMentionBedtime = $sleepInfo['is_past_bedtime'] && ! Cache::has($bedtimeCacheKey);
@@ -180,6 +188,8 @@ class VitaAgentService
 
             return [
                 'response' => $reply,
+                'tokens_used' => 0,
+                'api_tokens_used' => 0,
                 'tools_called' => [],
                 'refresh' => false,
                 'sport_draft_interaction' => false,
@@ -285,6 +295,8 @@ class VitaAgentService
             $requiresRefresh = false;
             $activeScheduleUpdated = false;
             $profileUpdated = false;
+            $totalApiTokensUsed = 0;
+            $totalCompletionTokens = 0;
 
             $attachTools = ! $isPureGreeting && $this->shouldAttachTools($prompt, $history);
 
@@ -312,6 +324,9 @@ class VitaAgentService
                     )
                     ->throw()
                     ->json();
+
+                $totalApiTokensUsed += (int) data_get($response, 'usage.total_tokens', 0);
+                $totalCompletionTokens += (int) data_get($response, 'usage.completion_tokens', 0);
 
                 $assistantMessage = data_get($response, 'choices.0.message');
 
@@ -365,8 +380,16 @@ class VitaAgentService
                             : 'success',
                     );
 
+                    $userPromptTokens = max(1, (int) ceil(strlen($prompt) / 4)) + (count($attachments) * 50);
+                    $completionTokens = $totalCompletionTokens > 0
+                        ? $totalCompletionTokens
+                        : max(1, (int) ceil(strlen($answer) / 4));
+                    $fairUserTokens = $userPromptTokens + $completionTokens;
+
                     return [
                         'response' => $answer,
+                        'tokens_used' => $fairUserTokens,
+                        'api_tokens_used' => $totalApiTokensUsed > 0 ? $totalApiTokensUsed : $fairUserTokens,
                         'tools_called' => array_values(array_unique($calledTools)),
                         'refresh' => $requiresRefresh,
                         'sport_draft_interaction' => $pendingSportRecommendationId !== null,
@@ -736,6 +759,13 @@ class VitaAgentService
 
         if (! in_array($normalized, $greetings, true)) {
             return false;
+        }
+
+        // Only time-of-day words can be contextual answers to a previous question
+        // (e.g. "Mau pagi, siang, atau sore?"). Explicit greetings like "halo" always stay greetings.
+        $ambiguousTimeWords = ['pagi', 'siang', 'sore', 'malam'];
+        if (! in_array($normalized, $ambiguousTimeWords, true)) {
+            return true;
         }
 
         $lastAssistant = null;

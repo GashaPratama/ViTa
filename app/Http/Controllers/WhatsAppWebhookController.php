@@ -51,6 +51,15 @@ class WhatsAppWebhookController extends Controller
             return response()->json(['status' => 'unverified']);
         }
 
+        if (! $user->canUseWhatsappBot()) {
+            $whatsapp->sendMessage(
+                $normalizedSender,
+                'Fitur Bot & Pengingat otomatis WhatsApp VITA tersedia di paket Pro & Ultra. Silakan buka halaman Paket & Kuota AI di website VITA untuk upgrade.'
+            );
+
+            return response()->json(['status' => 'plan_required']);
+        }
+
         $conversation = $user->vibotConversations()->firstOrCreate([
             'title' => 'WhatsApp Bot',
         ]);

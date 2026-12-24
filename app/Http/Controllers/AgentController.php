@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AiQuotaService;
 use App\Services\ApprovalRecommendationGrouper;
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
@@ -240,6 +241,20 @@ class AgentController extends Controller
         return $encoded;
     }
 
+    public function recordUsage(Request $request, AiQuotaService $quota): JsonResponse
+    {
+        $validated = $request->validate([
+            'total_tokens' => ['required', 'integer', 'min:1', 'max:500000'],
+        ]);
+
+        $quota->recordVoiceTokens($request->user(), (int) $validated['total_tokens']);
+
+        return response()->json([
+            'success' => true,
+            'usage' => $quota->getUsageToday($request->user()),
+        ]);
+    }
+
     public function dailyMealPlan(Request $request, VitaAgentService $agent): JsonResponse
     {
         try {
@@ -311,7 +326,7 @@ class AgentController extends Controller
         return redirect()->route($route)->with($level, $message);
     }
 
-    public function interact(Request $request, VitaAgentService $agent): JsonResponse
+    public function interact(Request $request, VitaAgentService $agent, AiQuotaService $quota): JsonResponse
     {
         $validated = $request->validate([
             'prompt' => ['required', 'string', 'min:1', 'max:4000'],
@@ -322,6 +337,24 @@ class AgentController extends Controller
             'history.*.content' => ['required_with:history', 'string', 'max:4000'],
         ]);
         $user = $request->user();
+        $triggerSource = $validated['trigger_source'] ?? 'chat';
+        $allowed = $triggerSource === 'voice'
+            ? $quota->canUseVoice($user)
+            : $quota->canUseVibot($user);
+
+        if (! $allowed) {
+            $paused = $quota->isAiPaused();
+
+            return response()->json([
+                'quota_exceeded' => ! $paused,
+                'ai_paused' => $paused,
+                'message' => $paused
+                    ? $quota->pausedMessage()
+                    : 'Kuota kredit AI bulan ini sudah habis. Kamu tetap bisa menambah jadwal manual di Aktivitas Harian / Olahraga, atau upgrade paket untuk kapasitas hingga 10× lipat.',
+                'tools_called' => [],
+                'refresh' => false,
+            ], $paused ? 503 : 429);
+        }
         $prompt = trim($validated['prompt']);
         $dailyAgentTitle = 'VITA Agent · '.Carbon::now(config('app.timezone'))
             ->locale('id')
@@ -378,6 +411,18 @@ class AgentController extends Controller
                 'conversation_id' => $conversation->id,
                 'user_message_id' => $userMessage->id,
             ], 502);
+        }
+
+        $tokensUsed = array_key_exists('tokens_used', $result)
+            ? (int) $result['tokens_used']
+            : $quota->estimateTokens($prompt, (string) $result['response']);
+        $apiTokensUsed = array_key_exists('api_tokens_used', $result)
+            ? (int) $result['api_tokens_used']
+            : $tokensUsed;
+        if ($triggerSource === 'voice') {
+            $quota->recordVoiceTokens($user, $tokensUsed);
+        } else {
+            $quota->recordVibotTokens($user, $tokensUsed, $apiTokensUsed);
         }
 
         $assistantMessage = $conversation->messages()->create([
@@ -465,8 +510,20 @@ class AgentController extends Controller
         ]);
     }
 
-    public function createRealtimeSession(Request $request, VitaAgentService $agent): JsonResponse
+    public function createRealtimeSession(Request $request, VitaAgentService $agent, AiQuotaService $quota): JsonResponse
     {
+        if (! $quota->canUseVoice($request->user())) {
+            $paused = $quota->isAiPaused();
+
+            return response()->json([
+                'quota_exceeded' => ! $paused,
+                'ai_paused' => $paused,
+                'message' => $paused
+                    ? $quota->pausedMessage()
+                    : 'Kuota kredit AI bulan ini sudah habis. Tambah jadwal manual di halaman jadwal atau upgrade paket untuk kapasitas hingga 10× lipat.',
+            ], $paused ? 503 : 429);
+        }
+
         $apiKey = config('services.openai.api_key');
         if (blank($apiKey)) {
             return response()->json(['message' => 'Integrasi OpenAI belum dikonfigurasi.'], 502);
@@ -581,6 +638,15 @@ class AgentController extends Controller
 
     public function analyzeFile(Request $request, VitaAgentService $agent): JsonResponse
     {
+        if (! $request->user()->canUseVisionUpload()) {
+            return response()->json([
+                'success' => false,
+                'feature_locked' => true,
+                'upgrade_url' => route('plans.index'),
+                'message' => 'Fitur analisis foto jadwal tersedia di paket Pro & Ultra. Upgrade sekarang untuk mengaktifkannya.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'file' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,txt,csv,ics'],
             'purpose' => ['nullable', 'string', 'max:500'],

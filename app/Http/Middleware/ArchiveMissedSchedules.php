@@ -24,7 +24,7 @@ class ArchiveMissedSchedules
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $schedules = $user->activeSchedules()
                 ->with('gymRecommendation')
-                ->whereIn('category', ['gym', 'deep_work', 'leisure'])
+                ->whereIn('category', ['gym', 'deep_work', 'leisure', 'eye_break'])
                 ->unfinished()
                 ->lockForUpdate()
                 ->get();

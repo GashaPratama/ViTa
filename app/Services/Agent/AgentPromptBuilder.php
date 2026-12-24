@@ -228,12 +228,12 @@ class AgentPromptBuilder
             'jadwal_terlewat_hari_ini' => $missedToday->toArray(),
             'draf_menunggu_persetujuan' => $pendingSchedules->toArray(),
             'riwayat_pekerjaan_terbaru' => $user->activeSchedules()->where('category', 'deep_work')
-                ->finished()->orderByDesc('completed_at')->orderByDesc('id')->limit(20)
+                ->finished()->orderByDesc('completed_at')->orderByDesc('id')->limit(5)
                 ->get(['title', 'day_of_week', 'duration_minutes', 'completed_at'])->toArray(),
             'riwayat_olahraga_terbaru' => $user->activeSchedules()->where('category', 'gym')
-                ->finished()->orderByDesc('completed_at')->orderByDesc('id')->limit(20)
+                ->finished()->orderByDesc('completed_at')->orderByDesc('id')->limit(5)
                 ->get(['title', 'day_of_week', 'duration_minutes', 'focus_area', 'location', 'completed_at', 'health_note'])->toArray(),
-            'riwayat_penilaian_kesehatan_terbaru' => $user->healthAssessments()->latest()->limit(10)
+            'riwayat_penilaian_kesehatan_terbaru' => $user->healthAssessments()->latest()->limit(3)
                 ->get(['bmi_value', 'bmi_status', 'sleep_hours', 'screen_hours', 'fatigue_score', 'created_at'])->toArray(),
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }

@@ -19,7 +19,7 @@
     @endauth
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     @auth
@@ -55,28 +55,90 @@
         .bg-vita-red { background-color: var(--vita-red) !important; }
         .sidebar {
             --bs-offcanvas-width: 260px;
-            --bs-offcanvas-bg: #fff;
-            --bs-offcanvas-border-color: var(--vita-border);
+            --bs-offcanvas-bg: #FFFFFF;
+            --bs-offcanvas-border-color: rgba(231, 229, 228, 0.95);
             background: var(--bs-offcanvas-bg);
             z-index: 1045;
         }
-        .sidebar .offcanvas-header { display: flex; }
+        .sidebar .offcanvas-header { display: flex; border-bottom-color: #F5F5F4 !important; }
         .sidebar .offcanvas-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-        .sidebar-brand { color: var(--vita-red); letter-spacing: .12em; font-weight: 800; }
-        .sidebar-toggle { width: 1.75rem; height: 1.75rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--vita-border); border-radius: 50%; background: white; color: #64748B; box-shadow: 0 2px 6px rgba(30, 41, 59, .08); }
-        .sidebar-toggle:hover { background: #fff0ee; color: var(--vita-red); }
+        .sidebar-brand { display: inline-flex; align-items: center; gap: 10px; color: #1C1917; letter-spacing: -.03em; font-weight: 800; font-size: 1.25rem; }
+        .sidebar-toggle { width: 1.75rem; height: 1.75rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #E7E5E4; border-radius: 50%; background: #FFFFFF; color: #78716C; box-shadow: 0 1px 3px rgba(28, 25, 23, .08); transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+        .sidebar-toggle:hover { background: #FAF9F6; border-color: #D6D3D1; color: #1C1917; }
         .sidebar-toggle:focus-visible { outline: 2px solid var(--vita-red); outline-offset: 2px; }
         .sidebar-label { min-width: 0; transition: opacity .15s ease; }
-        .sidebar-link { position: relative; display: flex; align-items: center; gap: .65rem; min-height: 2.75rem; color: #475569; border-radius: 10px; font-size: .9rem; font-weight: 650; }
-        .sidebar-link:hover { color: var(--vita-red); background: #fff0ee; }
-        .nav-pills .sidebar-link.active { color: white; background: var(--vita-red); }
-        .sidebar-icon { width: 1.4rem; flex-shrink: 0; text-align: center; font-size: 1.08rem; }
-        .sidebar-badge { flex-shrink: 0; background: var(--vita-red); color: white; }
-        .nav-pills .sidebar-link.active .sidebar-badge { background: white; color: var(--vita-red); }
-        .sidebar-account { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .65rem; border: 1px solid var(--vita-border); border-radius: .9rem; background: #f8f9fa; color: var(--vita-slate); text-decoration: none; }
-        .sidebar-account:hover, .sidebar-account.active { border-color: #efb4ae; background: #fff0ee; color: var(--vita-crimson); }
-        .sidebar-account-copy { min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
-        .sidebar-footer-button { display: flex; align-items: center; gap: .5rem; }
+        .sidebar-section-label { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: #A8A29E; }
+        .sidebar-link { position: relative; display: flex; align-items: center; gap: .7rem; min-height: 2.6rem; padding: .5rem .75rem; color: #57534E; border: 1px solid transparent; border-radius: 10px; font-size: .88rem; font-weight: 500; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+        .sidebar-link:hover { color: #1C1917; background: rgba(245, 245, 244, 0.85); }
+        .nav-pills .sidebar-link.active { color: #B91C1C; background: rgba(254, 242, 242, 0.85); border-color: #FEE2E2; border-left: 3px solid #DC2626; font-weight: 600; }
+        .nav-pills .sidebar-link.active .sidebar-icon { color: #DC2626; }
+        .sidebar-icon { width: 1.25rem; height: 1.25rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: #78716C; transition: color .15s ease; }
+        .sidebar-link:hover .sidebar-icon { color: #1C1917; }
+        .sidebar-badge { flex-shrink: 0; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #E42313; color: #FFFFFF; }
+        .sidebar-badge.is-zero { background: #F5F5F4; color: #78716C; border: 1px solid #E7E5E4; }
+        .nav-pills .sidebar-link.active .sidebar-badge { background: #DC2626; color: #FFFFFF; border-color: transparent; }
+        .nav-pills .sidebar-link.active .sidebar-badge.is-zero { background: #FFFFFF; color: #78716C; border: 1px solid #FECACA; }
+        .sidebar-account { position: relative; }
+        .sidebar-account-trigger { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid rgba(231, 229, 228, 0.9); border-radius: 12px; background: #FAF9F6; color: #1C1917; text-align: left; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+        .sidebar-account-trigger:hover, .sidebar-account-trigger[aria-expanded="true"] { border-color: #D6D3D1; background: #F5F5F4; }
+        .sidebar-account-trigger:focus-visible { outline: 2px solid var(--vita-red); outline-offset: 2px; }
+        .sidebar-account-avatar-wrap { position: relative; width: 36px; height: 36px; flex-shrink: 0; }
+        .sidebar-account-avatar { width: 36px; height: 36px; border-radius: 999px; overflow: hidden; background: #111315; color: #FFFFFF; font-size: .78rem; font-weight: 700; display: inline-grid; place-items: center; letter-spacing: -.02em; }
+        .sidebar-account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .sidebar-account-online { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 999px; background: #10B981; border: 2px solid #FFFFFF; }
+        .sidebar-account-copy { min-width: 0; flex: 1; line-height: 1.3; }
+        .sidebar-account-name { display: block; font-size: .84rem; font-weight: 600; color: #1C1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-account-email { display: block; font-size: .73rem; color: #78716C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-account-more { color: #A8A29E; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: color .15s ease; }
+        .sidebar-account-trigger:hover .sidebar-account-more, .sidebar-account-trigger[aria-expanded="true"] .sidebar-account-more { color: #1C1917; }
+        .sidebar-account-menu { width: 100%; min-width: 210px; padding: 6px; margin-bottom: 8px !important; border: 1px solid rgba(231, 229, 228, 0.95); border-radius: 12px; background: #FFFFFF; box-shadow: 0 4px 12px rgba(28, 25, 23, .08), 0 12px 28px rgba(28, 25, 23, .1); }
+        .sidebar-account-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #292524; font-size: .84rem; font-weight: 500; text-decoration: none; text-align: left; cursor: pointer; transition: background-color .14s ease, color .14s ease; }
+        .sidebar-account-menu-item:hover { background: #FAF9F6; color: #1C1917; }
+        .sidebar-account-menu-item.is-danger { color: #DC2626; }
+        .sidebar-account-menu-item.is-danger:hover { background: #FEF2F2; color: #B91C1C; }
+        .sidebar-account-divider { margin: 6px 0; border: 0; border-top: 1px solid #F5F5F4; }
+        /* Sidebar Compact Go Pro Pill — Light Editorial Warm */
+        .sidebar-pro-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; margin-bottom: 8px; border-radius: 12px; background: #FAF9F6; color: #1C1917; border: 1px solid rgba(231, 229, 228, 0.9); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+        .sidebar-pro-card:hover { background: #F5F5F4; border-color: #D6D3D1; }
+        .sidebar-pro-ring { position: relative; width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; }
+        .sidebar-pro-ring svg.ring-svg { width: 36px; height: 36px; transform: rotate(-90deg); }
+        .sidebar-pro-ring .ring-track { fill: none; stroke: #E7E5E4; stroke-width: 2.8; }
+        .sidebar-pro-ring .ring-fill { fill: none; stroke: #DC2626; stroke-width: 2.8; stroke-linecap: round; transition: stroke-dashoffset 280ms ease; }
+        .sidebar-pro-ring .ring-fill.is-pro { stroke: #047857; }
+        .sidebar-pro-crown { position: absolute; color: #44403C; display: inline-flex; align-items: center; justify-content: center; }
+        .sidebar-pro-crown.is-pro { color: #047857; }
+        .sidebar-pro-copy { flex: 1; min-width: 0; }
+        .sidebar-pro-title { font-size: 0.82rem; font-weight: 600; line-height: 1.2; color: #1C1917; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-pro-meta { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.25; color: #78716C; margin-top: 2px; white-space: nowrap; }
+        .sidebar-pro-btn { flex-shrink: 0; border: 0; border-radius: 9px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; background: #1C1917; color: #FFFFFF; cursor: pointer; white-space: nowrap; transition: background-color .15s ease; }
+        .sidebar-pro-btn:hover { background: #DC2626; color: #FFFFFF; }
+        .sidebar-pro-active-badge { flex-shrink: 0; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; white-space: nowrap; }
+        /* Focused Account Layout (No Sidebar) for /plans & /health-profile */
+        .account-shell { min-height: 100vh; background: #FAF9F6; }
+        .account-topbar { position: sticky; top: 0; z-index: 30; background: rgba(250, 249, 246, 0.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid rgba(214, 211, 209, 0.8); }
+        .account-topbar-inner { max-width: 1024px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .account-back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; background: #FFFFFF; border: 1px solid rgba(214, 211, 209, 0.9); font-size: 0.82rem; font-weight: 600; color: #111315; text-decoration: none; transition: background-color .15s ease, border-color .15s ease; }
+        .account-back-btn:hover { background: #F5F5F4; border-color: #D6D3D1; color: #111315; }
+        .account-tabs { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: #F5F5F4; border: 1px solid rgba(214, 211, 209, 0.8); }
+        .account-tab { display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 9px; font-size: 0.82rem; font-weight: 600; color: #57534E; text-decoration: none; transition: background-color .15s ease, color .15s ease; white-space: nowrap; }
+        .account-tab:hover { color: #111315; }
+        .account-tab.active { background: #111315; color: #FFFFFF; }
+        .account-main { max-width: 1024px; margin: 0 auto; padding: 32px 24px 56px; }
+        .account-user-btn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 999px; background: #FFFFFF; border: 1px solid rgba(214, 211, 209, 0.9); color: #111315; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+        .account-user-btn:hover { background: #F5F5F4; border-color: #D6D3D1; }
+        .account-user-avatar { width: 28px; height: 28px; border-radius: 999px; background: #111315; color: #FFFFFF; font-size: 0.7rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+        .account-user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        /* Upgrade Pro Modal */
+        .vita-pro-modal.fade .modal-dialog { transform: translate3d(0, 10px, 0) scale(0.985); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+        .vita-pro-modal.show .modal-dialog { transform: translate3d(0, 0, 0) scale(1); }
+        .vita-pro-modal .modal-content { border: 1px solid #E7E5E4; border-radius: 16px; background: #FFFFFF; box-shadow: 0 12px 32px rgba(28, 25, 23, 0.16); }
+        .vita-pro-modal .modal-header { border-bottom: 1px solid #F5F5F4; padding: 18px 22px; }
+        .vita-pro-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        .vita-pro-table th, .vita-pro-table td { padding: 10px 12px; border-bottom: 1px solid #F5F5F4; text-align: left; }
+        .vita-pro-table thead th { background: #FAF9F6; color: #78716C; font-size: 0.74rem; font-weight: 600; border-bottom: 1px solid #E7E5E4; }
+        .vita-pro-table tbody tr:last-child td { border-bottom: 0; }
+        .vita-pro-wa-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; border-radius: 10px; border: 1px solid #E42313; background: #E42313; color: #FFFFFF; font-size: 0.9rem; font-weight: 600; text-decoration: none; transition: background-color .15s ease, transform .15s ease; }
+        .vita-pro-wa-btn:hover { background: #C81E10; border-color: #C81E10; color: #FFFFFF; transform: translateY(-1px); }
         .app-main { min-width: 0; }
         .mobile-bar { background: white; border-bottom: 1px solid var(--vita-border); }
         .page-content { max-width: 1440px; }
@@ -138,7 +200,7 @@
             .schedule-day-filter-track { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         }
         @media (min-width: 992px) {
-            .sidebar.offcanvas-lg { position: fixed; inset: 0 auto 0 0; width: 260px; border-right: 1px solid var(--vita-border); background-color: var(--bs-offcanvas-bg) !important; visibility: visible; transform: none; transition: width .25s ease; }
+            .sidebar.offcanvas-lg { position: fixed; inset: 0 auto 0 0; width: 260px; border-right: 1px solid rgba(231, 229, 228, 0.95); background-color: var(--bs-offcanvas-bg) !important; visibility: visible; transform: none; transition: width .25s ease; }
             .sidebar-header { position: relative; z-index: 1; }
             .sidebar-toggle { position: absolute; top: 50%; right: 0; transform: translate(50%, -50%); }
             .app-main { margin-left: 260px; transition: margin-left .25s ease; }
@@ -148,8 +210,12 @@
             .sidebar-collapsed .sidebar-brand-icon { margin-right: 0 !important; }
             .sidebar-collapsed .sidebar-label { position: absolute; width: 0; overflow: hidden; opacity: 0; visibility: hidden; white-space: nowrap; }
             .sidebar-collapsed .sidebar .offcanvas-body { padding-inline: .75rem !important; }
-            .sidebar-collapsed .sidebar-link, .sidebar-collapsed .sidebar-footer-button, .sidebar-collapsed .sidebar-account { justify-content: center; }
-            .sidebar-collapsed .sidebar-account { padding: .3rem; }
+            .sidebar-collapsed .sidebar-link, .sidebar-collapsed .sidebar-account-trigger { justify-content: center; }
+            .sidebar-collapsed .nav-pills .sidebar-link.active { border-left-width: 1px; }
+            .sidebar-collapsed .sidebar-account-trigger { padding: 6px; }
+            .sidebar-collapsed .sidebar-account-more { display: none; }
+            .sidebar-collapsed .sidebar-pro-card { justify-content: center; padding: 6px; }
+            .sidebar-collapsed .sidebar-pro-copy, .sidebar-collapsed .sidebar-pro-btn, .sidebar-collapsed .sidebar-pro-active-badge { display: none; }
             .sidebar-collapsed .sidebar-badge { position: absolute; top: 0; right: 0; font-size: .6rem; }
             .assistant-widget { right: 1.5rem; bottom: 1.5rem; }
         }
@@ -173,13 +239,91 @@
 </head>
 <body>
 @auth
+    @php
+        $isAdminUser = auth()->user()->isAdmin();
+        $isFocusedAccountPage = request()->routeIs('plans.*', 'profile.edit');
+    @endphp
     <div id="vita-navigation-progress" role="progressbar" aria-label="Memuat halaman" hidden></div>
+    @if ($isFocusedAccountPage)
+        <div class="account-shell">
+            <header class="account-topbar">
+                <div class="account-topbar-inner">
+                    <a href="{{ $isAdminUser ? route('admin.dashboard') : route('dashboard') }}" class="account-back-btn">
+                        <span aria-hidden="true">←</span>
+                        <span>Kembali</span>
+                    </a>
+
+                    <nav class="account-tabs" aria-label="Pengaturan akun">
+                        <a href="{{ route('profile.edit') }}" class="account-tab {{ request()->routeIs('profile.edit') ? 'active' : '' }}" @if (request()->routeIs('profile.edit')) aria-current="page" @endif>
+                            Profil &amp; Kebiasaan
+                        </a>
+                        @if (! $isAdminUser)
+                            <a href="{{ route('plans.index') }}" class="account-tab {{ request()->routeIs('plans.*') ? 'active' : '' }}" @if (request()->routeIs('plans.*')) aria-current="page" @endif>
+                                Paket &amp; Kuota AI
+                            </a>
+                        @endif
+                    </nav>
+
+                    <div class="dropdown">
+                        <button type="button" class="account-user-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu akun {{ auth()->user()->name }}">
+                            <span class="account-user-avatar" aria-hidden="true">
+                                @if (auth()->user()->avatar_url)
+                                    <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                                @else
+                                    {{ auth()->user()->initials }}
+                                @endif
+                            </span>
+                            <span class="d-none d-sm-inline">{{ Str::limit(auth()->user()->name, 16) }}</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end sidebar-account-menu" style="min-width: 180px;">
+                            <a class="sidebar-account-menu-item" href="{{ $isAdminUser ? route('admin.dashboard') : route('dashboard') }}">
+                                <span>{{ $isAdminUser ? 'Admin Dashboard' : 'Dashboard' }}</span>
+                            </a>
+                            <hr class="sidebar-account-divider">
+                            <form method="post" action="{{ route('logout') }}">
+                                @csrf
+                                <button class="sidebar-account-menu-item is-danger" type="submit">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                                    <span>Keluar</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="account-main">
+                <div id="vita-main-content">
+                    @if (session('status'))
+                        <div class="alert alert-success alert-dismissible fade show" role="status">
+                            <i class="bi bi-check-circle-fill me-2"></i>{{ session('status') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                        </div>
+                    @endif
+                    @if (session('warning'))
+                        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('warning') }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                        </div>
+                    @endif
+                    @if ($errors->any())
+                        <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-circle-fill me-2"></i>{{ $errors->first() }}</div>
+                    @endif
+                    @yield('content')
+                </div>
+            </main>
+        </div>
+    @else
     <div class="app-shell">
         <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="vitaSidebar" aria-labelledby="vitaSidebarLabel">
             <div class="sidebar-inner d-flex flex-column vh-100 sticky-top">
                 <div class="offcanvas-header sidebar-header border-bottom px-3 py-3">
-                    <a class="vita-nav-link sidebar-brand fs-4 text-decoration-none" href="{{ route('dashboard') }}" id="vitaSidebarLabel" title="VITA" aria-label="VITA">
-                        <i class="bi bi-heart-pulse-fill sidebar-brand-icon me-2" aria-hidden="true"></i><span class="sidebar-label">VITA</span>
+                    <a class="{{ auth()->user()->isAdmin() ? '' : 'vita-nav-link ' }}sidebar-brand text-decoration-none" href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('dashboard') }}" id="vitaSidebarLabel" title="VITA" aria-label="VITA">
+                        <svg class="sidebar-brand-icon flex-shrink-0" width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                            <path d="M32 56.5C32 56.5 7 40.8 7 22.8C7 14.3 13.7 8 21.6 8C26.4 8 30.2 10.4 32 13.7C33.8 10.4 37.6 8 42.4 8C50.3 8 57 14.3 57 22.8C57 40.8 32 56.5 32 56.5Z" fill="#E42313"/>
+                            <path d="M7 31H19.5L23.5 38.5L30.5 18.5L37.5 41.5L42.5 31H57" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="sidebar-label">VITA</span>
                     </a>
                     <button class="sidebar-toggle d-none d-lg-inline-flex" id="vita-sidebar-toggle" type="button" aria-controls="vitaSidebar" aria-expanded="true" aria-label="Sempitkan sidebar" title="Sempitkan sidebar">
                         <i class="bi bi-chevron-bar-left" aria-hidden="true"></i>
@@ -187,43 +331,139 @@
                     <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#vitaSidebar" aria-label="Tutup menu"></button>
                 </div>
                 <div class="offcanvas-body d-flex flex-column p-3">
-                    <div class="sidebar-label small text-uppercase text-secondary fw-bold px-2 mb-2">Menu utama</div>
-                    <nav id="vita-sidebar-nav" class="nav nav-pills flex-column gap-1" aria-label="Menu utama">
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
-                            <i class="bi bi-grid-1x2-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Dashboard</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.work', 'schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.work') }}" title="Aktivitas Harian" aria-label="Aktivitas Harian" @if (request()->routeIs('schedules.work', 'schedules.leisure')) aria-current="page" @endif>
-                            <i class="bi bi-calendar2-week-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Aktivitas Harian</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
-                            <i class="bi bi-heart-pulse-fill sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}" href="{{ route('teams.index') }}" title="Tim Kerja" aria-label="Tim Kerja" @if (request()->routeIs('teams.*')) aria-current="page" @endif>
-                            <i class="bi bi-people sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Tim Kerja</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('vibot.*') ? 'active' : '' }}" href="{{ route('vibot.index') }}" title="ViBOT" aria-label="ViBOT, ruang obrolan AI" @if (request()->routeIs('vibot.*')) aria-current="page" @endif>
-                            <i class="bi bi-stars sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">ViBOT</span>
-                        </a>
-                        <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*') ? 'active' : '' }}" href="{{ route('approvals.index') }}" title="Pusat Persetujuan · {{ $pendingCount }} draf menunggu" aria-label="Pusat Persetujuan, {{ $pendingCount }} draf menunggu" @if (request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*')) aria-current="page" @endif>
-                            <i class="bi bi-shield-check sidebar-icon" aria-hidden="true"></i><span class="sidebar-label flex-grow-1">Pusat Persetujuan</span>
-                            <span id="sidebar-pending-badge" class="sidebar-badge badge rounded-pill">{{ $pendingCount }}</span>
-                        </a>
+                    @php
+                        $isAdminUser = auth()->user()->isAdmin();
+                    @endphp
+                    <div class="sidebar-label sidebar-section-label px-2 mb-2">{{ $isAdminUser ? 'Menu admin' : 'Menu utama' }}</div>
+                    <nav id="vita-sidebar-nav" class="nav nav-pills flex-column gap-1" aria-label="{{ $isAdminUser ? 'Menu admin' : 'Menu utama' }}">
+                        @if ($isAdminUser)
+                            <a class="nav-link sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}" title="Admin Dashboard" aria-label="Admin Dashboard" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Admin Dashboard</span>
+                            </a>
+                            <a class="nav-link sidebar-link {{ request()->routeIs('admin.tokens') ? 'active' : '' }}" href="{{ route('admin.tokens') }}" title="Monitoring Token" aria-label="Monitoring Token" @if (request()->routeIs('admin.tokens')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Monitoring Token</span>
+                            </a>
+                            <a class="nav-link sidebar-link {{ request()->routeIs('admin.users') ? 'active' : '' }}" href="{{ route('admin.users') }}" title="Pengguna &amp; Plan" aria-label="Pengguna dan Plan" @if (request()->routeIs('admin.users')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Pengguna &amp; Plan</span>
+                            </a>
+                            <a class="nav-link sidebar-link {{ request()->routeIs('admin.settings') ? 'active' : '' }}" href="{{ route('admin.settings') }}" title="Pengaturan Sistem" aria-label="Pengaturan Sistem" @if (request()->routeIs('admin.settings')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Pengaturan Sistem</span>
+                            </a>
+                        @else
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}" title="Dashboard" aria-label="Dashboard" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Dashboard</span>
+                            </a>
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.work', 'schedules.leisure') ? 'active' : '' }}" href="{{ route('schedules.work') }}" title="Aktivitas Harian" aria-label="Aktivitas Harian" @if (request()->routeIs('schedules.work', 'schedules.leisure')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Aktivitas Harian</span>
+                            </a>
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('schedules.sport') ? 'active' : '' }}" href="{{ route('schedules.sport') }}" title="Jadwal Olahraga" aria-label="Jadwal Olahraga" @if (request()->routeIs('schedules.sport')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Jadwal Olahraga</span>
+                            </a>
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('teams.*') ? 'active' : '' }}" href="{{ route('teams.index') }}" title="Tim Kerja" aria-label="Tim Kerja" @if (request()->routeIs('teams.*')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Tim Kerja</span>
+                            </a>
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('vibot.*') ? 'active' : '' }}" href="{{ route('vibot.index') }}" title="ViBOT" aria-label="ViBOT, ruang obrolan AI" @if (request()->routeIs('vibot.*')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v4"/><path d="M6 6v12"/><path d="M10 3v18"/><path d="M14 8v8"/><path d="M18 5v14"/><path d="M22 10v4"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">ViBOT</span>
+                            </a>
+                            <a class="vita-nav-link nav-link sidebar-link {{ request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*') ? 'active' : '' }}" href="{{ route('approvals.index') }}" title="Pusat Persetujuan · {{ $pendingCount }} draf menunggu" aria-label="Pusat Persetujuan, {{ $pendingCount }} draf menunggu" @if (request()->routeIs('approvals.*', 'gym.*', 'gym-approvals.*')) aria-current="page" @endif>
+                                <span class="sidebar-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg></span>
+                                <span class="sidebar-label flex-grow-1">Pusat Persetujuan</span>
+                                <span id="sidebar-pending-badge" class="sidebar-badge {{ $pendingCount === 0 ? 'is-zero' : '' }}">{{ $pendingCount }}</span>
+                            </a>
+                        @endif
                     </nav>
 
                     <div class="mt-auto pt-4">
-                        <a class="vita-nav-link sidebar-account mb-2 {{ request()->routeIs('profile.*') ? 'active' : '' }}" href="{{ route('profile.edit') }}" title="Profil &amp; Kebiasaan · {{ auth()->user()->name }}" aria-label="Profil &amp; Kebiasaan, {{ auth()->user()->name }}" @if (request()->routeIs('profile.*')) aria-current="page" @endif>
-                            <span class="kpi-icon flex-shrink-0"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-                            <span class="sidebar-label sidebar-account-copy">
-                                <span class="d-block fw-bold">{{ auth()->user()->name }}</span>
-                                <span class="d-block small text-secondary">Akun VITA</span>
-                            </span>
-                        </a>
-                        <form method="post" action="{{ route('logout') }}">
-                            @csrf
-                            <button class="btn btn-light text-secondary sidebar-footer-button w-100" type="submit" title="Keluar" aria-label="Keluar">
-                                <i class="bi bi-box-arrow-left sidebar-icon" aria-hidden="true"></i><span class="sidebar-label">Keluar</span>
+                        @if (! $isAdminUser)
+                            @php
+                                $quotaData = $aiQuota ?? [
+                                    'plan' => 'free',
+                                    'is_pro' => false,
+                                    'is_ultra' => false,
+                                    'is_paid' => false,
+                                    'multiplier' => 1,
+                                    'multiplier_label' => '1×',
+                                    'total_percent' => 0,
+                                    'base_ai_limit' => 60000,
+                                    'vibot_used' => 0,
+                                    'voice_used' => 0,
+                                    'total_used' => 0,
+                                    'total_limit' => 60000,
+                                ];
+                                $userPlanKey = (string) ($quotaData['plan'] ?? 'free');
+                                $isUltraUser = $userPlanKey === 'ultra';
+                                $isProTier = $userPlanKey === 'pro';
+                                $quotaPercent = (int) ($quotaData['total_percent'] ?? 0);
+                                $ringOffset = max(0, 100 - min(100, $quotaPercent));
+                                $cardTitle = $isUltraUser ? 'Ultra · 10×' : ($isProTier ? 'Pro · 5×' : 'Go Pro');
+                                $cardTooltip = 'Kuota kredit AI siklus ini: '.number_format((int) ($quotaData['total_used'] ?? 0), 0, ',', '.').' / '.number_format((int) ($quotaData['total_limit'] ?? 60000), 0, ',', '.').' kredit (ViBOT '.number_format((int) ($quotaData['vibot_used'] ?? 0), 0, ',', '.').' · Voice '.number_format((int) ($quotaData['voice_used'] ?? 0), 0, ',', '.').') · Reset setiap tgl 1 pukul 07:00 WIB';
+                            @endphp
+                            <a class="sidebar-pro-card text-decoration-none" id="vita-sidebar-pro-card" href="{{ route('plans.index') }}" title="{{ $cardTooltip }}" aria-label="{{ $cardTitle }} · {{ $quotaPercent }}% terpakai">
+                                <div class="sidebar-pro-ring" aria-hidden="true">
+                                    <svg class="ring-svg" viewBox="0 0 40 40">
+                                        <circle class="ring-track" cx="20" cy="20" r="16" pathLength="100"></circle>
+                                        <circle class="ring-fill {{ $isUltraUser || $isProTier ? 'is-pro' : '' }}" id="vita-pro-ring-fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ $ringOffset }}"></circle>
+                                    </svg>
+                                    <span class="sidebar-pro-crown {{ $isUltraUser || $isProTier ? 'is-pro' : '' }}">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
+                                    </span>
+                                </div>
+                                <div class="sidebar-label sidebar-pro-copy">
+                                    <div class="sidebar-pro-title">{{ $cardTitle }}</div>
+                                    <div class="sidebar-pro-meta" id="vita-pro-meta-text">{{ $quotaPercent }}% terpakai</div>
+                                </div>
+                                @if ($isUltraUser)
+                                    <span class="sidebar-label sidebar-pro-active-badge">Aktif</span>
+                                @else
+                                    <span class="sidebar-label sidebar-pro-btn">Upgrade</span>
+                                @endif
+                            </a>
+                        @endif
+
+                        <div class="sidebar-account dropup">
+                            <button class="sidebar-account-trigger" type="button" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false" title="{{ auth()->user()->name }} · {{ auth()->user()->email }}" aria-label="Menu akun {{ auth()->user()->name }}">
+                                <span class="sidebar-account-avatar-wrap">
+                                    <span class="sidebar-account-avatar" aria-hidden="true">
+                                        @if (auth()->user()->avatar_url)
+                                            <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->name }}">
+                                        @else
+                                            {{ auth()->user()->initials }}
+                                        @endif
+                                    </span>
+                                    <span class="sidebar-account-online" aria-hidden="true"></span>
+                                </span>
+                                <span class="sidebar-label sidebar-account-copy">
+                                    <span class="sidebar-account-name">{{ auth()->user()->name }}</span>
+                                    <span class="sidebar-account-email">{{ auth()->user()->email }}</span>
+                                </span>
+                                <span class="sidebar-label sidebar-account-more" aria-hidden="true">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                                </span>
                             </button>
-                        </form>
+                            <div class="dropdown-menu sidebar-account-menu">
+                                <a class="sidebar-account-menu-item" href="{{ route('profile.edit') }}">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                    <span>Profil &amp; Kebiasaan</span>
+                                </a>
+                                <hr class="sidebar-account-divider">
+                                <form method="post" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button class="sidebar-account-menu-item is-danger" type="submit">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                                        <span>Keluar</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -235,8 +475,12 @@
                     <button class="btn btn-outline-secondary border-0" type="button" data-bs-toggle="offcanvas" data-bs-target="#vitaSidebar" aria-controls="vitaSidebar" aria-label="Buka menu">
                         <i class="bi bi-list fs-3"></i>
                     </button>
-                    <a class="vita-nav-link sidebar-brand fs-5 text-decoration-none" href="{{ route('dashboard') }}"><i class="bi bi-heart-pulse-fill me-1"></i>VITA</a>
-                    <span id="mobile-pending-badge" class="badge rounded-pill text-bg-danger">{{ $pendingCount }}</span>
+                    <a class="{{ $isAdminUser ? '' : 'vita-nav-link ' }}sidebar-brand fs-5 text-decoration-none" href="{{ auth()->user()->isAdmin() ? route('admin.dashboard') : route('dashboard') }}"><i class="bi bi-heart-pulse-fill me-1"></i>VITA</a>
+                    @if (! $isAdminUser)
+                        <span id="mobile-pending-badge" class="badge rounded-pill text-bg-danger">{{ $pendingCount }}</span>
+                    @else
+                        <span style="width: 36px;" aria-hidden="true"></span>
+                    @endif
                 </div>
             </header>
             <main class="container-fluid page-content px-3 px-md-4 px-xl-5 py-4 py-lg-5">
@@ -260,7 +504,135 @@
                 </div>
             </main>
         </div>
-        @include('partials.assistant')
+        @if (! auth()->user()->isAdmin() && ! request()->routeIs('admin.*'))
+            @include('partials.assistant')
+        @endif
+    @endif
+    @php
+        $adminWa = (string) config('vita.admin_whatsapp', '');
+        $upgradeUser = auth()->user();
+        $defaultAiLimit = (int) config('vita.plans.free.ai_daily_tokens', 60000);
+        $modalQuota = $aiQuota ?? [
+            'plan' => 'free',
+            'plan_label' => 'Free Plan',
+            'multiplier_label' => '1×',
+            'base_ai_limit' => $defaultAiLimit,
+            'vibot_used' => 0,
+            'voice_used' => 0,
+            'total_used' => 0,
+            'total_limit' => $defaultAiLimit,
+        ];
+        $baseAiLimit = (int) ($modalQuota['base_ai_limit'] ?? $defaultAiLimit);
+        $waProMsg = "Halo Admin VITA, saya ingin upgrade akun ke VITA Pro Plan (5x kuota).\nNama: {$upgradeUser->name}\nEmail: {$upgradeUser->email}";
+        $waUltraMsg = "Halo Admin VITA, saya ingin upgrade akun ke VITA Ultra Plan (10x kuota).\nNama: {$upgradeUser->name}\nEmail: {$upgradeUser->email}";
+        $waSupportMsg = "Halo Admin VITA, saya pengguna Ultra Plan ingin bertanya terkait akun saya.\nNama: {$upgradeUser->name}\nEmail: {$upgradeUser->email}";
+        $waProUrl = $adminWa !== '' ? 'https://wa.me/'.$adminWa.'?text='.rawurlencode($waProMsg) : null;
+        $waUltraUrl = $adminWa !== '' ? 'https://wa.me/'.$adminWa.'?text='.rawurlencode($waUltraMsg) : null;
+        $waSupportUrl = $adminWa !== '' ? 'https://wa.me/'.$adminWa.'?text='.rawurlencode($waSupportMsg) : null;
+        $isUltraModal = ($modalQuota['plan'] ?? 'free') === 'ultra';
+    @endphp
+    <div class="modal fade vita-pro-modal" id="vitaUpgradeProModal" tabindex="-1" aria-labelledby="vitaUpgradeProTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title fs-5 fw-bold mb-0" style="color: #1C1917; letter-spacing: -0.02em;" id="vitaUpgradeProTitle">{{ $isUltraModal ? 'Paket & Kuota VITA' : 'Upgrade Paket VITA' }}</h2>
+                        <p class="small mb-0 mt-1" style="color: #78716C;">{{ $isUltraModal ? 'Kamu sedang menggunakan paket tertinggi Ultra Plan (10× kredit AI).' : 'Satu pool kredit AI bulanan untuk ViBOT dan VITA Live Voice — naikkan hingga 5× atau 10× lipat.' }}</p>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 mb-3" style="background: #FAF9F6; border: 1px solid #E7E5E4; font-family: 'IBM Plex Mono', monospace;">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2" style="font-size: 0.8rem; color: #1C1917;">
+                            <span>Kuota kredit AI siklus ini: <strong>{{ number_format((int) ($modalQuota['total_used'] ?? 0), 0, ',', '.') }}</strong> / {{ number_format((int) ($modalQuota['total_limit'] ?? $baseAiLimit), 0, ',', '.') }} kredit</span>
+                            <span style="font-size: 0.74rem; color: #57534E;">{{ $modalQuota['plan_label'] ?? 'Free Plan' }} ({{ $modalQuota['multiplier_label'] ?? '1×' }})</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-1" style="font-size: 0.72rem; color: #78716C;">
+                            <span>ViBOT {{ number_format((int) ($modalQuota['vibot_used'] ?? 0), 0, ',', '.') }} · Voice {{ number_format((int) ($modalQuota['voice_used'] ?? 0), 0, ',', '.') }}</span>
+                            <span>Reset setiap tgl 1 pukul 07:00 WIB @if (! empty($modalQuota['next_reset_label'])) · {{ $modalQuota['next_reset_label'] }} @endif</span>
+                        </div>
+                    </div>
+
+                    <div class="border rounded-3 overflow-hidden mb-4" style="border-color: #E7E5E4 !important;">
+                        <div class="table-responsive">
+                            <table class="vita-pro-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fitur</th>
+                                        <th>Free · 1×</th>
+                                        <th style="color: #047857;">Pro · 5×</th>
+                                        <th style="color: #B91C1C;">Ultra · 10× @if ($isUltraModal)<span class="ms-1" style="font-size: 0.68rem; padding: 1px 6px; border-radius: 999px; background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0;">Aktif</span>@endif</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="fw-medium" style="color: #1C1917;">Kuota Kredit AI Bulanan (ViBOT + Voice)</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; color: #57534E;">{{ number_format($baseAiLimit, 0, ',', '.') }} / bln</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 600; color: #047857;">{{ number_format($baseAiLimit * 5, 0, ',', '.') }} / bln</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 600; color: #B91C1C;">{{ number_format($baseAiLimit * 10, 0, ',', '.') }} / bln</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-medium" style="color: #1C1917;">Tambah Jadwal Manual</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; color: #57534E;">Unlimited</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 600; color: #1C1917;">Unlimited</td>
+                                        <td style="font-family: 'IBM Plex Mono', monospace; font-size: 0.76rem; font-weight: 600; color: #1C1917;">Unlimited</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="fw-medium" style="color: #1C1917;">Burnout Shield &amp; WA</td>
+                                        <td style="font-size: 0.78rem; color: #57534E;">Aktif</td>
+                                        <td style="font-size: 0.78rem; font-weight: 600; color: #1C1917;">Aktif · Prioritas</td>
+                                        <td style="font-size: 0.78rem; font-weight: 600; color: #1C1917;">Aktif · Prioritas</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    @if ($isUltraModal)
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-3 rounded-3" style="background: #FAF9F6; border: 1px solid #E7E5E4;">
+                            <span class="small fw-semibold" style="color: #047857;">Paket tertinggi aktif (Ultra Plan · 10×)</span>
+                            @if ($waSupportUrl)
+                                <a href="{{ $waSupportUrl }}" target="_blank" rel="noopener noreferrer" class="small fw-semibold text-decoration-none" style="color: #1C1917;">
+                                    <i class="bi bi-whatsapp me-1" aria-hidden="true"></i>Hubungi Admin via WhatsApp
+                                </a>
+                            @endif
+                        </div>
+                    @elseif ($waProUrl && $waUltraUrl)
+                        <div class="d-grid gap-2 d-sm-flex">
+                            @if (($modalQuota['plan'] ?? 'free') === 'free')
+                                <a class="vita-pro-wa-btn flex-fill" style="background: #111315;" href="{{ $waProUrl }}" target="_blank" rel="noopener noreferrer">
+                                    <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                                    <span>Upgrade Pro (5×) via WhatsApp</span>
+                                </a>
+                            @endif
+                            <a class="vita-pro-wa-btn flex-fill" href="{{ $waUltraUrl }}" target="_blank" rel="noopener noreferrer">
+                                <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                                <span>Upgrade Ultra (10×) via WhatsApp</span>
+                            </a>
+                        </div>
+                    @else
+                        <div class="p-3 rounded-3 small text-center" style="background: #FAF9F6; border: 1px solid #E7E5E4; color: #57534E;">
+                            Hubungi admin VITA untuk aktivasi manual Pro (5×) atau Ultra (10×).
+                        </div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.updateVitaQuotaCard = (usage) => {
+            if (!usage || usage.is_pro) return;
+            const pct = Math.max(0, Math.min(100, Number(usage.total_percent || 0)));
+            const ring = document.getElementById('vita-pro-ring-fill');
+            const meta = document.getElementById('vita-pro-meta-text');
+            if (ring) {
+                ring.setAttribute('stroke-dashoffset', String(100 - pct));
+            }
+            if (meta) {
+                meta.textContent = `${pct}% terpakai`;
+            }
+        };
+    </script>
     </div>
     <div class="modal fade" id="vitaConfirmModal" tabindex="-1" aria-labelledby="vitaConfirmTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
@@ -1229,7 +1601,10 @@
                 if (Number.isInteger(result.pending_count)) {
                     const sidebarBadge = document.getElementById('sidebar-pending-badge');
                     const mobileBadge = document.getElementById('mobile-pending-badge');
-                    if (sidebarBadge) sidebarBadge.textContent = result.pending_count;
+                    if (sidebarBadge) {
+                        sidebarBadge.textContent = result.pending_count;
+                        sidebarBadge.classList.toggle('is-zero', result.pending_count === 0);
+                    }
                     if (mobileBadge) mobileBadge.textContent = result.pending_count;
                 }
                 await refreshDynamicContainers();
@@ -1400,6 +1775,7 @@
 
         (() => {
             const toggle = document.getElementById('vita-sidebar-toggle');
+            if (!toggle) return;
 
             function updateSidebarToggle() {
                 const collapsed = document.documentElement.classList.contains('sidebar-collapsed');

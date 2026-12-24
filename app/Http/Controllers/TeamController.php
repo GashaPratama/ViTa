@@ -18,17 +18,54 @@ class TeamController extends Controller
     public function index(Request $request, FatigueScoreService $fatigueScoreService): View
     {
         $user = $request->user();
-        $team = $user->activeTeam();
+        $teams = $user->teams()
+            ->with([
+                'members.user.healthProfile',
+                'members.user.healthAssessments' => fn ($query) => $query->latest()->limit(1),
+            ])
+            ->orderByDesc('team_members.joined_at')
+            ->orderByDesc('teams.id')
+            ->get();
+
+        $maxTeams = $user->getMaxTeams();
+        $canAddTeam = $maxTeams === null || $teams->count() < $maxTeams;
         $invitePrefill = is_string($request->query('undangan'))
             ? Team::normalizedInviteCode($request->query('undangan'))
             : '';
 
-        if ($team === null) {
-            return view('teams.index', [
-                'team' => null,
-                'invitePrefill' => $invitePrefill,
-            ]);
+        $teamCards = [];
+        foreach ($teams as $listedTeam) {
+            $scores = [];
+            foreach ($listedTeam->members as $member) {
+                if ($member->user !== null) {
+                    $scores[] = $fatigueScoreService->calculateForUser($member->user)['score'];
+                }
+            }
+            $avgFatigue = $scores === [] ? null : (int) round(array_sum($scores) / count($scores));
+
+            $teamCards[$listedTeam->id] = [
+                'member_count' => $listedTeam->members->count(),
+                'max_members' => $listedTeam->max_members,
+                'role' => $listedTeam->pivot?->role === 'leader' ? 'Team Lead' : 'Anggota',
+                'is_leader' => $listedTeam->pivot?->role === 'leader',
+                'avg_fatigue' => $avgFatigue,
+            ];
         }
+
+        return view('teams.index', [
+            'teams' => $teams,
+            'teamCards' => $teamCards,
+            'maxTeams' => $maxTeams,
+            'canAddTeam' => $canAddTeam,
+            'invitePrefill' => $invitePrefill,
+        ]);
+    }
+
+    public function show(Request $request, Team $team, FatigueScoreService $fatigueScoreService): View
+    {
+        $user = $request->user();
+        $isMember = $team->members()->where('user_id', $user->id)->exists();
+        abort_unless($isMember || $user->isAdmin(), 403);
 
         $team->load([
             'members.user.healthProfile',
@@ -94,7 +131,7 @@ class TeamController extends Controller
 
         $currentMembership = $team->members->firstWhere('user_id', $user->id);
 
-        return view('teams.index', [
+        return view('teams.show', [
             'team' => $team,
             'currentMembership' => $currentMembership,
             'isLeader' => $currentMembership?->role === 'leader',
@@ -106,15 +143,19 @@ class TeamController extends Controller
             'burnoutRiskCount' => $burnoutRiskCount,
             'totalFocusHours' => round($totalFocusMinutes / 60, 1),
             'overtimeRiskHours' => round($overtimeRiskMinutes / 60, 1),
-            'invitePrefill' => $invitePrefill,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($user->activeTeam() !== null) {
-            return back()->withErrors(['team' => 'Kamu sudah tergabung dalam sebuah tim.']);
+        $maxTeams = $user->getMaxTeams();
+        $currentTeamCount = $user->teams()->count();
+
+        if ($maxTeams !== null && $currentTeamCount >= $maxTeams) {
+            return back()
+                ->withErrors(['team' => "Batas tim untuk paketmu sudah tercapai (maks. {$maxTeams} tim). Upgrade paket di Paket & Kuota AI untuk kapasitas lebih besar."])
+                ->with('upgrade_url', route('plans.index'));
         }
 
         $validated = $request->validate([
@@ -123,7 +164,7 @@ class TeamController extends Controller
             'max_members' => ['nullable', 'integer', 'min:2', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($user, $validated): void {
+        $createdTeam = DB::transaction(function () use ($user, $validated): Team {
             $team = Team::query()->create([
                 'name' => trim($validated['name']),
                 'category' => isset($validated['category']) && trim($validated['category']) !== ''
@@ -139,17 +180,20 @@ class TeamController extends Controller
                 'role' => 'leader',
                 'joined_at' => now(),
             ]);
+
+            return $team;
         });
 
-        return redirect()->route('teams.index')->with('status', 'Tim kerja berhasil dibuat.');
+        return redirect()->route('teams.show', $createdTeam)->with('status', 'Tim kerja berhasil dibuat.');
     }
 
     public function join(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($user->activeTeam() !== null) {
+        $maxTeams = $user->getMaxTeams();
+        if ($maxTeams !== null && $user->teams()->count() >= $maxTeams) {
             throw ValidationException::withMessages([
-                'invite_code' => 'Kamu sudah tergabung dalam tim. Keluar dari tim saat ini sebelum bergabung ke tim lain.',
+                'invite_code' => "Batas kapasitas tim untuk paketmu sudah tercapai (maks. {$maxTeams} tim). Upgrade paket di Paket & Kuota AI untuk bergabung ke lebih banyak tim.",
             ]);
         }
 
@@ -164,7 +208,7 @@ class TeamController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($user, $normalized): void {
+        $joinedTeam = DB::transaction(function () use ($user, $normalized): Team {
             $team = Team::query()
                 ->whereRaw("REPLACE(UPPER(invite_code), '-', '') = ?", [$normalized])
                 ->lockForUpdate()
@@ -173,6 +217,12 @@ class TeamController extends Controller
             if ($team === null) {
                 throw ValidationException::withMessages([
                     'invite_code' => 'Kode undangan tim tidak ditemukan.',
+                ]);
+            }
+
+            if ($team->members()->where('user_id', $user->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'invite_code' => 'Kamu sudah tergabung di tim ini.',
                 ]);
             }
 
@@ -188,9 +238,11 @@ class TeamController extends Controller
                 'role' => 'member',
                 'joined_at' => now(),
             ]);
+
+            return $team;
         });
 
-        return redirect()->route('teams.index')->with('status', 'Berhasil bergabung ke tim kerja.');
+        return redirect()->route('teams.show', $joinedTeam)->with('status', 'Berhasil bergabung ke tim kerja.');
     }
 
     public function regenerateCode(Request $request, Team $team): RedirectResponse
@@ -249,10 +301,11 @@ class TeamController extends Controller
 
         $member->delete();
 
-        return redirect()->route('teams.index')->with(
-            'status',
-            $isSelf ? 'Kamu telah keluar dari tim kerja.' : 'Anggota berhasil dikeluarkan dari tim.',
-        );
+        if (! $isSelf) {
+            return redirect()->route('teams.show', $team)->with('status', 'Anggota berhasil dikeluarkan dari tim.');
+        }
+
+        return redirect()->route('teams.index')->with('status', 'Kamu telah keluar dari tim kerja.');
     }
 
     private function authorizeLeader(Request $request, Team $team): TeamMember

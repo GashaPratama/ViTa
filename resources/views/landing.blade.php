@@ -1264,10 +1264,7 @@
             <div class="container">
                 <div class="hero-grid">
                     <div class="hero-copy">
-                        <div class="hero-badge">
-                            <span class="badge-dot" aria-hidden="true"></span>
-                            <span>AI Co-Pilot Produktivitas &amp; Keseimbangan</span>
-                        </div>
+                        
                         <h1 class="hero-title">Atur aktivitas harian, Fokus & <span class="hero-accent">Pemulihan</span> Tanpa Burnout.</h1>
                         <p class="hero-subhead">Bicara lewat <strong>VITA Live Voice</strong> atau ketik di <strong>ViBOT</strong>. Jadwal harian disusun mengikuti jam produktif, anggaran makan, dan waktu tidurmu tetap di bawah persetujuanmu.</p>
                         <div class="hero-actions">

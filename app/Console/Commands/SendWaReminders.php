@@ -32,7 +32,7 @@ class SendWaReminders extends Command
 
         foreach ($schedules as $schedule) {
             $user = $schedule->user;
-            if ($user === null || blank($user->phone_number) || $user->phone_verified_at === null) {
+            if ($user === null || blank($user->phone_number) || $user->phone_verified_at === null || ! $user->canUseWhatsappBot()) {
                 continue;
             }
 

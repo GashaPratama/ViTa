@@ -5,29 +5,32 @@
 @section('content')
     <style>
         .vibot-shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: calc(100dvh - 6rem); min-height: 0; overflow: hidden; border: 1px solid #e2e8f0; border-radius: 1.25rem; background: white; box-shadow: 0 16px 42px rgba(30, 41, 59, .06); }
-        .vibot-history { display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; border-right: 0; color: #fff5f5; background: linear-gradient(180deg, #E42313 0%, #B91C1C 58%, #8F1419 100%); }
+        .vibot-history { display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; border-right: 1px solid rgba(231, 229, 228, 0.95); color: #292524; background: rgba(250, 250, 249, 0.92); }
         .vibot-history-inner { display: flex; height: 100%; flex-direction: column; padding: 1.1rem; }
-        .vibot-history-brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.15rem; padding: .15rem .35rem; color: #f8fafc; font-weight: 800; letter-spacing: -.02em; }
-        .vibot-history-brand-icon { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .7rem; color: #b91c1c; background: white; box-shadow: 0 7px 18px #5f0d1230; }
-        .vibot-new-chat { min-height: 3rem; border: 1px solid #ffffff42 !important; border-radius: .9rem !important; background: #ffffff16 !important; color: #fff !important; box-shadow: none; font-weight: 700; text-align: left; }
-        .vibot-new-chat:hover { border-color: #ffffff78 !important; background: #ffffff27 !important; }
+        .vibot-history-brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.15rem; padding: .15rem .35rem; color: #1C1917; font-weight: 800; letter-spacing: -.02em; }
+        .vibot-history-brand-icon { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .65rem; color: #E42313; background: #FEF2F2; border: 1px solid #FECACA; box-shadow: none; }
+        .vibot-new-chat { display: inline-flex; align-items: center; min-height: 2.75rem; border: 1px solid #111315 !important; border-radius: .75rem !important; background: #111315 !important; color: #fff !important; box-shadow: 0 1px 2px rgba(17, 19, 21, .14); font-size: .86rem; font-weight: 600; text-align: left; transition: background-color .16s ease, border-color .16s ease, transform .16s ease; }
+        .vibot-new-chat:hover { border-color: #27272A !important; background: #27272A !important; color: #fff !important; transform: translateY(-1px); }
         .vibot-history-list { min-height: 0; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
         .vibot-history-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
-        .vibot-history-heading { color: #ffffffa8; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-        .vibot-history-item { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .28rem; padding: .15rem; border-radius: .8rem; transition: background .16s ease; }
-        .vibot-history-item:hover { background: #ffffff14; }
-        .vibot-history-item.is-active { background: #ffffff21; box-shadow: inset 3px 0 #fff; }
-        .vibot-history-link { min-width: 0; flex: 1; padding: .65rem .7rem; overflow: hidden; color: #fff; border-radius: .65rem; text-decoration: none; font-size: .8rem; font-weight: 650; }
-        .vibot-history-link:hover, .vibot-history-item.is-active .vibot-history-link { color: #fff; }
+        .vibot-history-heading { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; color: #A8A29E; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+        .vibot-history-item { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .35rem; padding: .15rem; border: 1px solid transparent; border-radius: .75rem; transition: background-color .16s ease, border-color .16s ease; }
+        .vibot-history-item:hover { background: rgba(245, 245, 244, 0.85); }
+        .vibot-history-item.is-active { background: #ffffff; border-color: rgba(231, 229, 228, 0.95); border-left: 3px solid #DC2626; box-shadow: 0 1px 2px rgba(28, 25, 23, .05); }
+        .vibot-history-link { min-width: 0; flex: 1; padding: .6rem .7rem; overflow: hidden; color: #44403C; border-radius: .6rem; text-decoration: none; font-size: .82rem; font-weight: 500; }
+        .vibot-history-link:hover { color: #1C1917; }
+        .vibot-history-item.is-active .vibot-history-link { color: #1C1917; font-weight: 600; }
         .vibot-history-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .vibot-history-preview { display: -webkit-box; margin-top: .2rem; overflow: hidden; color: #ffffffb5; font-size: .68rem; font-weight: 450; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-        .vibot-history-actions { width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: .55rem; color: #fff; background: transparent; }
-        .vibot-history-actions:hover, .vibot-history-actions.show { background: #ffffff21; }
+        .vibot-history-preview { display: -webkit-box; margin-top: .2rem; overflow: hidden; color: #A8A29E; font-size: .72rem; font-weight: 400; line-height: 1.35; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .vibot-history-item.is-active .vibot-history-preview { color: #78716C; }
+        .vibot-history-actions { width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: .55rem; color: #A8A29E; background: transparent; transition: color .15s ease, background-color .15s ease; }
+        .vibot-history-actions:hover, .vibot-history-actions.show { color: #44403C; background: rgba(28, 25, 23, .06); }
         .vibot-conversation-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; width: 100%; padding: .35rem .4rem .55rem; }
-        .vibot-conversation-action { display: flex; min-width: 0; align-items: center; gap: .45rem; justify-content: center; padding: .5rem .4rem; border: 1px solid #ffffff35; border-radius: .65rem; color: #fff; background: #ffffff12; font-size: .72rem; font-weight: 650; white-space: nowrap; }
-        .vibot-conversation-action:hover { border-color: #ffffff70; background: #ffffff27; }
-        .vibot-conversation-action.is-danger { color: #fff; background: #7f1d1d88; }
-        .vibot-history .text-secondary { color: #ffffffb0 !important; }
+        .vibot-conversation-action { display: flex; min-width: 0; align-items: center; gap: .45rem; justify-content: center; padding: .48rem .4rem; border: 1px solid #E7E5E4; border-radius: .6rem; color: #44403C; background: #ffffff; font-size: .72rem; font-weight: 600; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+        .vibot-conversation-action:hover { border-color: #D6D3D1; background: #F5F5F4; color: #1C1917; }
+        .vibot-conversation-action.is-danger { color: #B91C1C; border-color: #FECACA; background: #FEF2F2; }
+        .vibot-conversation-action.is-danger:hover { border-color: #FCA5A5; background: #FEE2E2; color: #991B1B; }
+        .vibot-history .text-secondary { color: #78716C !important; }
         .vibot-main { position: relative; display: flex; min-width: 0; min-height: 0; height: 100%; flex-direction: column; background: #fff; }
         .vibot-drop-overlay { position: absolute; inset: .75rem; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; border: 2px dashed #e42313; border-radius: 1rem; background: rgba(255, 245, 244, .94); color: #991b1b; backdrop-filter: blur(4px); pointer-events: none; text-align: center; padding: 1.5rem; }
         .vibot-drop-overlay[hidden] { display: none !important; }
@@ -69,8 +72,9 @@
         .vibot-input-wrap:focus-within { border-color: #f09a92; box-shadow: 0 0 0 .2rem #e4231312; }
         .vibot-input { max-height: 11rem; min-height: 2.55rem; padding: .5rem .25rem; flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #1e293b; line-height: 1.5; }
         .vibot-input-control { width: 2.55rem; height: 2.55rem; flex-shrink: 0; display: grid; place-items: center; border: 0; border-radius: .8rem; }
-        .vibot-attach { color: #64748b; background: #f1f5f9; }
+        .vibot-attach { color: #64748b; background: #f1f5f9; position: relative; }
         .vibot-attach:hover { color: #e42313; background: #fef2f2; }
+        .vibot-pro-tag { position: absolute; top: -5px; right: -6px; padding: 1px 4px; border-radius: 5px; background: #111315; color: #FFFFFF; font-family: 'IBM Plex Mono', monospace; font-size: 8.5px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.2; pointer-events: none; }
         .vibot-mic { color: #64748b; background: #f1f5f9; }
         .vibot-mic.is-listening { color: white; background: #e42313; animation: vibot-pulse 1.2s infinite; }
         .vibot-send { color: white; background: #e42313; }
@@ -111,7 +115,7 @@
         data-user-initial="{{ mb_substr(auth()->user()->name, 0, 1) }}">
         <aside class="vibot-history collapse d-lg-flex" id="vibotHistory">
             <div class="vibot-history-inner w-100">
-                <div class="vibot-history-brand"><span class="vibot-history-brand-icon"><i class="bi bi-stars"></i></span><span class="flex-grow-1">ViBOT</span><button class="btn btn-sm btn-light border-0 d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#vibotHistory" aria-label="Tutup riwayat"><i class="bi bi-x-lg"></i></button></div>
+                <div class="vibot-history-brand"><span class="vibot-history-brand-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v4"/><path d="M6 6v12"/><path d="M10 3v18"/><path d="M14 8v8"/><path d="M18 5v14"/><path d="M22 10v4"/></svg></span><span class="flex-grow-1">ViBOT</span><button class="btn btn-sm btn-light border d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#vibotHistory" aria-label="Tutup riwayat"><i class="bi bi-x-lg"></i></button></div>
                 <a class="vita-nav-link vibot-new-chat btn w-100 mb-4" href="{{ route('vibot.index', ['new' => 1]) }}"><i class="bi bi-pencil-square me-2"></i>Obrolan Baru</a>
                 <div class="vibot-history-heading px-2 mb-2">Riwayat percakapan</div>
                 <div class="vibot-history-list">
@@ -235,8 +239,14 @@
                     @csrf
                     <input type="file" id="vibotFileInput" class="d-none" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.csv,.ics,image/jpeg,image/png,image/webp,application/pdf,text/plain,text/csv,text/calendar">
                     <div class="vibot-attachment-previews" id="vibotAttachmentPreviews" hidden></div>
+                    @php($canUseVision = auth()->user()->canUseVisionUpload())
                     <div class="vibot-input-wrap">
-                        <button class="vibot-input-control vibot-attach" id="vibotAttach" type="button" aria-label="Lampirkan file atau foto" title="Lampirkan file atau foto (maks. 5 MB)"><i class="bi bi-paperclip"></i></button>
+                        <button class="vibot-input-control vibot-attach" id="vibotAttach" type="button" data-vision-locked="{{ $canUseVision ? 'false' : 'true' }}" aria-label="{{ $canUseVision ? 'Lampirkan file atau foto' : 'Analisis foto jadwal (Paket Pro & Ultra)' }}" title="{{ $canUseVision ? 'Lampirkan file atau foto (maks. 5 MB)' : 'Analisis foto jadwal tersedia di paket Pro & Ultra' }}">
+                            <i class="bi bi-paperclip"></i>
+                            @if (! $canUseVision)
+                                <span class="vibot-pro-tag" aria-hidden="true">PRO</span>
+                            @endif
+                        </button>
                         <textarea class="vibot-input" id="vibotInput" name="message" rows="1" maxlength="8000" placeholder="Tanya ViBOT atau beri perintah jadwal..." aria-label="Pesan untuk ViBOT"></textarea>
                         <button class="vibot-input-control vibot-mic" id="vibotMic" type="button" aria-label="Dikte suara"><i class="bi bi-mic-fill"></i></button>
                         <button class="vibot-input-control vibot-send" id="vibotSend" type="submit" aria-label="Kirim pesan"><i class="bi bi-arrow-up"></i></button>
@@ -244,6 +254,24 @@
                 </form>
             </footer>
         </section>
+    </div>
+
+    <div class="modal fade" id="vibotVisionUpgradeModal" tabindex="-1" aria-labelledby="vibotVisionUpgradeTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border: 1px solid rgba(214, 211, 209, 0.9); border-radius: 16px;">
+                <div class="modal-header px-4 py-3" style="border-bottom: 1px solid #F5F5F4;">
+                    <h2 class="modal-title fs-6 fw-bold mb-0" id="vibotVisionUpgradeTitle" style="color: #111315;">Analisis Foto Jadwal (Pro &amp; Ultra)</h2>
+                    <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <p class="small mb-0" style="color: #57534E; line-height: 1.55;">Fitur analisis foto jadwal dan lampiran dokumen tersedia di paket <strong style="color: #111315;">Pro (5×)</strong> &amp; <strong style="color: #111315;">Ultra (10×)</strong>. Upgrade sekarang untuk mengaktifkannya.</p>
+                </div>
+                <div class="modal-footer px-4 py-3" style="border-top: 1px solid #F5F5F4;">
+                    <button class="btn btn-sm btn-outline-secondary rounded-3" type="button" data-bs-dismiss="modal">Nanti saja</button>
+                    <a class="btn btn-sm rounded-3 text-white fw-semibold" style="background: #E42313;" href="{{ route('plans.index') }}">Lihat Paket &amp; Kuota AI →</a>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div class="modal fade vibot-rename-dialog" id="vibotRenameModal" tabindex="-1" aria-labelledby="vibotRenameTitle" aria-hidden="true">
@@ -616,8 +644,29 @@
                 renderAttachmentPreviews();
             }
 
-            attachButton?.addEventListener('click', () => fileInput?.click(), { signal: pageEvents.signal });
+            const visionLocked = attachButton?.dataset.visionLocked === 'true';
+            const visionModalEl = document.getElementById('vibotVisionUpgradeModal');
+            function showVisionUpgradeModal() {
+                if (visionModalEl && window.bootstrap?.Modal) {
+                    window.bootstrap.Modal.getOrCreateInstance(visionModalEl).show();
+                } else {
+                    showVitaNotification('Fitur analisis foto jadwal tersedia di paket Pro & Ultra. Upgrade di halaman Paket & Kuota AI.', true);
+                }
+            }
+
+            attachButton?.addEventListener('click', () => {
+                if (visionLocked) {
+                    showVisionUpgradeModal();
+                    return;
+                }
+                fileInput?.click();
+            }, { signal: pageEvents.signal });
             fileInput?.addEventListener('change', () => {
+                if (visionLocked) {
+                    fileInput.value = '';
+                    showVisionUpgradeModal();
+                    return;
+                }
                 addAttachments(fileInput.files);
                 fileInput.value = '';
             }, { signal: pageEvents.signal });

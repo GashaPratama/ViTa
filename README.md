@@ -1,50 +1,71 @@
 # VITA — Virtual Interactive Time Assistant
 
-> **AI Co-Pilot Produktivitas & Kesehatan Digital berbasis *Agentic AI*, *Human-in-the-Loop*, dan *Burnout Shield* untuk membantu talenta ekonomi digital menata aktivitas harian, fokus, dan pemulihan secara seimbang.**
+> **AI Co-Pilot Produktivitas & Kesehatan Digital berbasis *Agentic AI*, *Human-in-the-Loop*, dan *Burnout Shield* untuk membantu talenta ekonomi digital menata aktivitas harian, fokus, kolaborasi tim, dan pemulihan secara seimbang.**
 
 Dibangun untuk kompetisi **Tech League 2026 (GDG on Campus IPB University)** — Cabang *Software Development* dengan tema ***"Agentic Era: Human-AI Collaboration in the Digital Economy"***.
 
 ### Tautan Cepat
 - 🌐 **Live Deployment:** [https://vitaagent.online](https://vitaagent.online)
-- 👀 **Preview Hub:** [https://vitaagent.online/preview](https://vitaagent.online/preview)
 - 🎬 **Video Demonstrasi:** `[Masukkan URL Video Demonstrasi di sini — misal YouTube / Google Drive]`
+
+### Identitas Tim
+| Nama Anggota | Peran | Institusi |
+| :--- | :--- | :--- |
+| `[Nama Anggota 1]` | Fullstack / AI Agent Engineer | `[Nama Universitas]` |
+| `[Nama Anggota 2]` | Frontend / UI-UX Designer | `[Nama Universitas]` |
+| `[Nama Anggota 3]` | Backend / Product & QA | `[Nama Universitas]` |
+
+*(Silakan lengkapi tabel identitas tim di atas sesuai data pendaftaran resmi tim).*
 
 ---
 
-## 1. Key Features
+## 1. Fitur Utama
 
-### 1.1 Agen AI Otonom Berbasis *Tool Calling* (Arsitektur Modular)
-VITA tidak sekadar menjawab obrolan teks, melainkan bertindak sebagai agen otonom yang terhubung langsung dengan 17 *agentic tools* untuk membaca profil kesehatan, mengecek jadwal aktif dan draf, menyusun jadwal aktivitas/olahraga/santai, menghitung skor kelelahan, hingga memperbarui menu makan harian sesuai anggaran.
+### 1.1 ViBOT Chat & VITA Live Voice (Terbuka di Semua Paket)
+VITA bertindak sebagai agen AI otonom yang terhubung langsung ke *agentic tools* untuk membaca profil kesehatan, memeriksa jadwal aktif & draf, menyusun jadwal aktivitas/olahraga/santai, menghitung skor *Digital Fatigue*, hingga memperbarui menu makan harian sesuai anggaran.
 
-Orkestrasi agen dipecah secara modular di bawah `app/Services/Agent/`:
-- `app/Services/VitaAgentService.php` — *Orchestrator* utama untuk *tool-calling loop* (hingga 8 iterasi), sesi *Realtime Voice*, dan pencatatan audit `AgentLog`.
-- `app/Services/Agent/AgentPromptBuilder.php` — Pembangun *system prompt*, konteks personalisasi pengguna, kesadaran jam tidur (WIB), dan aturan perilaku per kanal (`voice`, `chat`, `whatsapp`, `profile_update`).
-- `app/Services/Agent/AgentToolRegistry.php` — Registrasi skema definisi seluruh *tools* untuk OpenAI Chat Completions maupun OpenAI Realtime API.
-- `app/Services/Agent/Tools/` — *Handler* eksekusi per domain:
-  - `ActivityToolHandler.php` (Aktivitas Harian, tugas pending, *reschedule*, pembatalan, penyelesaian, dan unggah file)
-  - `WorkoutToolHandler.php` (draf Jadwal Olahraga & kelengkapan detail fokus/lokasi)
-  - `ApprovalToolHandler.php` (persetujuan dan penolakan draf di Pusat Persetujuan)
-  - `ProfileToolHandler.php` (biometrik, *Digital Fatigue*, profil kesehatan, dan menu makan sesuai budget)
-  - `ScheduleValidationHelper.php` (validasi bentrok jadwal, jendela bangun/tidur, dan evaluasi *Burnout Shield*)
+- **ViBOT Chat (`/vibot`):** Ruang obrolan teks dengan riwayat percakapan (*pin*, *rename*, hapus), ringkasan aksi agen, serta *voice-to-text* dan *text-to-speech*.
+- **VITA Live Voice:** Asisten suara interaktif berbasis OpenAI Realtime API (WebRTC) dengan *fallback* STT/TTS.
+- **Arsitektur Modular (`app/Services/Agent/`):**
+  - `app/Services/VitaAgentService.php` — *Orchestrator* utama untuk *tool-calling loop*, bypass sapaan murni (0 kredit), pembatasan riwayat percakapan, sesi *Realtime Voice*, dan audit `AgentLog`.
+  - `app/Services/Agent/AgentPromptBuilder.php` — Pembangun *system prompt*, konteks personalisasi pengguna, dan kesadaran jam tidur (`Asia/Jakarta`).
+  - `app/Services/Agent/AgentToolRegistry.php` — Registrasi skema *tools* untuk OpenAI Chat Completions dan Realtime API.
+  - `app/Services/Agent/Tools/` — *Handler* eksekusi per domain (`ActivityToolHandler`, `WorkoutToolHandler`, `ApprovalToolHandler`, `ProfileToolHandler`, dan `ScheduleValidationHelper`).
 
-### 1.2 *Risk-Based Human-in-the-Loop* (Pusat Persetujuan)
-VITA menerapkan mekanisme kendali manusia (*Human-in-the-Loop*) agar keputusan AI tetap transparan dan dapat diaudit (*Explainable AI*):
-- Setiap rekomendasi jadwal baru dari AI disertai **Alasan Keputusan VITA & Dampak Energi** dan masuk ke **Pusat Persetujuan** sebelum aktif di kalender pengguna (terutama wajib pada interaksi suara *VITA Assistant* serta saat terdeteksi bentrok atau risiko *Burnout Shield* pada kanal teks ViBOT & WhatsApp).
-- Pengguna dapat meninjau, mengedit hari/jam, menyetujui, atau menolak draf secara satuan maupun massal—baik melalui UI web maupun perintah eksplisit lewat suara/chat.
+### 1.2 *Burnout Shield*, *Digital Fatigue Score*, & *Human-in-the-Loop*
+- **Pusat Persetujuan (`/approvals`):** Setiap rekomendasi jadwal baru dari AI disertai **Alasan Penjadwalan VITA** dan masuk sebagai draf sebelum aktif di kalender. Pengguna dapat meninjau, mengedit, menyetujui, atau menolak secara satuan maupun massal.
+- **Aktivitas Harian (`/schedules/work`) & Jadwal Olahraga (`/schedules/sport`):** Dilengkapi input jadwal manual (**Tambah Kegiatan** & **Tambah Olahraga** *unlimited* di semua paket), arsip otomatis jadwal terlewat (`ArchiveMissedSchedules`), serta ekspor kalender `.ics`.
+- **Burnout Shield & Late Meal Guard:** Otomatis mendeteksi jadwal kerja di luar jam layar normal, pada hari libur, atau saat *Digital Fatigue Score* tinggi (≥ 70/100) dengan tawaran pemindahan slot aman atau **jeda pemulihan 15 menit**, serta peringatan ramah bila makan malam terlalu dekat dengan jam tidur (≤ 2 jam).
 
-### 1.3 *Burnout Shield* & Pemantauan *Digital Fatigue Score*
-- **Digital Fatigue Score (`FatigueScoreService`):** Menghitung skor kelelahan harian secara dinamis berdasarkan profil tidur, beban aktivitas layar harian (sadar hari kerja vs hari libur), lembur di luar jam kerja, serta sesi pemulihan (olahraga dan istirahat) yang diselesaikan.
-- **Burnout Shield:** Otomatis mendeteksi apabila pengguna menjadwalkan aktivitas kerja/belajar di luar jam layar normal, pada hari libur, atau saat skor kelelahan tinggi (≥ 70/100). VITA menawarkan pemindahan ke slot jam kerja aman terdekat, atau tetap menjadwalkan dengan **jeda pemulihan 15 menit** otomatis bila pengguna mengonfirmasi urgensi.
-- **Late Meal Guard:** Memberi peringatan ramah saat jadwal makan malam terlalu dekat dengan jam tidur (≤ 2 jam).
+### 1.3 Manajemen Tim Kerja (*Multi-Team*)
+- **Daftar Tim (`/teams`):** Menampilkan grid kartu seluruh tim yang diikuti/dimiliki pengguna lengkap dengan peran (`Team Lead` / `Anggota`), divisi, jumlah anggota, rata-rata *Digital Fatigue*, dan badge kuota tim sesuai paket.
+- **Detail Tim (`/teams/{team}`):** Menampilkan ringkasan departemen, kapasitas anggota, **Rata-rata Digital Fatigue**, **Anggota Berisiko Burnout**, **Total Jam Fokus Tim Minggu Ini**, **Daftar Anggota** (dengan avatar/inisial, email, *promote*, dan keluar/keluarkan anggota), serta **Kode & Tautan Undangan** (`/teams?undangan=KODE` yang otomatis membuka modal Gabung Tim).
+- **Kapasitas Tim per Paket:** **Free** maks. `1 tim`, **Pro** maks. `5 tim`, **Ultra** `Unlimited`.
 
-### 1.4 Integrasi *Omnichannel* WhatsApp 2-Arah (Fonnte)
-- **Verifikasi OTP Nomor WhatsApp:** Pengguna dapat menghubungkan dan memverifikasi nomor WhatsApp di halaman Profil melalui kode OTP 6 digit berbasis *Cache* (berlaku 5 menit) dengan popup modal interaktif.
-- **Bot 2-Arah dengan Memori Konteks (`POST /api/webhooks/whatsapp`):** Dilindungi validasi *webhook secret token* (`hash_equals`) dan *rate limiting* (`throttle:20,1`). Terhubung penuh ke `VitaAgentService` dengan memori percakapan tersimpan di sesi `"WhatsApp Bot"`, sehingga pengguna dapat mengecek jadwal, membuat draf, menyetujui/menolak Pusat Persetujuan, atau menandai kegiatan selesai langsung dari WhatsApp.
-- **Pengingat Jadwal Otomatis Setiap 15 Menit (`vita:send-wa-reminders`):** Dijalankan melalui Laravel Scheduler (`everyMinute()`), mengirim notifikasi berformat khusus pada **H-30 menit**, **H-15 menit**, dan **H-0 (waktu mulai)** dengan opsi cepat untuk **Ubah jadwal** atau **Batalkan** tanpa pernah membatalkan/menyelesaikan kegiatan secara sepihak.
+### 1.4 Sistem Paket & Kredit AI (`/plans`)
+VITA menggunakan **1 pool kredit AI gabungan** (*ViBOT Chat* + *VITA Live Voice*) dengan **reset otomatis setiap tanggal 1 pukul 07:00 WIB (`Asia/Jakarta`)** tanpa memerlukan cron job. Batas dasar paket **Free (`1×`)** diatur dinamis oleh admin dan otomatis dikalikan **`5×` (Pro)** serta **`10×` (Ultra)**.
 
-### 1.5 Dukungan Analisis Dokumen & Gambar (*Multimodal*)
-- Pengguna dapat mengunggah atau *drag-and-drop* foto (`jpg`, `jpeg`, `png`, `webp`) maupun dokumen (`pdf`, `txt`, `csv`, `ics`, maks. 5 MB) melalui **ViBOT** maupun *voice-triggered dropzone* di **VITA Assistant**.
-- VITA mampu mengekstrak daftar jadwal (misalnya jadwal kuliah, jadwal UAS, atau daftar tugas bertanggal) dan otomatis mengarahkannya ke kategori **Aktivitas Harian** atau **Jadwal Olahraga**, dengan dukungan jam mulai dan durasi opsional.
+| Fitur | Free (`1×`) | Pro (`5×`) | Ultra (`10×`) |
+| :--- | :---: | :---: | :---: |
+| **Harga** | `Rp 0 / bulan` | `Rp 49.000 / bulan` | `Rp 89.000 / bulan` |
+| **Kuota Kredit AI / Siklus** | `1×` *(dinamis dari Admin)* | `5×` *(dinamis dari Admin)* | `10×` *(dinamis dari Admin)* |
+| **ViBOT Chat & VITA Live Voice** | ✓ | ✓ | ✓ |
+| **Analisis Foto Jadwal (Vision)** | — | ✓ | ✓ |
+| **Siklus Reset** | Tgl 1, 07:00 WIB | Tgl 1, 07:00 WIB | Tgl 1, 07:00 WIB |
+| **Tambah Jadwal & Olahraga Manual** | Unlimited | Unlimited | Unlimited |
+| **Burnout Shield & Pusat Persetujuan** | ✓ | ✓ | ✓ |
+| **Pengingat & Bot WhatsApp (-30 mnt)** | — | ✓ | ✓ |
+| **Kapasitas Tim Kerja** | Maks. 1 tim | Maks. 5 tim | Unlimited |
+| **Bantuan via WhatsApp** | Standar | Prioritas | Prioritas Utama |
+
+> **Catatan WhatsApp & Akun:** Verifikasi nomor WhatsApp dan pengiriman kode OTP di halaman **Profil & Kebiasaan (`/health-profile`)** tetap terbuka untuk **semua paket** (termasuk Free). *Feature gating* `canUseWhatsappBot()` hanya membatasi pengingat jadwal otomatis (`vita:send-wa-reminders`) dan balasan chat interaktif 2-arah pada webhook WhatsApp (`POST /api/webhooks/whatsapp`). Halaman `/health-profile` dan `/plans` juga menggunakan layout fokus tanpa sidebar untuk pengalaman pengaturan akun yang lebih bersih.
+
+### 1.5 Admin Panel (`/admin`)
+Akun dengan `role = 'admin'` diarahkan langsung ke Admin Panel khusus (dengan navigasi terpisah `MENU ADMIN` tanpa elemen user biasa):
+- **Admin Dashboard (`/admin`):** Ringkasan total pengguna, distribusi paket (`Free / Pro / Ultra`), total token hari ini, prospek upgrade (Free ≥ 80% kuota siklus), ringkasan token 7 hari terakhir, 5 pengguna terbaru, dan kartu **Konfigurasi Sistem** dengan popup edit cepat.
+- **Monitoring Token & Estimasi Biaya API (`/admin/tokens`):** Grafik harian **ViBOT vs VITA Live Voice** (`7 / 14 / 30 Hari`), kalkulasi **Total Estimasi Biaya OpenAI API** dalam **USD & IDR** berdasarkan token API riil, serta tabel **Pengguna Token Tertinggi**.
+- **Manajemen Pengguna & Plan (`/admin/users`):** Pencarian nama/email, filter (`Semua`, `Free`, `Pro`, `Ultra`, `Admin`), ubah role (dengan proteksi *self-demote*), ubah plan beserta masa aktif (30 hari / permanen / tanggal kustom), dan tombol **Reset Kuota** untuk siklus berjalan.
+- **Pengaturan Sistem (`/admin/settings`):** Mengatur batas dasar kuota Free (dengan preview otomatis `Pro 5×` & `Ultra 10×`), nomor WhatsApp Admin, asumsi kurs & tarif API per 1 juta token, serta sakelar darurat **Jeda AI Sementara (Maintenance AI)**.
 
 ---
 
@@ -53,86 +74,55 @@ VITA menerapkan mekanisme kendali manusia (*Human-in-the-Loop*) agar keputusan A
 | Lapisan | Teknologi & Versi |
 | :--- | :--- |
 | **Backend** | PHP `^8.3`, Laravel Framework `^13.17`, Laravel Tinker `^3.0` |
-| **Frontend** | Blade Templates, Vanilla JavaScript (WebRTC Realtime Audio & Drag-and-Drop), Tailwind CSS `^4.0.0` (`@tailwindcss/vite`), Bootstrap 5, Vite `^8.0.0`, `laravel-vite-plugin ^3.1` |
-| **Database** | MySQL 8.0+ (produksi) / SQLite (dukungan pengembangan lokal) |
-| **AI & Voice API** | OpenAI API — Chat & Multimodal (`gpt-4.1-mini`), Realtime Voice WebRTC (`gpt-realtime-mini`), Text-to-Speech (`gpt-4o-mini-tts`) |
+| **Frontend** | Blade Templates, Vanilla JavaScript (WebRTC Realtime Audio & Drag-and-Drop), Bootstrap 5, Tailwind CSS `^4.0.0`, Vite `^8.0.0`, Tipografi **Plus Jakarta Sans** & **IBM Plex Mono** |
+| **Database** | MySQL 8.0+ (produksi) / SQLite (pengembangan & pengujian PHPUnit) |
+| **AI & Voice API** | OpenAI API — Chat & Vision (`gpt-4.1-mini`), Realtime Voice WebRTC (`gpt-realtime-mini`), Text-to-Speech (`gpt-4o-mini-tts`) |
 | **Messaging API** | Fonnte WhatsApp REST API (`https://api.fonnte.com/send` & Webhook 2-arah) |
-| **Hosting & Deployment** | Hostinger (Production Hosting di `https://vitaagent.online`) |
+| **Hosting & Deployment** | Hostinger (`https://vitaagent.online`) |
 
 ---
 
-## 3. System Prerequisites
+## 3. Prasyarat Sistem
 
-Pastikan lingkungan pengembangan lokal memenuhi kebutuhan minimal berikut:
-- **PHP** `>= 8.3` (dengan ekstensi standar Laravel: `mbstring`, `pdo_mysql`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`)
+Pastikan lingkungan lokal memenuhi kebutuhan berikut:
+- **PHP** `>= 8.3` (ekstensi: `mbstring`, `pdo_mysql`, `pdo_sqlite`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `curl`, `fileinfo`)
 - **Composer** `>= 2.6`
 - **Node.js** `>= 20.x` & **NPM** `>= 10.x`
-- **MySQL** `>= 8.0` (atau MariaDB `>= 10.6` / SQLite untuk uji cepat)
-- **Akun & API Key OpenAI** (untuk fitur VITA Assistant, ViBOT, dan personalisasi)
-- **Akun & Device Token Fonnte** (untuk fitur OTP WhatsApp, bot 2-arah, dan pengingat otomatis)
-- **Opsional:** `ngrok` atau Cloudflare Tunnel untuk meneruskan *webhook* Fonnte ke `localhost` saat pengujian lokal
+- **MySQL** `>= 8.0` / MariaDB `>= 10.6` (atau SQLite untuk uji cepat)
+- **API Key OpenAI** (`OPENAI_API_KEY`) untuk fitur ViBOT, VITA Live Voice, dan analisis foto/dokumen
+- **Device Token Fonnte** (`FONNTE_TOKEN`) *(opsional, dibutuhkan untuk OTP WhatsApp, bot 2-arah, dan pengingat otomatis)*
 
 ---
 
-## 4. Environment Variables
+## 4. Variabel Lingkungan (`.env`)
 
-Salin `.env.example` menjadi `.env`, lalu sesuaikan variabel berikut. **Jangan pernah mengunggah token atau *secret* asli ke repositori.**
+Salin `.env.example` menjadi `.env`, lalu sesuaikan variabel utama berikut (**jangan pernah mengunggah token/secret asli ke repositori**):
 
 | Variabel | Keterangan | Contoh / Default |
 | :--- | :--- | :--- |
 | `APP_NAME` | Nama aplikasi | `VITA` |
-| `APP_ENV` | Lingkungan aplikasi | `local` / `production` |
-| `APP_KEY` | Kunci enkripsi Laravel (diisi via `artisan key:generate`) | `base64:...` |
 | `APP_URL` | URL utama aplikasi | `http://localhost:8000` |
 | `DB_CONNECTION` | Driver database (`mysql` atau `sqlite`) | `mysql` |
-| `DB_HOST` | Host server database | `127.0.0.1` |
-| `DB_PORT` | Port database | `3306` |
-| `DB_DATABASE` | Nama database | `vita_db` |
-| `DB_USERNAME` | Username database | `root` |
-| `DB_PASSWORD` | Password database | *(kosongkan / isi sesuai lokal)* |
-| `OPENAI_API_KEY` | API Key OpenAI untuk chat, multimodal, dan voice | `sk-...` |
-| `OPENAI_BASE_URL` | Base URL OpenAI API (opsional) | `https://api.openai.com/v1` |
-| `OPENAI_MODEL` | Model utama untuk *tool calling* & analisis dokumen | `gpt-4.1-mini` |
+| `DB_HOST` / `DB_PORT` | Host & port database | `127.0.0.1` / `3306` |
+| `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | Kredensial database lokal | `vita_db` / `root` / *(kosong)* |
+| `OPENAI_API_KEY` | API Key OpenAI untuk chat, vision, dan voice | `sk-...` |
+| `OPENAI_MODEL` | Model utama *tool calling* & multimodal | `gpt-4.1-mini` |
 | `OPENAI_CONVERSATION_MODEL` | Model percakapan teks | `gpt-4.1-mini` |
 | `OPENAI_REALTIME_MODEL` | Model WebRTC Realtime Voice | `gpt-realtime-mini` |
-| `OPENAI_TTS_MODEL` | Model *fallback* Text-to-Speech | `gpt-4o-mini-tts` |
-| `OPENAI_TTS_VOICE` | Karakter suara TTS | `echo` |
-| `VITA_REALTIME_ENABLED` | Aktifkan/nonaktifkan jalur Realtime WebRTC | `true` |
+| `OPENAI_TTS_MODEL` / `OPENAI_TTS_VOICE` | Model & suara *fallback* TTS | `gpt-4o-mini-tts` / `echo` |
+| `VITA_REALTIME_ENABLED` | Aktifkan jalur Realtime WebRTC | `true` |
+| `VITA_ADMIN_WHATSAPP` | Nomor WA admin default untuk tombol upgrade (tanpa `+`) | `628xxxxxxxxxx` |
+| `VITA_FREE_AI_DAILY_TOKENS` | Batas default dasar paket Free sebelum override DB `settings` | `60000` |
 | `FONNTE_TOKEN` | Device Token dari dashboard Fonnte | *(token Fonnte Anda)* |
 | `FONNTE_API_URL` | Endpoint kirim pesan Fonnte | `https://api.fonnte.com/send` |
-| `FONNTE_WEBHOOK_SECRET` | Token rahasia query `?token=...` untuk validasi *webhook* | *(string acak rahasia)* |
+| `FONNTE_WEBHOOK_SECRET` | Secret query `?token=...` untuk validasi *webhook* | *(string acak rahasia)* |
 
-Contoh blok konfigurasi tambahan di `.env`:
-
-```dotenv
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=vita_db
-DB_USERNAME=root
-DB_PASSWORD=
-
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_MODEL=gpt-4.1-mini
-OPENAI_CONVERSATION_MODEL=gpt-4.1-mini
-OPENAI_REALTIME_MODEL=gpt-realtime-mini
-OPENAI_TTS_MODEL=gpt-4o-mini-tts
-OPENAI_TTS_VOICE=echo
-VITA_REALTIME_ENABLED=true
-
-FONNTE_TOKEN=your_fonnte_device_token_here
-FONNTE_API_URL=https://api.fonnte.com/send
-FONNTE_WEBHOOK_SECRET=your_random_webhook_secret_here
-```
-
-> **Catatan Webhook Fonnte:** Atur URL *webhook* pada dashboard Fonnte ke:
+> **Catatan Webhook Fonnte:** Arahkan URL webhook di dashboard Fonnte ke:
 > `https://domain-anda/api/webhooks/whatsapp?token=ISI_FONNTE_WEBHOOK_SECRET`
 
 ---
 
-## 5. Getting Started
-
-Ikuti langkah berurutan berikut untuk menjalankan VITA secara lokal:
+## 5. Panduan Instalasi & Menjalankan Secara Lokal
 
 1. **Clone repositori**
    ```bash
@@ -146,92 +136,86 @@ Ikuti langkah berurutan berikut untuk menjalankan VITA secara lokal:
    npm install
    ```
 
-3. **Siapkan file environment & application key**
+3. **Konfigurasi environment & application key**
    ```bash
    cp .env.example .env
    php artisan key:generate
    ```
-   Buka `.env` lalu lengkapi kredensial database, `OPENAI_API_KEY`, `FONNTE_TOKEN`, dan `FONNTE_WEBHOOK_SECRET`.
+   Lengkapi `.env` dengan kredensial database, `OPENAI_API_KEY`, `VITA_ADMIN_WHATSAPP`, serta kredensial Fonnte bila menguji integrasi WhatsApp.
 
-4. **Buat symlink storage & jalankan migrasi database**
+4. **Buat symlink storage & jalankan migrasi (+ seeder)**
    ```bash
    php artisan storage:link
-   php artisan migrate
+   php artisan migrate --seed
    ```
 
-5. **Build asset frontend**
+5. **Jalankan asset bundler & server lokal**
+   Buka dua terminal terpisah:
    ```bash
-   npm run build
-   ```
-   *(Atau gunakan `npm run dev` untuk mode pengembangan dengan HMR).*
-
-6. **Jalankan server aplikasi**
-   ```bash
+   # Terminal 1 — Server Laravel (http://localhost:8000)
    php artisan serve
-   ```
-   Aplikasi dapat diakses di `http://localhost:8000`.
 
-7. **Jalankan Laravel Scheduler (wajib untuk pengingat WhatsApp otomatis)**
-   Buka terminal terpisah dan jalankan:
+   # Terminal 2 — Vite dev server (atau gunakan `npm run build` untuk produksi)
+   npm run dev
+   ```
+
+6. **Jalankan Laravel Scheduler (opsional untuk pengingat WA & menu harian otomatis)**
    ```bash
    php artisan schedule:work
    ```
-   *(Pada server produksi, daftarkan cron `* * * * * php /path/to/artisan schedule:run >> /dev/null 2>&1`).*
+   *(Di server produksi, daftarkan cron `* * * * * php /path/to/artisan schedule:run >> /dev/null 2>&1`).*
+
+7. **Menjalankan pengujian otomatis (PHPUnit)**
+   ```bash
+   php artisan test
+   ```
 
 ---
 
-## 6. Usage Example
+## 6. Akun Demo & Pengujian Tier
 
-Berikut alur penggunaan *end-to-end* yang dapat diuji langsung:
+Demi keamanan, `DatabaseSeeder` sengaja **tidak** membuat akun `admin` secara otomatis (seluruh akun baru otomatis ber-role `user` dan paket `free`). Untuk pengujian lokal maupun penjurian, akun dapat disiapkan dengan cara berikut:
 
-### Skenario A — Interaksi Teks (ViBOT / WhatsApp) & *Burnout Shield*
-1. Buka **ViBOT** di aplikasi web (atau kirim pesan ke nomor WhatsApp bot VITA setelah verifikasi OTP di halaman **Profil**).
-2. Ketik: `"Cek skor Digital Fatigue dan jadwal saya hari ini dong."` — VITA memanggil tool `get_all_user_schedules` serta membaca skor *Digital Fatigue* terbaru.
-3. Ketik: `"Buatkan jadwal belajar coding malam ini jam 22:30 selama 30 menit."`
-4. Karena pukul `22:30` berada di luar jam layar profil, **Burnout Shield** aktif dan menawarkan pemindahan ke slot jam kerja aman esok pagi atau tetap membuat dengan jeda pemulihan 15 menit.
-5. Balas `"Buat saja"` — VITA mengeksekusi *override* dengan menyisipkan draf aktivitas **belajar coding** beserta **Jeda Pemulihan Burnout Shield (15 Menit)** ke Pusat Persetujuan.
+### A. Pengujian di Deployment Produksi (`https://vitaagent.online/login`)
+| Tier / Role | Email | Password | Catatan Pengujian |
+| :--- | :--- | :--- | :--- |
+| **User Free (`1×`)** | `[demo-free@vitaagent.online]` | `[VitaDemo2026!]` | Uji ViBOT/Voice, batas maks. 1 tim, & *gate* Vision/WA Bot |
+| **User Pro / Ultra (`5×` / `10×`)** | `[demo-pro@vitaagent.online]` | `[VitaDemo2026!]` | Uji Analisis Foto Jadwal, Multi-Tim, & Bot/Pengingat WA |
+| **Admin** | `[admin@vitaagent.online]` | `[VitaAdmin2026!]` | Uji `/admin`, `/admin/tokens`, `/admin/users`, & `/admin/settings` |
 
-### Skenario B — Interaksi Suara (*VITA Assistant*) ke Pusat Persetujuan
-1. Klik tombol melayang **VITA Assistant** di pojok kanan bawah dan aktifkan **VITA Voice**.
-2. Ucapkan: `"Tolong buatkan jadwal jogging besok jam 4 sore selama 30 menit di taman kota."`
-3. VITA memanggil `draft_gym_schedule`, menyimpan draf ke **Pusat Persetujuan** lengkap dengan alasan keputusan dan dampak energi, lalu merespons secara lisan agar pengguna meninjau di Pusat Persetujuan.
-4. Buka menu **Pusat Persetujuan** (atau perintahkan lewat suara: *"Setujui jadwal jogging tadi"*) untuk mengaktifkan jadwal ke agenda.
+*(Ganti kredensial dalam tanda kurung dengan akun demo sintetis aktif pada server produksi; jangan gunakan data pribadi sensitif).*
 
-### Skenario C — Menerima & Merespons Pengingat WhatsApp 15 Menit
-1. Saat sebuah jadwal aktif mendekati waktu mulai (**H-30**, **H-15**, dan **H-0**), scheduler `vita:send-wa-reminders` mengirim notifikasi khusus berheader `🔔 *PENGINGAT JADWAL VITA*`.
-2. Pengguna dapat membalas langsung di WhatsApp:
-   - `"Geser jadi 15 menit lagi"` → VITA langsung memindahkan jadwal aktif.
-   - `"Batalkan saja"` → VITA membatalkan jadwal aktif.
-   - `"Sudah selesai"` → VITA menandai jadwal selesai (dapat dilakukan kapan saja, termasuk sebelum waktu mulai tiba).
-   - Jika tidak dibalas, jadwal tetap berjalan normal tanpa dibatalkan otomatis.
+### B. Mengatur Role Admin & Paket Tier di Lokal
+1. Daftar akun melalui halaman `/register` dan selesaikan verifikasi email OTP.
+2. Untuk menjadikan akun sebagai **Admin**, ubah kolom `role` pada tabel `users` menjadi `'admin'` melalui phpMyAdmin / SQL client.
+3. Untuk mengubah paket user (`free`, `pro`, atau `ultra`) secara cepat lewat Artisan CLI (atau lewat `/admin/users`):
+   ```bash
+   php artisan vita:set-plan user@example.com pro --days=30
+   php artisan vita:set-plan user@example.com ultra
+   php artisan vita:set-plan user@example.com free
+   ```
 
 ---
 
-## 7. Demo Credentials
+## 7. Contoh Alur Pengujian (*Usage Scenarios*)
 
-Untuk mempermudah Dewan Juri melakukan *smoke test* secara langsung pada deployment produksi di **[https://vitaagent.online](https://vitaagent.online)**, gunakan akun demo sintetis berikut:
-
-| Field | Nilai |
-| :--- | :--- |
-| **URL Login** | `https://vitaagent.online/login` |
-| **Email Demo** | `[demo@vitaagent.online — ganti dengan email akun demo produksi]` |
-| **Password Demo** | `[VitaDemo2026! — ganti dengan password akun demo produksi]` |
-| **Status Data** | Data sintetis (*dummy*) profil kesehatan, sampel aktivitas harian, dan draf persetujuan |
-
-> **Catatan:** Jangan menyimpan data pribadi sensitif pada akun demo. Pengguna juga dapat mendaftar akun baru secara mandiri melalui halaman registrasi atau meninjau ringkasan interaktif di **[https://vitaagent.online/preview](https://vitaagent.online/preview)**.
+- **ViBOT Chat & *Burnout Shield*:** Masuk ke `/vibot`, ketik *"Buatkan jadwal belajar coding malam ini jam 22:30 selama 30 menit"*. Burnout Shield akan mendeteksi jam larut, menawarkan pemindahan slot aman atau *override* dengan **Jeda Pemulihan 15 Menit** ke `/approvals`.
+- **Analisis Foto Jadwal (Pro & Ultra):** Di `/vibot`, klik tombol lampiran (bertanda `PRO` untuk user Free) lalu unggah foto/PDF jadwal kuliah/UAS — VITA otomatis mengekstrak seluruh jadwal menjadi draf di `/approvals`.
+- **Multi-Tim & Pemantauan Burnout:** Buka `/teams`, buat beberapa tim (sesuai batas paket), klik kartu tim untuk membuka `/teams/{team}`, dan bagikan tautan undangan `/teams?undangan=KODE`.
+- **Monitoring Biaya & Mode Darurat Admin:** Login sebagai admin (otomatis masuk ke `/admin`), ubah batas dasar Free di `/admin/settings` dan cek perubahan otomatis pada `/plans`, pantau estimasi biaya USD/IDR di `/admin/tokens`, atau aktifkan sakelar **Jeda AI Sementara** untuk menguji mode pemeliharaan AI.
 
 ---
 
-## 8. License & Acknowledgments
+## 8. Lisensi & Pernyataan
 
 ### Lisensi
 Proyek ini dirilis di bawah lisensi **[MIT License](https://opensource.org/licenses/MIT)**.
 
 ### Pustaka & Layanan Pihak Ketiga
 - **[Laravel Framework](https://laravel.com)** — *Backend web framework* PHP.
-- **[OpenAI API](https://platform.openai.com)** — Layanan *Large Language Model*, *Tool Calling*, *Multimodal Vision/Document*, *Realtime Voice (WebRTC)*, dan *Text-to-Speech*.
+- **[OpenAI API](https://platform.openai.com)** — *LLM Tool Calling*, *Multimodal Vision*, *Realtime Voice (WebRTC)*, dan *Text-to-Speech*.
 - **[Fonnte](https://fonnte.com)** — Gateway WhatsApp API untuk OTP, *webhook* 2-arah, dan notifikasi jadwal.
-- **[Tailwind CSS](https://tailwindcss.com)**, **[Bootstrap 5](https://getbootstrap.com)**, & **[Vite](https://vite.dev)** — *Styling* dan *asset bundler* frontend.
+- **[Bootstrap 5](https://getbootstrap.com)**, **[Tailwind CSS](https://tailwindcss.com)**, & **[Vite](https://vite.dev)** — *Styling* dan *asset bundler* frontend.
 
 ### Deklarasi Penggunaan Alat Bantu AI
 Sesuai ketentuan orisinalitas kompetisi **Tech League 2026**, tim pengembang menyatakan bahwa alat bantu AI (*AI coding assistant*) digunakan secara bertanggung jawab sebagai pendamping dalam proses *refactoring*, penulisan dokumentasi, dan percepatan implementasi kode, sementara arsitektur sistem, perancangan fitur, integrasi *tool calling*, pengujian alur bisnis, serta validasi keamanan sepenuhnya dirancang, ditinjau, dan diverifikasi oleh tim pengembang.

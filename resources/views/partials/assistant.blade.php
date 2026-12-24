@@ -1,7 +1,11 @@
 <section class="assistant-widget" aria-label="Asisten VITA">
     <div class="collapse assistant-panel assistant-shell" id="vitaAssistantPanel">
         <div class="assistant-heading px-3 py-3 d-flex align-items-center gap-2">
-            <span class="assistant-brand-icon"><i class="bi bi-stars"></i></span>
+            <span class="assistant-brand-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 10v4"/><path d="M6 6v12"/><path d="M10 3v18"/><path d="M14 8v8"/><path d="M18 5v14"/><path d="M22 10v4"/>
+                </svg>
+            </span>
             <div class="assistant-heading-copy">
                 <div class="assistant-title">VITA Assistant</div>
                 <div class="assistant-status">
@@ -20,73 +24,180 @@
         </div>
         <div class="assistant-body">
             <style>
+                .assistant-shell {
+                    background: #FFFFFF;
+                    border: 1px solid rgba(231, 229, 228, 0.95);
+                    border-radius: 20px;
+                    box-shadow: 0 4px 12px rgba(28, 25, 23, 0.06), 0 18px 42px rgba(28, 25, 23, 0.12);
+                }
+                .assistant-heading {
+                    min-height: 74px;
+                    background: #FAF9F6;
+                    color: #1C1917;
+                    border-top: 0;
+                    border-bottom: 1px solid #E7E5E4;
+                }
+                .assistant-brand-icon {
+                    width: 2.5rem;
+                    height: 2.5rem;
+                    border-radius: 10px;
+                    background: #E42313;
+                    color: #FFFFFF;
+                    box-shadow: 0 2px 6px rgba(228, 35, 19, 0.22);
+                }
+                .assistant-title {
+                    color: #1C1917;
+                    font-weight: 700;
+                    letter-spacing: -0.02em;
+                }
+                .assistant-status {
+                    color: #78716C;
+                }
+                .assistant-control {
+                    border: 1px solid #E7E5E4;
+                    border-radius: 8px;
+                    background: #FFFFFF;
+                    color: #57534E;
+                    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .assistant-control:hover {
+                    background: #F5F5F4;
+                    border-color: #D6D3D1;
+                    color: #1C1917;
+                    transform: none;
+                }
+                .assistant-body {
+                    background: #FFFFFF;
+                    padding: 1rem 1.1rem 1.1rem;
+                    gap: 0.75rem;
+                }
+                .assistant-voice-button {
+                    min-height: 44px;
+                    border-radius: 999px;
+                    border: 1px solid #E42313;
+                    background: #E42313;
+                    color: #FFFFFF;
+                    font-size: 0.875rem;
+                    font-weight: 600;
+                    letter-spacing: -0.01em;
+                    box-shadow: 0 2px 6px rgba(228, 35, 19, 0.22), 0 6px 14px rgba(228, 35, 19, 0.14);
+                    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .assistant-voice-button:hover {
+                    background: #C81E10;
+                    border-color: #C81E10;
+                    color: #FFFFFF;
+                    transform: translateY(-1px);
+                    box-shadow: 0 3px 8px rgba(228, 35, 19, 0.26), 0 8px 18px rgba(228, 35, 19, 0.18);
+                }
+                .assistant-voice-button:active { transform: scale(0.99); }
+                .assistant-launcher {
+                    background: #E42313;
+                    border: 1px solid rgba(255, 255, 255, 0.14);
+                    box-shadow: 0 4px 12px rgba(28, 25, 23, 0.14), 0 10px 24px rgba(228, 35, 19, 0.28);
+                    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .assistant-launcher:hover {
+                    background: #C81E10;
+                    transform: translateY(-2px);
+                    box-shadow: 0 6px 16px rgba(28, 25, 23, 0.16), 0 14px 28px rgba(228, 35, 19, 0.34);
+                }
+                .assistant-secondary-link {
+                    color: #57534E;
+                    font-weight: 500;
+                    transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .assistant-secondary-link:hover { color: #1C1917; }
+                .assistant-vibot-link {
+                    color: #1C1917;
+                    font-weight: 600;
+                    text-decoration: underline;
+                    text-decoration-color: #D6D3D1;
+                    text-underline-offset: 3px;
+                    transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1), text-decoration-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                .assistant-vibot-link:hover {
+                    color: #E42313;
+                    text-decoration-color: #E42313;
+                }
+
                 .vita-core-stage {
                     display: flex;
                     flex-direction: column;
                     align-items: center;
                     justify-content: center;
-                    gap: .45rem;
-                    padding: .75rem .5rem .45rem;
-                    border-radius: 1rem;
-                    background: radial-gradient(circle at 50% 45%, rgba(228, 35, 19, .08) 0%, rgba(228, 35, 19, 0) 70%);
+                    gap: .35rem;
+                    padding: 24px 14px 20px;
+                    min-height: 204px;
+                    border-radius: 14px;
+                    background: #FAF9F6;
+                    border: 1px solid #F0EEEA;
                     transition: padding .25s ease;
                 }
-                .vita-core-stage.is-compact { padding: .25rem .5rem; }
+                .vita-core-stage.is-compact { padding: .35rem .5rem; min-height: auto; }
                 .vita-core-orb {
                     position: relative;
-                    width: 84px;
-                    height: 84px;
+                    width: 104px;
+                    height: 104px;
                     display: grid;
                     place-items: center;
                     transition: width .25s ease, height .25s ease;
                 }
                 .vita-core-stage.is-compact .vita-core-orb { width: 54px; height: 54px; }
                 .vita-core-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-                .vita-ring-1 { transform-origin: 50px 50px; animation: vita-spin 14s linear infinite; }
-                .vita-ring-2 { transform-origin: 50px 50px; animation: vita-spin-rev 10s linear infinite; }
-                .vita-ring-3 { transform-origin: 50px 50px; animation: vita-spin 20s linear infinite; }
+                .vita-ring-1 { transform-origin: 50px 50px; animation: vita-spin 16s linear infinite; }
+                .vita-ring-2 { transform-origin: 50px 50px; animation: vita-spin-rev 12s linear infinite; }
+                .vita-ring-3 { transform-origin: 50px 50px; animation: vita-spin 24s linear infinite; }
                 .vita-core-glow {
-                    width: 42px;
-                    height: 42px;
+                    width: 46px;
+                    height: 46px;
                     border-radius: 50%;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     gap: 3px;
-                    background: radial-gradient(circle at 35% 35%, #ff6b57 0%, #E42313 62%, #991b1b 100%);
-                    box-shadow: 0 0 18px rgba(228, 35, 19, .35), inset 0 0 8px rgba(255, 255, 255, .35);
+                    background: #E42313;
+                    box-shadow: 0 4px 14px rgba(228, 35, 19, 0.24);
                     animation: vita-breathe 3.6s ease-in-out infinite;
-                    transition: width .25s ease, height .25s ease, background .25s ease, box-shadow .25s ease;
+                    transition: width .25s ease, height .25s ease, background-color .25s ease, box-shadow .25s ease;
                 }
                 .vita-core-stage.is-compact .vita-core-glow { width: 30px; height: 30px; gap: 2px; }
                 .vita-wave-bar {
                     width: 2.5px;
                     height: 7px;
                     border-radius: 999px;
-                    background: rgba(255, 255, 255, .92);
+                    background: rgba(255, 255, 255, .94);
                     transition: height .18s ease;
                 }
                 .vita-core-stage.is-compact .vita-wave-bar { width: 2px; height: 5px; }
                 .vita-core-radar {
                     position: absolute;
-                    inset: 4px;
+                    inset: 6px;
                     border-radius: 50%;
-                    border: 1.5px solid rgba(228, 35, 19, .35);
+                    border: 1px solid rgba(228, 35, 19, .35);
                     opacity: 0;
                     pointer-events: none;
                 }
                 .vita-core-caption {
-                    font-size: .68rem;
+                    margin-top: 14px;
+                    font-size: 0.92rem;
                     font-weight: 700;
-                    letter-spacing: .04em;
-                    text-transform: uppercase;
-                    color: #64748b;
+                    letter-spacing: -0.015em;
+                    text-transform: none;
+                    color: #1C1917;
+                }
+                .vita-core-subcaption {
+                    margin-top: 2px;
+                    font-size: 0.78rem;
+                    color: #78716C;
+                    text-align: center;
+                    max-width: 240px;
                 }
 
                 /* Listening */
                 .vita-core-stage[data-vita-state="listening"] .vita-core-radar { animation: vita-radar 1.5s ease-out infinite; }
                 .vita-core-stage[data-vita-state="listening"] .vita-core-glow {
-                    box-shadow: 0 0 26px rgba(228, 35, 19, .55), inset 0 0 10px rgba(255, 255, 255, .45);
+                    box-shadow: 0 0 0 6px rgba(228, 35, 19, .12), 0 6px 20px rgba(228, 35, 19, .32);
                     animation: vita-pulse-fast 1.4s ease-in-out infinite;
                 }
                 .vita-core-stage[data-vita-state="listening"] .vita-wave-bar { animation: vita-wave 1.1s ease-in-out infinite; }
@@ -101,15 +212,15 @@
                 .vita-core-stage[data-vita-state="thinking"] .vita-ring-2 { animation-duration: 2s; }
                 .vita-core-stage[data-vita-state="thinking"] .vita-ring-3 { animation-duration: 3.4s; }
                 .vita-core-stage[data-vita-state="thinking"] .vita-core-glow {
-                    background: radial-gradient(circle at 35% 35%, #fb923c 0%, #E42313 65%, #b91c1c 100%);
-                    box-shadow: 0 0 28px rgba(249, 115, 22, .52), inset 0 0 10px rgba(255, 255, 255, .45);
+                    background: #111315;
+                    box-shadow: 0 0 0 6px rgba(17, 19, 21, .08), 0 6px 18px rgba(17, 19, 21, .24);
                     animation: vita-pulse-fast .95s ease-in-out infinite;
                 }
-                .vita-core-stage[data-vita-state="thinking"] .vita-core-caption { color: #D97706; }
+                .vita-core-stage[data-vita-state="thinking"] .vita-core-caption { color: #1C1917; }
 
                 /* Speaking */
                 .vita-core-stage[data-vita-state="speaking"] .vita-core-glow {
-                    box-shadow: 0 0 28px rgba(228, 35, 19, .6), inset 0 0 10px rgba(255, 255, 255, .5);
+                    box-shadow: 0 0 0 8px rgba(228, 35, 19, .14), 0 6px 22px rgba(228, 35, 19, .36);
                     animation: vita-speak-pulse .65s ease-in-out infinite;
                 }
                 .vita-core-stage[data-vita-state="speaking"] .vita-wave-bar { animation: vita-wave .55s ease-in-out infinite; }
@@ -121,59 +232,31 @@
 
                 @keyframes vita-spin { to { transform: rotate(360deg); } }
                 @keyframes vita-spin-rev { to { transform: rotate(-360deg); } }
-                @keyframes vita-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-                @keyframes vita-pulse-fast { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
-                @keyframes vita-speak-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.11); } }
+                @keyframes vita-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+                @keyframes vita-pulse-fast { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+                @keyframes vita-speak-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.09); } }
                 @keyframes vita-radar {
-                    0% { transform: scale(.85); opacity: .75; }
-                    100% { transform: scale(1.42); opacity: 0; }
+                    0% { transform: scale(.86); opacity: .7; }
+                    100% { transform: scale(1.38); opacity: 0; }
                 }
                 @keyframes vita-wave {
                     0%, 100% { height: 5px; }
-                    50% { height: 18px; }
-                }
-                .vita-core-stage {
-                    padding: 24px 12px 20px;
-                    min-height: 210px;
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    background: radial-gradient(circle at 50% 42%, rgba(228, 35, 19, 0.06) 0%, rgba(255, 255, 255, 0) 70%);
-                    border-radius: 18px;
-                }
-                .vita-core-orb {
-                    width: 108px;
-                    height: 108px;
-                }
-                .vita-core-caption {
-                    margin-top: 16px;
-                    font-size: 0.95rem;
-                    font-weight: 700;
-                    letter-spacing: 0.01em;
-                    text-transform: none;
-                }
-                .vita-core-subcaption {
-                    margin-top: 4px;
-                    font-size: 0.78rem;
-                    color: #64748b;
-                    text-align: center;
-                    max-width: 240px;
+                    50% { height: 17px; }
                 }
                 @media (prefers-reduced-motion: reduce) {
                     .vita-ring-1, .vita-ring-2, .vita-ring-3, .vita-core-glow, .vita-core-radar, .vita-wave-bar { animation: none !important; }
                 }
                 .vita-voice-dropzone {
                     position: relative;
-                    border: 2px dashed #e42313;
-                    border-radius: 14px;
-                    background: linear-gradient(135deg, #fff 0%, #fff5f4 100%);
+                    border: 1.5px dashed #E42313;
+                    border-radius: 12px;
+                    background: #FAF9F6;
                     padding: 16px 14px;
                     text-align: center;
                     transition: background-color .16s ease, transform .16s ease;
                 }
                 .vita-voice-dropzone.is-dragover {
-                    background: #fee2e2;
+                    background: #FEF2F2;
                     transform: scale(1.01);
                 }
                 .vita-voice-dropzone[hidden] { display: none !important; }
@@ -185,22 +268,22 @@
                     height: 24px;
                     border: 0;
                     border-radius: 50%;
-                    background: #f1f5f9;
-                    color: #475569;
+                    background: #E7E5E4;
+                    color: #57534E;
                     display: grid;
                     place-items: center;
                     font-size: 0.9rem;
                     line-height: 1;
                 }
-                .vita-voice-dropzone-close:hover { background: #e42313; color: #fff; }
+                .vita-voice-dropzone-close:hover { background: #111315; color: #fff; }
             </style>
             <div class="vita-core-stage" id="vitaCore" data-vita-state="idle">
                 <div class="vita-core-orb">
                     <span class="vita-core-radar"></span>
                     <svg class="vita-core-svg" viewBox="0 0 100 100">
-                        <circle class="vita-ring-3" cx="50" cy="50" r="46" fill="none" stroke="rgba(228,35,19,0.18)" stroke-width="1" stroke-dasharray="18 10 6 10" />
-                        <circle class="vita-ring-1" cx="50" cy="50" r="39" fill="none" stroke="rgba(228,35,19,0.34)" stroke-width="1.4" stroke-dasharray="36 14 10 14" />
-                        <circle class="vita-ring-2" cx="50" cy="50" r="32" fill="none" stroke="rgba(228,35,19,0.5)" stroke-width="1.2" stroke-dasharray="22 12" />
+                        <circle class="vita-ring-3" cx="50" cy="50" r="46" fill="none" stroke="rgba(28,25,23,0.1)" stroke-width="1" stroke-dasharray="16 10 4 10" />
+                        <circle class="vita-ring-1" cx="50" cy="50" r="39" fill="none" stroke="rgba(228,35,19,0.24)" stroke-width="1.15" stroke-dasharray="32 14 8 14" />
+                        <circle class="vita-ring-2" cx="50" cy="50" r="32" fill="none" stroke="rgba(228,35,19,0.42)" stroke-width="1" stroke-dasharray="20 12" />
                     </svg>
                     <div class="vita-core-glow">
                         <span class="vita-wave-bar"></span>
@@ -243,16 +326,18 @@
                     <i class="bi bi-mic-fill me-2"></i>Aktifkan VITA (Voice)
                 </button>
             </div>
-            <div class="text-center small text-secondary">
-                Ingin mengetik? <a class="vita-nav-link fw-semibold text-primary text-decoration-none" href="{{ route('vibot.index') }}">Gunakan ViBOT</a>.
+            <div class="text-center small" style="color: #78716C;">
+                Ingin mengetik? <a class="vita-nav-link assistant-vibot-link" href="{{ route('vibot.index') }}">Gunakan ViBOT</a>.
             </div>
-            <a class="vita-nav-link small text-center text-decoration-none" href="{{ route('approvals.index') }}">
+            <a class="vita-nav-link assistant-secondary-link small text-center text-decoration-none" href="{{ route('approvals.index') }}">
                 <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Pusat Persetujuan
             </a>
         </div>
     </div>
     <button class="assistant-launcher" type="button" data-bs-toggle="collapse" data-bs-target="#vitaAssistantPanel" aria-expanded="false" aria-controls="vitaAssistantPanel" aria-label="Buka atau tutup VITA Assistant">
-        <i class="bi bi-stars" aria-hidden="true"></i>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>
+        </svg>
     </button>
 </section>
 
@@ -1281,6 +1366,22 @@
                             responseHadAudio = false;
                             scheduleMicResume();
                         } else if (msg.type === 'response.done') {
+                            const voiceTokens = Number(msg.response?.usage?.total_tokens || 0);
+                            if (voiceTokens > 0) {
+                                fetch(@json(route('assistant.usage')), {
+                                    method: 'POST',
+                                    headers: {
+                                        'Accept': 'application/json',
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': token,
+                                    },
+                                    body: JSON.stringify({ total_tokens: voiceTokens }),
+                                }).then((res) => res.ok ? res.json() : null).then((payload) => {
+                                    if (payload?.usage) {
+                                        window.updateVitaQuotaCard?.(payload.usage);
+                                    }
+                                }).catch(() => {});
+                            }
                             if (!responseHadAudio && !isSpeaking && pendingToolCount === 0) {
                                 scheduleMicResume();
                             }

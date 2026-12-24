@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -24,6 +26,10 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'role',
+        'avatar_path',
+        'plan',
+        'plan_expires_at',
         'phone_number',
         'phone_verified_at',
         'password',
@@ -39,8 +45,83 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'phone_verified_at' => 'datetime',
+            'plan_expires_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return ($this->role ?? 'user') === 'admin';
+    }
+
+    public function effectivePlan(): string
+    {
+        $plan = mb_strtolower((string) ($this->plan ?? 'free'));
+        if (! in_array($plan, ['pro', 'ultra'], true)) {
+            return 'free';
+        }
+
+        if ($this->plan_expires_at !== null && ! $this->plan_expires_at->isFuture()) {
+            return 'free';
+        }
+
+        return $plan;
+    }
+
+    public function isPro(): bool
+    {
+        return $this->effectivePlan() === 'pro';
+    }
+
+    public function isUltra(): bool
+    {
+        return $this->effectivePlan() === 'ultra';
+    }
+
+    public function isPaidPlan(): bool
+    {
+        return in_array($this->effectivePlan(), ['pro', 'ultra'], true);
+    }
+
+    public function canUseVisionUpload(): bool
+    {
+        return $this->isAdmin() || $this->isPaidPlan();
+    }
+
+    public function canUseWhatsappBot(): bool
+    {
+        return $this->isAdmin() || $this->isPaidPlan();
+    }
+
+    public function getMaxTeams(): ?int
+    {
+        if ($this->isAdmin() || $this->isUltra()) {
+            return null;
+        }
+
+        return $this->isPro() ? 5 : 1;
+    }
+
+    public function aiTokenUsages(): HasMany
+    {
+        return $this->hasMany(AiTokenUsage::class);
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->avatar_path);
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        $initials = mb_strtoupper(mb_substr(Str::initials((string) $this->name, true), 0, 2));
+
+        return $initials !== '' ? $initials : 'V';
     }
 
     public function healthProfile(): HasOne

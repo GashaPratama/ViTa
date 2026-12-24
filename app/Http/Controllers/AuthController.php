@@ -21,7 +21,7 @@ class AuthController extends Controller
     public function landing(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route($this->homeRouteName(Auth::user()));
         }
 
         return view('landing');
@@ -30,7 +30,7 @@ class AuthController extends Controller
     public function showLoginForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route($this->homeRouteName(Auth::user()));
         }
 
         return view('auth.login');
@@ -39,7 +39,7 @@ class AuthController extends Controller
     public function showRegistrationForm(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route($this->homeRouteName(Auth::user()));
         }
 
         return view('auth.register');
@@ -86,6 +86,10 @@ class AuthController extends Controller
 
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
 
         return redirect()->intended(route('dashboard'));
     }
@@ -195,7 +199,7 @@ class AuthController extends Controller
             $request->session()->regenerate();
         });
 
-        return redirect()->route('dashboard')
+        return redirect()->route($this->homeRouteName($user))
             ->with('status', 'Email berhasil diverifikasi. Selamat datang di VITA.');
     }
 
@@ -209,7 +213,7 @@ class AuthController extends Controller
         }
 
         if ($user->email_verified_at !== null) {
-            return redirect()->route('dashboard');
+            return redirect()->route($this->homeRouteName($user));
         }
 
         $verification = DB::table('email_verification_codes')
@@ -274,6 +278,11 @@ class AuthController extends Controller
         }
 
         return true;
+    }
+
+    private function homeRouteName(?User $user): string
+    {
+        return $user?->isAdmin() ? 'admin.dashboard' : 'dashboard';
     }
 
     private function normalizeEmailInput(Request $request): void

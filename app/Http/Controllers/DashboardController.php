@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\ApprovalRecommendationGrouper;
 use App\Services\FatigueScoreService;
 use App\Services\WorkBalanceMetrics;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,8 +18,11 @@ class DashboardController extends Controller
         WorkBalanceMetrics $metrics,
         ApprovalRecommendationGrouper $approvalGrouper,
         FatigueScoreService $fatigueScoreService,
-    ): View {
+    ): View|RedirectResponse {
         $user = $request->user();
+        if ($user->isAdmin()) {
+            return redirect()->route('admin.dashboard');
+        }
         $currentTime = now(config('app.timezone'));
         $today = $currentTime->format('l');
         $profile = $user->healthProfile()->first();

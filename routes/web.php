@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\ActiveScheduleController;
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GymApprovalController;
 use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\PlanController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VibotController;
@@ -43,15 +45,18 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 
 Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules::class])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
     Route::get('/schedules/work', [ScheduleController::class, 'work'])->name('schedules.work');
     Route::get('/schedules/sport', [ScheduleController::class, 'sport'])->name('schedules.sport');
     Route::get('/schedules/leisure', [ScheduleController::class, 'leisure'])->name('schedules.leisure');
     Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
+    Route::get('/teams/{team}', [TeamController::class, 'show'])->name('teams.show');
     Route::post('/teams', [TeamController::class, 'store'])->name('teams.store');
     Route::post('/teams/join', [TeamController::class, 'join'])->name('teams.join');
     Route::post('/teams/{team}/regenerate-code', [TeamController::class, 'regenerateCode'])->name('teams.regenerate-code');
     Route::patch('/teams/{team}/members/{member}/promote', [TeamController::class, 'promote'])->name('teams.members.promote');
     Route::delete('/teams/{team}/members/{member}', [TeamController::class, 'removeMember'])->name('teams.members.remove');
+    Route::post('/schedules/manual', [ActiveScheduleController::class, 'storeManual'])->name('schedules.manual.store');
     Route::patch('/schedules/{schedule}/complete', [ActiveScheduleController::class, 'complete'])->name('schedules.complete');
     Route::patch('/schedules/{schedule}/reschedule', [ActiveScheduleController::class, 'reschedule'])->name('schedules.reschedule');
     Route::delete('/schedules/{schedule}', [ActiveScheduleController::class, 'cancel'])->name('schedules.cancel');
@@ -73,6 +78,8 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::delete('/work-tasks/{workTask}', [WorkTaskController::class, 'destroy'])->name('work-tasks.destroy');
     Route::get('/health-profile', [HealthProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/health-profile', [HealthProfileController::class, 'update'])->name('profile.update');
+    Route::post('/health-profile/avatar', [HealthProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
+    Route::delete('/health-profile/avatar', [HealthProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
     Route::post('/profile/phone/send-otp', [HealthProfileController::class, 'sendPhoneOtp'])
         ->middleware('throttle:5,1')
         ->name('profile.phone.send-otp');
@@ -109,9 +116,23 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::post('/vita/realtime/tool', [AgentController::class, 'executeRealtimeTool'])
         ->middleware('throttle:30,1')
         ->name('vita.realtime.tool');
+    Route::post('/assistant/usage', [AgentController::class, 'recordUsage'])
+        ->middleware('throttle:60,1')
+        ->name('assistant.usage');
     Route::post('/vita/analyze-file', [AgentController::class, 'analyzeFile'])
         ->middleware('throttle:15,1')
         ->name('vita.analyze-file');
+});
+
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
+    Route::get('/tokens', [AdminController::class, 'tokens'])->name('tokens');
+    Route::get('/users', [AdminController::class, 'users'])->name('users');
+    Route::get('/settings', [AdminController::class, 'settings'])->name('settings');
+    Route::post('/settings', [AdminController::class, 'updateSettings'])->name('settings.update');
+    Route::post('/users/{user}/plan', [AdminController::class, 'updatePlan'])->name('users.update-plan');
+    Route::post('/users/{user}/reset-quota', [AdminController::class, 'resetQuota'])->name('users.reset-quota');
+    Route::post('/users/{user}/role', [AdminController::class, 'updateRole'])->name('users.update-role');
 });
 
 Route::post('/api/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])

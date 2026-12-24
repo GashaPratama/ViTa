@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\VibotConversation;
+use App\Services\AiQuotaService;
 use App\Services\VitaAgentException;
 use App\Services\VitaAgentService;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,7 @@ class VibotController extends Controller
         ]);
     }
 
-    public function send(Request $request, VitaAgentService $agent): JsonResponse
+    public function send(Request $request, VitaAgentService $agent, AiQuotaService $quota): JsonResponse
     {
         $validated = $request->validate([
             'message' => ['nullable', 'string', 'max:8000', 'required_without:attachments'],
@@ -49,6 +50,26 @@ class VibotController extends Controller
             'attachments.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,webp,pdf,txt,csv,ics'],
         ]);
         $user = $request->user();
+        if ($request->hasFile('attachments') && ! $user->canUseVisionUpload()) {
+            return response()->json([
+                'success' => false,
+                'feature_locked' => true,
+                'upgrade_url' => route('plans.index'),
+                'message' => 'Fitur analisis foto jadwal tersedia di paket Pro & Ultra. Upgrade sekarang untuk mengaktifkannya.',
+            ], 403);
+        }
+        if (! $quota->canUseVibot($user)) {
+            $paused = $quota->isAiPaused();
+
+            return response()->json([
+                'success' => false,
+                'quota_exceeded' => ! $paused,
+                'ai_paused' => $paused,
+                'message' => $paused
+                    ? $quota->pausedMessage()
+                    : 'Kuota kredit AI bulan ini sudah habis. Kamu tetap bisa menambah jadwal manual di Aktivitas Harian atau Olahraga, atau upgrade paket untuk kapasitas hingga 10× lipat.',
+            ], $paused ? 503 : 429);
+        }
         $message = trim((string) ($validated['message'] ?? ''));
         $attachments = [];
         foreach ($request->file('attachments', []) as $file) {
@@ -107,6 +128,14 @@ class VibotController extends Controller
                 'user_message_id' => $userMessage->id,
             ], 502);
         }
+
+        $tokensUsed = array_key_exists('tokens_used', $result)
+            ? (int) $result['tokens_used']
+            : $quota->estimateTokens($message, (string) $result['response']);
+        $apiTokensUsed = array_key_exists('api_tokens_used', $result)
+            ? (int) $result['api_tokens_used']
+            : $tokensUsed;
+        $quota->recordVibotTokens($user, $tokensUsed, $apiTokensUsed);
 
         $assistantMessage = $conversation->messages()->create([
             'role' => 'assistant',

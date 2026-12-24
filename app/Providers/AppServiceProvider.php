@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Setting;
+use App\Services\AiQuotaService;
 use App\Services\ApprovalRecommendationGrouper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
@@ -21,11 +23,14 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(ApprovalRecommendationGrouper $approvalGrouper): void
+    public function boot(ApprovalRecommendationGrouper $approvalGrouper, AiQuotaService $aiQuotaService): void
     {
-        View::composer('layouts.app', function (ViewContract $view) use ($approvalGrouper): void {
+        Setting::hydrateVitaConfig();
+
+        View::composer('layouts.app', function (ViewContract $view) use ($approvalGrouper, $aiQuotaService): void {
             $user = Auth::user();
             $view->with('pendingCount', $user ? $approvalGrouper->pendingCount($user) : 0);
+            $view->with('aiQuota', $user ? $aiQuotaService->getUsageToday($user) : null);
         });
     }
 }

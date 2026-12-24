@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -160,6 +161,49 @@ class HealthProfileController extends Controller
         return redirect()
             ->route('dashboard')
             ->with('status', 'Profil & kebiasaan diperbarui dan analisis kesehatan berhasil dijalankan.');
+    }
+
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'avatar.required' => 'Pilih file foto terlebih dahulu.',
+            'avatar.image' => 'File harus berupa gambar.',
+            'avatar.mimes' => 'Format foto harus JPG, PNG, atau WEBP.',
+            'avatar.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+
+        $user = $request->user();
+        $oldPath = $user->avatar_path;
+        $newPath = $request->file('avatar')->store('avatars', 'public');
+
+        $user->update(['avatar_path' => $newPath]);
+
+        if ($oldPath && Storage::disk('public')->exists($oldPath)) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        return redirect()
+            ->route('profile.edit')
+            ->with('status', 'Foto profil berhasil diperbarui.');
+    }
+
+    public function destroyAvatar(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $oldPath = $user->avatar_path;
+
+        if ($oldPath) {
+            if (Storage::disk('public')->exists($oldPath)) {
+                Storage::disk('public')->delete($oldPath);
+            }
+            $user->update(['avatar_path' => null]);
+        }
+
+        return redirect()
+            ->route('profile.edit')
+            ->with('status', 'Foto profil dihapus.');
     }
 
     public function sendPhoneOtp(Request $request, WhatsAppService $whatsapp): JsonResponse
