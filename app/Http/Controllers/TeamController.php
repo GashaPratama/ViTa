@@ -67,6 +67,68 @@ class TeamController extends Controller
         $isMember = $team->members()->where('user_id', $user->id)->exists();
         abort_unless($isMember || $user->isAdmin(), 403);
 
+        $analytics = $this->buildTeamAnalytics($team, $fatigueScoreService);
+        $currentMembership = $team->members->firstWhere('user_id', $user->id);
+
+        return view('teams.show', [
+            'team' => $team,
+            'currentMembership' => $currentMembership,
+            'isLeader' => $currentMembership?->role === 'leader',
+            'isFull' => $team->max_members !== null && $team->members->count() >= $team->max_members,
+            'inviteUrl' => url('/teams?undangan='.str_replace('-', '', $team->invite_code)),
+            ...$analytics,
+        ]);
+    }
+
+    public function reportPdf(Request $request, Team $team, FatigueScoreService $fatigueScoreService): View
+    {
+        $user = $request->user();
+        $isMember = $team->members()->where('user_id', $user->id)->exists();
+        abort_unless($isMember || $user->isAdmin(), 403);
+        abort_unless($user->canExportTeamReport(), 403, 'Fitur Export Laporan Tim (PDF) tersedia untuk paket Pro & Ultra.');
+
+        $analytics = $this->buildTeamAnalytics($team, $fatigueScoreService);
+        $printedAt = now('Asia/Jakarta');
+        $periodStart = $printedAt->copy()->subDays(6);
+        $periodLabel = $periodStart->locale('id')->isoFormat('D MMM YYYY').' – '.$printedAt->locale('id')->isoFormat('D MMM YYYY');
+        $printedAtLabel = $printedAt->locale('id')->isoFormat('D MMM YYYY, HH:mm').' WIB';
+        $teamLeadName = $team->members->firstWhere('role', 'leader')?->user?->name ?? 'Belum ditentukan';
+
+        $recommendations = [];
+        if ($analytics['burnoutRiskCount'] > 0) {
+            $recommendations[] = "Terdapat {$analytics['burnoutRiskCount']} anggota dengan skor Digital Fatigue ≥ 70/100 (Kritis). Disarankan menyeimbangkan distribusi beban fokus minggu ini dan menyisipkan jeda pemulihan 15 menit melalui Burnout Shield.";
+        }
+        if ($analytics['overtimeRiskHours'] > 0) {
+            $formattedOvertime = number_format($analytics['overtimeRiskHours'], 1, ',', '.');
+            $recommendations[] = "Terdeteksi estimasi {$formattedOvertime} jam fokus di luar jam layar aktif atau pada hari libur. Pertimbangkan menggeser blok kerja non-mendesak ke jam produktif reguler.";
+        }
+        if ($recommendations === []) {
+            $recommendations[] = 'Ritme beban fokus dan tingkat kelelahan digital tim berada pada rentang yang seimbang. Pertahankan kebiasaan jeda singkat dan jadwal pemulihan olahraga rutin.';
+        }
+        $recommendations[] = 'Gunakan Pusat Persetujuan VITA setiap awal pekan untuk meninjau draf fokus tim agar alokasi energi tetap proporsional.';
+
+        return view('teams.report-pdf', [
+            'team' => $team,
+            'teamLeadName' => $teamLeadName,
+            'periodLabel' => $periodLabel,
+            'printedAtLabel' => $printedAtLabel,
+            'recommendations' => $recommendations,
+            ...$analytics,
+        ]);
+    }
+
+    /**
+     * @return array{
+     *     memberMetrics: array<int, array{fatigue: int, focus_hours: float}>,
+     *     avgFatigue: ?int,
+     *     fatigueStatus: string,
+     *     burnoutRiskCount: int,
+     *     totalFocusHours: float,
+     *     overtimeRiskHours: float
+     * }
+     */
+    private function buildTeamAnalytics(Team $team, FatigueScoreService $fatigueScoreService): array
+    {
         $team->load([
             'members.user.healthProfile',
             'members.user.healthAssessments' => fn ($query) => $query->latest()->limit(1),
@@ -124,26 +186,19 @@ class TeamController extends Controller
 
         $fatigueStatus = match (true) {
             $avgFatigue === null => 'Belum ada data',
-            $avgFatigue >= 70 => 'Tinggi',
+            $avgFatigue >= 70 => 'Kritis',
             $avgFatigue >= 45 => 'Waspada',
             default => 'Aman',
         };
 
-        $currentMembership = $team->members->firstWhere('user_id', $user->id);
-
-        return view('teams.show', [
-            'team' => $team,
-            'currentMembership' => $currentMembership,
-            'isLeader' => $currentMembership?->role === 'leader',
-            'isFull' => $team->max_members !== null && $team->members->count() >= $team->max_members,
-            'inviteUrl' => url('/teams?undangan='.str_replace('-', '', $team->invite_code)),
+        return [
             'memberMetrics' => $memberMetrics,
             'avgFatigue' => $avgFatigue,
             'fatigueStatus' => $fatigueStatus,
             'burnoutRiskCount' => $burnoutRiskCount,
             'totalFocusHours' => round($totalFocusMinutes / 60, 1),
             'overtimeRiskHours' => round($overtimeRiskMinutes / 60, 1),
-        ]);
+        ];
     }
 
     public function store(Request $request): RedirectResponse

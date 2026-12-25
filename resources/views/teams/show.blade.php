@@ -20,16 +20,31 @@
                     {{ $isFull ? 'Kapasitas penuh' : ($team->max_members !== null ? 'Terbuka' : 'Aktif') }}
                 </span>
             </div>
-            @if ($currentMembership && (! $isLeader || $team->members->count() === 1))
-                <form method="post" action="{{ route('teams.members.remove', [$team, $currentMembership]) }}" data-vita-confirm="{{ $team->members->count() === 1 ? 'Keluar akan membubarkan tim ini. Lanjutkan?' : 'Keluar dari tim kerja ini?' }}" data-vita-confirm-title="Keluar dari Tim" data-vita-confirm-ok="Ya, Keluar">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn-tm-leave" type="submit">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-                        <span>Keluar dari Tim</span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (auth()->user()->canExportTeamReport())
+                    <a href="{{ route('teams.report.pdf', $team) }}" target="_blank" rel="noopener noreferrer" class="btn-tm-outline btn-tm-sm" style="height: 36px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="12" x2="12" y1="18" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+                        <span>Export Laporan PDF</span>
+                    </a>
+                @else
+                    <button type="button" class="btn-tm-outline btn-tm-sm" style="height: 36px;" data-bs-toggle="modal" data-bs-target="#teamReportUpgradeModal">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="12" x2="12" y1="18" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
+                        <span>Export Laporan PDF</span>
+                        <span class="tm-mono" style="padding: 1px 5px; border-radius: 5px; background: #111315; color: #FFFFFF; font-size: 9px; font-weight: 700; letter-spacing: 0.04em;">PRO</span>
                     </button>
-                </form>
-            @endif
+                @endif
+
+                @if ($currentMembership && (! $isLeader || $team->members->count() === 1))
+                    <form method="post" action="{{ route('teams.members.remove', [$team, $currentMembership]) }}" data-vita-confirm="{{ $team->members->count() === 1 ? 'Keluar akan membubarkan tim ini. Lanjutkan?' : 'Keluar dari tim kerja ini?' }}" data-vita-confirm-title="Keluar dari Tim" data-vita-confirm-ok="Ya, Keluar">
+                        @csrf
+                        @method('DELETE')
+                        <button class="btn-tm-leave" type="submit">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+                            <span>Keluar dari Tim</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
         </div>
 
         <section class="row g-3 mb-4" aria-label="Informasi dasar tim">
@@ -64,7 +79,7 @@
                     </div>
                     <div class="tm-kpi-value">{{ $avgFatigue === null ? 'Belum ada data' : $avgFatigue.'/100' }}</div>
                     <div class="mt-auto">
-                        <span class="tm-pill {{ $fatigueStatus === 'Tinggi' ? 'tm-pill-red' : ($fatigueStatus === 'Waspada' ? 'tm-pill-amber' : ($fatigueStatus === 'Aman' ? 'tm-pill-emerald' : '')) }}">
+                        <span class="tm-pill {{ in_array($fatigueStatus, ['Tinggi', 'Kritis'], true) ? 'tm-pill-red' : ($fatigueStatus === 'Waspada' ? 'tm-pill-amber' : ($fatigueStatus === 'Aman' ? 'tm-pill-emerald' : '')) }}">
                             {{ $fatigueStatus }}
                         </span>
                     </div>
@@ -201,6 +216,28 @@
                 </section>
             </div>
         </div>
+
+        @if (! auth()->user()->canExportTeamReport())
+            <div class="modal fade tm-modal" id="teamReportUpgradeModal" tabindex="-1" aria-labelledby="teamReportUpgradeModalLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title" id="teamReportUpgradeModalLabel">Export Laporan Tim (Pro &amp; Ultra)</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p class="small mb-0" style="color: var(--tm-secondary); line-height: 1.55;">
+                                Fitur <strong style="color: var(--tm-ink);">Export Laporan Ringkasan Mingguan Tim (PDF)</strong> tersedia di paket <strong style="color: var(--tm-ink);">Pro (5×)</strong> dan <strong style="color: var(--tm-ink);">Ultra (10×)</strong>. Upgrade sekarang untuk mengunduh laporan kelelahan digital dan beban kerja tim.
+                            </p>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn-tm-outline btn-tm-sm" type="button" data-bs-dismiss="modal">Nanti saja</button>
+                            <a class="btn-tm-primary" style="height: 36px; font-size: 0.84rem; text-decoration: none;" href="{{ route('plans.index') }}">Lihat Paket &amp; Kuota AI →</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 
     <script data-vita-page-script="teams-show">

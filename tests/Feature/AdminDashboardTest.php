@@ -491,5 +491,49 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Ultra Ops')
             ->assertSee('1 / ∞');
+
+        // Export Laporan Tim (PDF) gating & rendering
+        $this->assertFalse($freeUser->canExportTeamReport());
+        $this->assertTrue($proUser->canExportTeamReport());
+        $this->assertTrue($ultraUser->canExportTeamReport());
+        $this->assertTrue($adminUser->canExportTeamReport());
+
+        $freeTeam = $freeUser->teams()->first();
+        $this->actingAs($freeUser)
+            ->get(route('teams.show', $freeTeam))
+            ->assertOk()
+            ->assertSee('Export Laporan PDF')
+            ->assertSee('teamReportUpgradeModal');
+
+        $this->actingAs($freeUser)
+            ->get(route('teams.report.pdf', $freeTeam))
+            ->assertForbidden();
+
+        $this->actingAs($proUser)
+            ->get(route('teams.show', $engTeam))
+            ->assertOk()
+            ->assertSee(route('teams.report.pdf', $engTeam));
+
+        $this->actingAs($proUser)
+            ->get(route('teams.report.pdf', $engTeam))
+            ->assertOk()
+            ->assertSee('Laporan Ringkasan Mingguan Tim')
+            ->assertSee('Engineering Team')
+            ->assertSee('Rata-rata Digital Fatigue')
+            ->assertSee('Total Jam Fokus Minggu Ini')
+            ->assertSee('Anggota Berisiko Burnout')
+            ->assertSee('Daftar Anggota &amp; Beban Kerja Mingguan', false)
+            ->assertSee('Catatan &amp; Rekomendasi VITA', false);
+
+        // Non-member Pro user cannot export someone else's team report
+        $this->actingAs($proUser)
+            ->get(route('teams.report.pdf', $freeTeam))
+            ->assertForbidden();
+
+        // /plans includes Export Laporan Tim (PDF)
+        $this->actingAs($freeUser)
+            ->get(route('plans.index'))
+            ->assertOk()
+            ->assertSee('Export Laporan Tim (PDF)');
     }
 }

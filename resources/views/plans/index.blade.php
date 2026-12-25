@@ -438,6 +438,16 @@
                             <td class="text-center pln-mono fw-semibold" style="font-size: 0.78rem; color: #047857;">Maks. 5 tim</td>
                             <td class="text-center pln-mono fw-semibold" style="font-size: 0.78rem; color: #B91C1C;">Unlimited</td>
                         </tr>
+                        <tr>
+                            <td class="fw-medium" style="color: var(--pln-ink);">Export Laporan Tim (PDF)</td>
+                            <td class="text-center" style="color: #A8A29E;">—</td>
+                            <td class="text-center">
+                                <svg class="pln-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Tersedia"><polyline points="20 6 9 17 4 12"/></svg>
+                            </td>
+                            <td class="text-center">
+                                <svg class="pln-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Tersedia"><polyline points="20 6 9 17 4 12"/></svg>
+                            </td>
+                        </tr>
 
                         <tr class="pln-group-row">
                             <td colspan="4">Dukungan</td>

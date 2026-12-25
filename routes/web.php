@@ -51,6 +51,7 @@ Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules:
     Route::get('/schedules/leisure', [ScheduleController::class, 'leisure'])->name('schedules.leisure');
     Route::get('/teams', [TeamController::class, 'index'])->name('teams.index');
     Route::get('/teams/{team}', [TeamController::class, 'show'])->name('teams.show');
+    Route::get('/teams/{team}/report/pdf', [TeamController::class, 'reportPdf'])->name('teams.report.pdf');
     Route::post('/teams', [TeamController::class, 'store'])->name('teams.store');
     Route::post('/teams/join', [TeamController::class, 'join'])->name('teams.join');
     Route::post('/teams/{team}/regenerate-code', [TeamController::class, 'regenerateCode'])->name('teams.regenerate-code');

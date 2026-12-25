@@ -39,7 +39,7 @@ VITA bertindak sebagai agen AI otonom yang terhubung langsung ke *agentic tools*
 
 ### 1.3 Manajemen Tim Kerja (*Multi-Team*)
 - **Daftar Tim (`/teams`):** Menampilkan grid kartu seluruh tim yang diikuti/dimiliki pengguna lengkap dengan peran (`Team Lead` / `Anggota`), divisi, jumlah anggota, rata-rata *Digital Fatigue*, dan badge kuota tim sesuai paket.
-- **Detail Tim (`/teams/{team}`):** Menampilkan ringkasan departemen, kapasitas anggota, **Rata-rata Digital Fatigue**, **Anggota Berisiko Burnout**, **Total Jam Fokus Tim Minggu Ini**, **Daftar Anggota** (dengan avatar/inisial, email, *promote*, dan keluar/keluarkan anggota), serta **Kode & Tautan Undangan** (`/teams?undangan=KODE` yang otomatis membuka modal Gabung Tim).
+- **Detail Tim (`/teams/{team}`):** Menampilkan ringkasan departemen, kapasitas anggota, **Rata-rata Digital Fatigue**, **Anggota Berisiko Burnout**, **Total Jam Fokus Tim Minggu Ini**, **Daftar Anggota** (dengan avatar/inisial, email, *promote*, dan keluar/keluarkan anggota), **Kode & Tautan Undangan** (`/teams?undangan=KODE` yang otomatis membuka modal Gabung Tim), serta **Export Laporan Ringkasan Mingguan Tim (PDF)** (`/teams/{team}/report/pdf`) khusus paket **Pro & Ultra**.
 - **Kapasitas Tim per Paket:** **Free** maks. `1 tim`, **Pro** maks. `5 tim`, **Ultra** `Unlimited`.
 
 ### 1.4 Sistem Paket & Kredit AI (`/plans`)
@@ -56,6 +56,7 @@ VITA menggunakan **1 pool kredit AI gabungan** (*ViBOT Chat* + *VITA Live Voice*
 | **Burnout Shield & Pusat Persetujuan** | ✓ | ✓ | ✓ |
 | **Pengingat & Bot WhatsApp (-30 mnt)** | — | ✓ | ✓ |
 | **Kapasitas Tim Kerja** | Maks. 1 tim | Maks. 5 tim | Unlimited |
+| **Export Laporan Tim (PDF)** | — | ✓ | ✓ |
 | **Bantuan via WhatsApp** | Standar | Prioritas | Prioritas Utama |
 
 > **Catatan WhatsApp & Akun:** Verifikasi nomor WhatsApp dan pengiriman kode OTP di halaman **Profil & Kebiasaan (`/health-profile`)** tetap terbuka untuk **semua paket** (termasuk Free). *Feature gating* `canUseWhatsappBot()` hanya membatasi pengingat jadwal otomatis (`vita:send-wa-reminders`) dan balasan chat interaktif 2-arah pada webhook WhatsApp (`POST /api/webhooks/whatsapp`). Halaman `/health-profile` dan `/plans` juga menggunakan layout fokus tanpa sidebar untuk pengalaman pengaturan akun yang lebih bersih.

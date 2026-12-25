@@ -94,6 +94,11 @@ class User extends Authenticatable
         return $this->isAdmin() || $this->isPaidPlan();
     }
 
+    public function canExportTeamReport(): bool
+    {
+        return $this->isAdmin() || $this->isPaidPlan();
+    }
+
     public function getMaxTeams(): ?int
     {
         if ($this->isAdmin() || $this->isUltra()) {
