@@ -252,6 +252,37 @@
         .pln-compare-table tbody tr:last-child td {
             border-bottom: none;
         }
+
+        .pln-alert-success {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            border-radius: 14px;
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            color: #065F46;
+            font-size: 0.87rem;
+        }
+
+        .pln-support-footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 0.82rem;
+            color: var(--pln-muted);
+        }
+
+        .pln-support-footer a {
+            color: var(--pln-ink);
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .pln-support-footer a:hover {
+            color: var(--pln-red);
+        }
     </style>
 
     <div class="pln-page">
@@ -259,6 +290,22 @@
             <h1 class="pln-title">Paket &amp; Kuota AI</h1>
             <p class="pln-subtitle">Pilih kapasitas kredit AI yang sesuai dengan ritme kerjamu.</p>
         </header>
+
+        @if (request('payment') === 'success')
+            @php
+                $paidInvoice = trim((string) request('invoice', ''));
+            @endphp
+            <div class="pln-alert-success" role="status">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <span>
+                    @if ($paidInvoice !== '')
+                        Pembayaran berhasil (Invoice: <strong class="pln-mono">#{{ $paidInvoice }}</strong>). Paketmu kini aktif dan berlaku selama 30 hari.
+                    @else
+                        Pembayaran berhasil. Paketmu kini aktif dan berlaku selama 30 hari.
+                    @endif
+                </span>
+            </div>
+        @endif
 
         @php
             $percent = (int) ($usage['total_percent'] ?? 0);
@@ -333,15 +380,15 @@
                         <div class="pt-2">
                             @if ($isCurrent)
                                 <button type="button" class="pln-cta pln-cta-active" disabled>Paket Aktif</button>
-                            @elseif ($isUpgrade)
-                                @if ($tier['wa_url'])
-                                    <a href="{{ $tier['wa_url'] }}" target="_blank" rel="noopener noreferrer" class="pln-cta pln-cta-upgrade">
-                                        <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                            @elseif ($isUpgrade && in_array($tier['key'], ['pro', 'ultra'], true))
+                                <form action="{{ route('plans.checkout') }}" method="POST" class="m-0">
+                                    @csrf
+                                    <input type="hidden" name="plan" value="{{ $tier['key'] }}">
+                                    <button type="submit" class="pln-cta pln-cta-upgrade">
                                         <span>{{ $tier['cta_label'] }}</span>
-                                    </a>
-                                @else
-                                    <span class="pln-cta pln-cta-active">Hubungi Admin untuk Upgrade</span>
-                                @endif
+                                        <span aria-hidden="true">→</span>
+                                    </button>
+                                </form>
                             @elseif ($isDowngrade)
                                 @if ($supportWaUrl)
                                     <a href="{{ $supportWaUrl }}" target="_blank" rel="noopener noreferrer" class="pln-cta pln-cta-outline">
@@ -462,6 +509,12 @@
                 </table>
             </div>
         </section>
+
+        @if ($supportWaUrl)
+            <p class="pln-support-footer">
+                Kendala pembayaran? <a href="{{ $supportWaUrl }}" target="_blank" rel="noopener noreferrer">Hubungi Admin via WhatsApp</a>
+            </p>
+        @endif
     </div>
 
     <script>

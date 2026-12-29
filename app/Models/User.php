@@ -113,6 +113,11 @@ class User extends Authenticatable
         return $this->hasMany(AiTokenUsage::class);
     }
 
+    public function paymentTransactions(): HasMany
+    {
+        return $this->hasMany(PaymentTransaction::class);
+    }
+
     public function getAvatarUrlAttribute(): ?string
     {
         if (! $this->avatar_path) {

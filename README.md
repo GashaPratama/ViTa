@@ -68,6 +68,11 @@ Akun dengan `role = 'admin'` diarahkan langsung ke Admin Panel khusus (dengan na
 - **Manajemen Pengguna & Plan (`/admin/users`):** Pencarian nama/email, filter (`Semua`, `Free`, `Pro`, `Ultra`, `Admin`), ubah role (dengan proteksi *self-demote*), ubah plan beserta masa aktif (30 hari / permanen / tanggal kustom), dan tombol **Reset Kuota** untuk siklus berjalan.
 - **Pengaturan Sistem (`/admin/settings`):** Mengatur batas dasar kuota Free (dengan preview otomatis `Pro 5×` & `Ultra 10×`), nomor WhatsApp Admin, asumsi kurs & tarif API per 1 juta token, serta sakelar darurat **Jeda AI Sementara (Maintenance AI)**.
 
+### 1.6 Progressive Web App (Installable Web App)
+VITA mendukung instalasi langsung ke layar utama perangkat (**PWA**) melalui `public/manifest.webmanifest` dan Service Worker (`public/sw.js`):
+- **Android / Chrome / Edge:** Menampilkan banner **"Pasang Aplikasi VITA"** secara otomatis saat memenuhi syarat PWA (mode `standalone`), dengan strategi *Network-First* untuk navigasi HTML agar sesi login & data dashboard selalu aktual, serta *Cache-First* untuk aset statis lokal (`/build/*`, `/icons/*`).
+- **iOS Safari:** Dilengkapi `apple-touch-icon.png` (`180×180`), meta tag `apple-mobile-web-app-*`, dan panduan pemasangan ringkas 1 baris (*Share → Tambah ke Layar Utama*) yang otomatis tersembunyi saat sudah dijalankan dalam mode `standalone`.
+
 ---
 
 ## 2. Tech Stack

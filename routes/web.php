@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GymApprovalController;
 use App\Http\Controllers\HealthProfileController;
+use App\Http\Controllers\PlanCheckoutController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\TeamController;
@@ -46,6 +47,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware(['auth', EnsureEmailIsVerified::class, ArchiveMissedSchedules::class])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
+    Route::post('/plans/checkout', [PlanCheckoutController::class, 'store'])->name('plans.checkout');
+    Route::get('/plans/checkout/{invoice}', [PlanCheckoutController::class, 'show'])->name('plans.checkout.show');
+    Route::post('/plans/checkout/{invoice}/pay', [PlanCheckoutController::class, 'pay'])->name('plans.checkout.pay');
     Route::get('/schedules/work', [ScheduleController::class, 'work'])->name('schedules.work');
     Route::get('/schedules/sport', [ScheduleController::class, 'sport'])->name('schedules.sport');
     Route::get('/schedules/leisure', [ScheduleController::class, 'leisure'])->name('schedules.leisure');

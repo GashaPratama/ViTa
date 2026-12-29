@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
+    @include('partials.pwa-head')
     <title>Daftar Akun — VITA</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -642,5 +643,6 @@
             </div>
         </aside>
     </main>
+    @include('partials.pwa-sw')
 </body>
 </html>
