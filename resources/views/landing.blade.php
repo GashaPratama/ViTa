@@ -1598,7 +1598,7 @@
 
     <footer class="site-footer">
         <div class="container footer-inner">
-            <span><span class="footer-brand">VITA</span> — Virtual Intelligent Task &amp; Health Agent</span>
+            <span><span class="footer-brand">VITA</span> — Virtual Intelligent Assistant</span>
             <span>Panduan produktivitas &amp; kebugaran umum · Bukan diagnosis medis</span>
         </div>
     </footer>

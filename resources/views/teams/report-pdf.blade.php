@@ -394,7 +394,7 @@
         </section>
 
         <footer class="report-footer">
-            <span>VITA · Virtual Interactive Time Assistant</span>
+            <span>VITA · Virtual Intelligent Assistant</span>
             <span>Indikator kebiasaan kerja digital, bukan diagnosis medis.</span>
         </footer>
     </article>

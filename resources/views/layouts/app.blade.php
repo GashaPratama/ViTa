@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     @include('partials.pwa-head')
-    <title>@yield('title', 'VITA') · Virtual Intelligent Task &amp; Health Agent</title>
+    <title>@yield('title', 'VITA') · Virtual Intelligent Assistant</title>
     @auth
         <script>
             try {
@@ -1085,6 +1085,10 @@
                 const nextMobileBadge = page.getElementById('mobile-pending-badge');
                 if (!currentMain || !nextMain || !currentNav || !nextNav || !currentAccount || !nextAccount
                     || !mobileBadge || !nextMobileBadge || !page.getElementById('sidebar-pending-badge')) {
+                    if (nextMain || page.querySelector('.account-focus-shell')) {
+                        window.location.assign(finalUrl.href);
+                        return false;
+                    }
                     throw new Error('Konten halaman tidak tersedia. Periksa sesi Anda dan coba lagi.');
                 }
                 if (controller.signal.aborted) return false;
@@ -1150,6 +1154,13 @@
                 || (link.target && link.target !== '_self')) return;
             const target = new URL(link.href, window.location.href);
             if (target.origin !== window.location.origin) return;
+            const focusedPaths = [
+                new URL(@json(route('profile.edit'))).pathname,
+                new URL(@json(route('plans.index'))).pathname,
+            ];
+            if (focusedPaths.some((path) => target.pathname === path || target.pathname.startsWith(path + '/'))) {
+                return;
+            }
             event.preventDefault();
             navigateToVitaPage(target.href);
         });

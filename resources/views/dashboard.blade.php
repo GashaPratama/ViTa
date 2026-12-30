@@ -634,7 +634,7 @@
                         @if ($hasProfile)
                             <span class="dash-status-pill is-safe">Selesai</span>
                         @else
-                            <a class="vita-nav-link btn-db-sm" href="{{ route('profile.edit') }}">Isi profil</a>
+                            <a class="btn-db-sm" href="{{ route('profile.edit') }}">Isi profil</a>
                         @endif
                     </div>
                     <div class="dash-setup-item p-3 d-flex flex-wrap align-items-center gap-3">
@@ -649,7 +649,7 @@
                             <form method="post" action="{{ route('agent.personalize') }}" id="vita-personalize-form">@csrf<button class="btn-db-primary" style="height: 34px; font-size: 0.78rem; padding-inline: 14px;" type="submit">Jalankan Personalisasi AI VITA{{ $needsPersonalization && $hasAssessment ? ' Ulang' : '' }}</button></form>
                             <div id="vita-personalize-status" class="w-100 small" role="status" aria-live="polite"></div>
                         @else
-                            <a class="vita-nav-link btn-db-sm" href="{{ route('profile.edit') }}">Lengkapi profil dahulu</a>
+                            <a class="btn-db-sm" href="{{ route('profile.edit') }}">Lengkapi profil dahulu</a>
                         @endif
                     </div>
                 </div>
@@ -871,7 +871,7 @@
                     @if ($mealPlans->isEmpty() && $hasProfile)
                         <p class="dash-subtle mt-2 mb-0" role="status" data-daily-meal-auto data-url="{{ route('agent.daily-meal-plan') }}" data-date="{{ today()->toDateString() }}">VITA sedang menyiapkan menu hari ini secara otomatis...</p>
                     @elseif ($mealPlans->isEmpty())
-                        <p class="dash-subtle mt-2 mb-0">Lengkapi <a class="vita-nav-link" href="{{ route('profile.edit') }}">profil kesehatan</a> agar VITA dapat menyusun menu harian.</p>
+                        <p class="dash-subtle mt-2 mb-0">Lengkapi <a href="{{ route('profile.edit') }}">profil kesehatan</a> agar VITA dapat menyusun menu harian.</p>
                     @elseif ($mealPlans->count() < 3)
                         <p class="dash-subtle mt-2 mb-0">Menu yang tersimpan belum lengkap. Minta VITA menyusunnya kembali jika diperlukan.</p>
                     @endif

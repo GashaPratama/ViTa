@@ -1,4 +1,4 @@
-# VITA — Virtual Interactive Time Assistant
+# VITA — Virtual Intelligent Assistant
 
 > **AI Co-Pilot Produktivitas & Kesehatan Digital berbasis *Agentic AI*, *Human-in-the-Loop*, dan *Burnout Shield* untuk membantu talenta ekonomi digital menata aktivitas harian, fokus, kolaborasi tim, dan pemulihan secara seimbang.**
 
