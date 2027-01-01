@@ -11,7 +11,7 @@ class WorkBalanceMetrics
     {
         return [
             'activeWorkHours' => (float) $user->workTasks()
-                ->whereIn('status', ['pending', 'scheduled'])
+                ->where('status', 'scheduled')
                 ->sum('estimated_hours'),
             'weeklyFocusMinutes' => (int) $user->activeSchedules()
                 ->where('category', 'deep_work')->unfinished()->sum('duration_minutes'),

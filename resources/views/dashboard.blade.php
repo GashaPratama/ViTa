@@ -883,7 +883,7 @@
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-3 pb-3 border-bottom" style="border-color: var(--db-divider) !important;">
                         <div>
                             <h2 class="dash-section-title">Radar Tugas Prioritas</h2>
-                            <p class="dash-subtle mb-0"><span class="db-mono">{{ number_format($activeWorkHours, 1, ',', '.') }} jam</span> tugas aktif · diurutkan berdasarkan tenggat.</p>
+                            <p class="dash-subtle mb-0"><span class="db-mono">{{ number_format($activeWorkHours, 1, ',', '.') }} jam</span> tugas aktif terjadwal · diurutkan berdasarkan tenggat.</p>
                         </div>
                         <a class="vita-nav-link btn-db-sm" href="{{ route('schedules.work') }}">
                             <span>Lihat semua</span>
