@@ -28,7 +28,7 @@ class AgentPromptBuilder
         $nowWib = Carbon::now('Asia/Jakarta');
         $currentTime = $nowWib->format('H:i');
         $profile = $user->healthProfile;
-        $sleepTime = $this->scheduleValidation->normalizeTimeString($profile?->sleep_start) ?? '22:00';
+        $sleepTime = $this->scheduleValidation->normalizeTimeString($profile?->sleep_time) ?? '22:00';
         $wakeTime = $this->scheduleValidation->normalizeTimeString($profile?->wake_time) ?? '05:00';
         $firstName = trim(explode(' ', trim((string) $user->name))[0] ?? '') ?: 'teman';
 

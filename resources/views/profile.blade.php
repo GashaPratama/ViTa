@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Profil & Kebiasaan')
+@section('meta_description', 'Personalisasi data biometrik, jam tidur, jam layar, anggaran makan, dan nomor WhatsApp di VITA untuk rekomendasi harian yang lebih akurat.')
 
 @section('content')
     <style>

@@ -314,7 +314,7 @@
             </div>
             @php
                 $assistantProfile = auth()->user()?->healthProfile;
-                $assistantSleepStart = substr((string) ($assistantProfile?->sleep_start ?: '22:00'), 0, 5);
+                $assistantSleepStart = substr((string) ($assistantProfile?->sleep_time ?: '22:00'), 0, 5);
                 $assistantWakeTime = substr((string) ($assistantProfile?->wake_time ?: '05:00'), 0, 5);
             @endphp
             <div id="vita-agent-response" class="visually-hidden" role="status" aria-live="polite">

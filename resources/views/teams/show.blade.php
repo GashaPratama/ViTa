@@ -119,6 +119,7 @@
                     </div>
                     <div class="d-grid gap-2">
                         @foreach ($team->members as $member)
+                            @continue($member->user === null)
                             @php
                                 $metrics = $memberMetrics[$member->id] ?? ['fatigue' => null, 'focus_hours' => 0];
                                 $memberFatigue = $metrics['fatigue'];

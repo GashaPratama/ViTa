@@ -351,6 +351,7 @@
                 </thead>
                 <tbody>
                     @foreach ($team->members as $member)
+                        @continue($member->user === null)
                         @php
                             $metrics = $memberMetrics[$member->id] ?? ['fatigue' => null, 'focus_hours' => 0];
                             $score = $metrics['fatigue'];

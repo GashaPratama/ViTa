@@ -28,7 +28,7 @@ class ApprovalRecommendationGrouper
         return $recommendations
             ->groupBy(fn (GymRecommendation $item): string => json_encode([
                 $item->workout_type,
-                substr($item->start_time, 0, 5),
+                $item->start_time !== null ? substr($item->start_time, 0, 5) : null,
                 $item->duration_minutes,
                 $item->activity_category,
             ], JSON_THROW_ON_ERROR))
@@ -68,7 +68,7 @@ class ApprovalRecommendationGrouper
             ->sortBy(fn (array $group): string => sprintf(
                 '%02d|%s|%010d',
                 $dayOrder[$group['recommendation']->day_of_week] ?? 99,
-                $group['recommendation']->start_time,
+                $group['recommendation']->start_time ?? '99:99',
                 $group['recommendation']->id,
             ))
             ->values();

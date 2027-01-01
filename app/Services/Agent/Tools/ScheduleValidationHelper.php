@@ -93,13 +93,15 @@ class ScheduleValidationHelper
         if (isset($updates['duration_minutes']) && in_array($recommendation->activity_category, ['gym', 'deep_work', 'leisure'], true) && $duration < 15) {
             throw ValidationException::withMessages(['duration_minutes' => 'Durasi olahraga atau kerja minimal 15 menit.']);
         }
-        if ($day !== $recommendation->day_of_week || substr($time, 0, 5) !== substr($recommendation->start_time, 0, 5)
-            || (int) $duration !== $recommendation->duration_minutes) {
+        $normalizedNewTime = $time !== null ? substr($time, 0, 5) : null;
+        $normalizedOldTime = $recommendation->start_time !== null ? substr($recommendation->start_time, 0, 5) : null;
+        if ($time !== null && ($day !== $recommendation->day_of_week || $normalizedNewTime !== $normalizedOldTime
+            || (int) $duration !== $recommendation->duration_minutes)) {
             $this->assertAvailableScheduleSlot(
                 $user,
                 $day,
                 $time,
-                (int) $duration,
+                (int) ($duration ?? 60),
                 includePending: true,
                 excludeActiveScheduleId: $recommendation->replaces_active_schedule_id,
                 excludeRecommendationId: $recommendation->id,

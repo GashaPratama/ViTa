@@ -17,11 +17,16 @@ class WhatsAppWebhookController extends Controller
         VitaAgentService $agent,
     ): JsonResponse {
         $secret = (string) config('services.fonnte.webhook_secret', '');
-        if ($secret !== '') {
-            $token = (string) $request->query('token', '');
-            if ($token === '' || ! hash_equals($secret, $token)) {
-                return response()->json(['message' => 'Forbidden'], 403);
-            }
+        if ($secret === '') {
+            return response()->json(['message' => 'Webhook secret not configured'], 503);
+        }
+
+        $token = (string) ($request->header('X-Webhook-Secret')
+            ?: $request->header('X-Fonnte-Secret')
+            ?: $request->query('token', '')
+            ?: $request->input('token', ''));
+        if ($token === '' || ! hash_equals($secret, $token)) {
+            return response()->json(['message' => 'Forbidden'], 403);
         }
 
         $isGroup = filter_var($request->input('isGroup', false), FILTER_VALIDATE_BOOLEAN);

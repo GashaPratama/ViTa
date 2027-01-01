@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'ViBOT')
+@section('meta_description', 'Ngobrol dengan ViBOT, asisten AI VITA untuk menyusun jadwal kerja, olahraga, analisis foto jadwal, dan menjaga keseimbangan energi harian.')
 
 @section('content')
     <style>

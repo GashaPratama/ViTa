@@ -26,8 +26,8 @@ class ApprovalToolHandler
     ): GymRecommendation {
         $validatedOverrides = Validator::make($overrides ?? [], [
             'day_of_week' => ['sometimes', 'required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
-            'start_time' => ['sometimes', 'required', 'date_format:H:i'],
-            'duration_minutes' => ['sometimes', 'required', 'integer', in_array($rec->activity_category, ['eye_break', 'meal_reminder'], true) ? 'between:1,180' : 'between:15,180'],
+            'start_time' => ['sometimes', 'nullable', 'date_format:H:i'],
+            'duration_minutes' => ['sometimes', 'nullable', 'integer', in_array($rec->activity_category, ['eye_break', 'meal_reminder'], true) ? 'between:1,180' : 'between:15,180'],
             'workout_type' => ['sometimes', 'required', 'string', 'max:120'],
             'focus_area' => ['sometimes', $rec->activity_category === 'gym' ? 'nullable' : 'prohibited', 'string', 'max:255'],
             'location' => ['sometimes', in_array($rec->activity_category, ['gym', 'leisure'], true) ? 'nullable' : 'prohibited', 'string', 'max:255'],

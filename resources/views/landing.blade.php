@@ -6,6 +6,10 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     @include('partials.pwa-head')
     <title>VITA — Pengatur Aktivitas Harian &amp; Perisai Burnout</title>
+    @include('partials.seo-meta', [
+        'seoTitle' => 'VITA — Pengatur Aktivitas Harian & Perisai Burnout',
+        'seoDescription' => 'Atur kuliah, kerja, olahraga, makan, dan istirahat tanpa burnout bersama VITA. Agen AI suara & chat dengan Burnout Shield dan pemantauan fokus tim.',
+    ])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

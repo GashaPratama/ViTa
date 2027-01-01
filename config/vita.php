@@ -3,6 +3,8 @@
 return [
     'admin_whatsapp' => preg_replace('/\D+/', '', (string) env('VITA_ADMIN_WHATSAPP', '')),
 
+    'allow_simulated_checkout' => (bool) env('ALLOW_SIMULATED_CHECKOUT', false),
+
     'plans' => [
         'free' => [
             'label' => 'Free Plan',

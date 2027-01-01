@@ -6,7 +6,16 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     @include('partials.pwa-head')
-    <title>@yield('title', 'VITA') · Virtual Intelligent Assistant</title>
+    @php
+        $resolvedTitle = trim($__env->yieldContent('title', 'VITA'));
+        $fullPageTitle = $resolvedTitle === 'VITA' ? 'VITA · Virtual Intelligent Assistant' : $resolvedTitle . ' · VITA';
+        $resolvedMetaDescription = trim($__env->yieldContent(
+            'meta_description',
+            'VITA adalah platform agen AI untuk optimalisasi fokus, penjadwalan harian, Burnout Shield, dan pemantauan kesehatan kerja tim secara seimbang.'
+        ));
+    @endphp
+    <title>{{ $fullPageTitle }}</title>
+    @include('partials.seo-meta', ['seoTitle' => $fullPageTitle, 'seoDescription' => $resolvedMetaDescription])
     @auth
         <script>
             try {

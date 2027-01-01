@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Paket & Kuota AI')
+@section('meta_description', 'Bandingkan paket Free, Pro, dan Ultra VITA. Pilih kapasitas kredit AI, analisis foto jadwal, pengingat WhatsApp, dan manajemen tim sesuai kebutuhanmu.')
 
 @section('content')
     <style>

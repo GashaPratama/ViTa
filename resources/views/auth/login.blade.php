@@ -6,6 +6,10 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     @include('partials.pwa-head')
     <title>Masuk — VITA</title>
+    @include('partials.seo-meta', [
+        'seoTitle' => 'Masuk — VITA',
+        'seoDescription' => 'Masuk ke akun VITA untuk melanjutkan penjadwalan harian, pemantauan Digital Fatigue, Burnout Shield, dan kolaborasi fokus bersama tim.',
+    ])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

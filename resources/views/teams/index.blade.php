@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Tim Kerja')
+@section('meta_description', 'Kelola tim kerja di VITA, pantau rata-rata Digital Fatigue dan risiko burnout anggota, serta ekspor laporan ringkasan fokus mingguan.')
 
 @section('content')
     @include('teams.partials.styles')

@@ -6,6 +6,10 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     @include('partials.pwa-head')
     <title>Daftar Akun — VITA</title>
+    @include('partials.seo-meta', [
+        'seoTitle' => 'Daftar Akun — VITA',
+        'seoDescription' => 'Buat akun VITA gratis dan mulai tata jadwal kerja, olahraga, pola makan, serta perlindungan burnout dengan asisten AI pribadi dan tim.',
+    ])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">

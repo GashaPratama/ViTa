@@ -193,7 +193,7 @@ class DashboardController extends Controller
         $sportPlanCount = $completedSportCount + $user->activeSchedules()->where('category', 'gym')->unfinished()->count();
         $burnoutShieldCount = $user->gymRecommendations()
             ->where('workout_type', 'Jeda Pemulihan Burnout Shield (15 Menit)')
-            ->where('status', '!=', 'rejected')
+            ->where('status', 'approved')
             ->whereBetween('created_at', [$currentTime->copy()->subDays(7), $currentTime])
             ->count();
         $fatigueData = $fatigueScoreService->calculateForUser($user);
@@ -234,7 +234,7 @@ class DashboardController extends Controller
             'hasAssessment' => $hasAssessment,
             'needsPersonalization' => $needsPersonalization,
             'hasApprovedSchedule' => $hasApprovedSchedule,
-            'setupProgress' => [0, 33, 67, 100][$completedSetupSteps],
+            'setupProgress' => [0, 50, 100][$completedSetupSteps],
             'setupComplete' => $setupComplete,
             'today' => $today,
         ]);

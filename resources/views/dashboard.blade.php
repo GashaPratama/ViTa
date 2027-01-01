@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Dashboard')
+@section('meta_description', 'Pantau skor Digital Fatigue, alokasi aktivitas harian, jadwal fokus, menu makan, dan ringkasan Burnout Shield kamu di Dashboard VITA.')
 
 @section('content')
     @php

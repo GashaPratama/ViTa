@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Pusat Persetujuan')
+@section('meta_description', 'Tinjau, edit, setujui, atau tolak draf rekomendasi jadwal dari agen AI VITA sebelum aktif di kalendermu melalui kendali Human-in-the-Loop.')
 
 @section('content')
     @php

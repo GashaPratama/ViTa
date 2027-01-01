@@ -339,7 +339,7 @@
 
                     <div class="chk-demo-note mb-3">
                         <span class="chk-demo-dot" aria-hidden="true"></span>
-                        <span><strong>Mode Simulasi Demo</strong> — Tidak ada saldo asli yang terpotong. Paket aktif otomatis setelah konfirmasi.</span>
+                        <span><strong>Mode Simulasi Checkout Internal (Demo)</strong> — Tidak ada saldo asli yang terpotong. Paket aktif otomatis setelah konfirmasi.</span>
                     </div>
 
                     <div class="chk-method-list" role="radiogroup" aria-label="Pilih metode pembayaran">
@@ -504,10 +504,17 @@
                     </div>
 
                     <div class="mt-4">
-                        <button type="submit" id="vita-pay-submit" class="chk-pay-btn">
-                            <span class="chk-spinner" aria-hidden="true"></span>
-                            <span id="vita-pay-submit-label">Konfirmasi &amp; Bayar Sekarang</span>
-                        </button>
+                        @if (config('vita.allow_simulated_checkout'))
+                            <button type="submit" id="vita-pay-submit" class="chk-pay-btn">
+                                <span class="chk-spinner" aria-hidden="true"></span>
+                                <span id="vita-pay-submit-label">Konfirmasi &amp; Bayar Sekarang</span>
+                            </button>
+                        @else
+                            <div class="chk-demo-note" role="status">
+                                <span class="chk-demo-dot" aria-hidden="true"></span>
+                                <span>Simulasi pembayaran checkout sedang dinonaktifkan pada lingkungan ini. Hubungi admin untuk aktivasi paket.</span>
+                            </div>
+                        @endif
                     </div>
                 </form>
             </div>

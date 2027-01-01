@@ -45,7 +45,7 @@ class WhatsAppService
         }
 
         $trimmedMessage = rtrim($message);
-        $watermark = '_- Dijawab otomatis oleh VITA';
+        $watermark = '_- Dijawab otomatis oleh VITA_';
         if ($withWatermark && ! str_ends_with($trimmedMessage, $watermark)) {
             $finalMessage = $trimmedMessage."\n\n".$watermark;
         } else {

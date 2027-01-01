@@ -247,7 +247,7 @@ class ActivityToolHandler
 
         $recurringWeekly = (bool) ($validated['recurring_weekly'] ?? false);
         $newDate = $validated['new_date'] ?? null;
-        $startTime = $validated['new_start_time'] ?? substr($schedule->start_time, 0, 5);
+        $startTime = $validated['new_start_time'] ?? ($schedule->start_time !== null ? substr($schedule->start_time, 0, 5) : null);
         $dayOfWeek = $validated['new_day'] ?? ($newDate === null ? $schedule->day_of_week : null);
 
         $rescheduled = $this->activeScheduleManager->reschedule(
@@ -261,9 +261,10 @@ class ActivityToolHandler
 
         Cache::forget("vita:agent-context:{$user->id}");
 
+        $rescheduledStart = $rescheduled->start_time !== null ? substr($rescheduled->start_time, 0, 5) : null;
         $dayLabel = $rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd');
         $message = $recurringWeekly
-            ? "Jadwal '{$rescheduled->title}' berhasil diubah menjadi rutin setiap minggu ({$dayLabel} pukul ".substr($rescheduled->start_time, 0, 5).').'
+            ? "Jadwal '{$rescheduled->title}' berhasil diubah menjadi rutin setiap minggu ({$dayLabel}".($rescheduledStart !== null ? " pukul {$rescheduledStart}" : '').').'
             : $rescheduled->title.' dipindahkan ke '.$rescheduled->plannedOccurrence()->locale('id')->isoFormat('dddd, D MMMM HH:mm').'.';
 
         return [
@@ -272,7 +273,7 @@ class ActivityToolHandler
             'title' => $rescheduled->title,
             'day_of_week' => $rescheduled->day_of_week,
             'schedule_date' => $rescheduled->scheduled_at?->toDateString(),
-            'start_time' => substr($rescheduled->start_time, 0, 5),
+            'start_time' => $rescheduledStart,
             'recurring_weekly' => $rescheduled->scheduled_at === null,
             'schedule_updated' => true,
             'message' => $message,
@@ -503,17 +504,21 @@ class ActivityToolHandler
         ) {
             $validated['days'] = [now(config('app.timezone'))->addDay()->format('l')];
         }
-        $confirmedOverride = preg_match(
-            '/\b(gpp|gapapa|gak\s*masalah|ga\s+masalah|nggak\s+masalah|tidak\s+masalah|ga\s*papa|nggak\s*papa|tidak\s+apa(?:-|\s+)apa|tetap\s+buat|tetep\s+buat|buat\s+(?:saja|aja)|lembur\s+hari\s+ini|lanjut(?:in|kan)?|setuju|iya|ya|oke|tidak\s+bisa\s+digeser|tidak\s+dapat\s+digeser|jadwal\s+wajib|wajib|(?:kuliah|meeting)\s+(?:bersifat\s+)?tetap)\b/iu',
+        $explicitOverrideConfirmation = preg_match(
+            '/\b(gpp|gapapa|gak\s*masalah|ga\s+masalah|nggak\s+masalah|tidak\s+masalah|ga\s*papa|nggak\s*papa|tidak\s+apa(?:-|\s+)apa|tetap\s+buat|tetep\s+buat|buat\s+(?:saja|aja)|lembur\s+hari\s+ini|lanjut(?:in|kan)?|setuju|tidak\s+bisa\s+digeser|tidak\s+dapat\s+digeser|jadwal\s+wajib|wajib|(?:kuliah|meeting)\s+(?:bersifat\s+)?tetap)\b/iu',
             $latestStatement,
         ) === 1;
+        $hasPendingOverride = Cache::has('vita:pending_override:'.$user->getKey());
+        $shortPendingConfirmation = $hasPendingOverride
+            && preg_match('/^(?:iya|ya|oke|ok|gas)[.!?\s]*$/iu', trim($latestStatement)) === 1;
+        $confirmedOverride = $explicitOverrideConfirmation || $shortPendingConfirmation;
         $forceOverrideRequested = (bool) ($validated['force_override'] ?? false);
         if ($forceOverrideRequested && ! $confirmedOverride) {
             throw ValidationException::withMessages([
                 'force_override' => 'Force override hanya boleh digunakan setelah pengguna mengonfirmasi tetap memakai jam yang bentrok.',
             ]);
         }
-        $forceOverride = $forceOverrideRequested || $confirmedOverride;
+        $forceOverride = $forceOverrideRequested || ($hasPendingOverride && $confirmedOverride);
 
         $currentTime = now(config('app.timezone'));
         $validatedStartTime = $validated['start_time'] ?? null;
@@ -577,7 +582,7 @@ class ActivityToolHandler
                     'title' => $requestedTitle ?? 'Blok Kerja',
                     'day_of_week' => $warningDay,
                     'start_time' => $validated['start_time'],
-                    'duration_minutes' => $validated['duration_minutes'],
+                    'duration_minutes' => $effectiveDuration,
                     'category' => 'deep_work',
                     'warning_title' => $warningType,
                     'warning_message' => $warningMessage,
@@ -729,7 +734,7 @@ class ActivityToolHandler
                 'conflicts' => $conflicts,
                 'force_override' => $forceOverride,
                 'defaults_used' => $category === 'deep_work' ? array_values(array_filter([
-                    $defaultDuration ? 'durasi 90 menit' : null,
+                    $defaultDuration ? 'durasi 60 menit' : null,
                     $taskCreated && $defaultPriority ? 'prioritas tinggi' : null,
                 ])) : [],
                 'message' => $category === 'deep_work'
@@ -812,8 +817,9 @@ class ActivityToolHandler
                 if ($scheduleUpdates === []) {
                     throw ValidationException::withMessages(['recommendation' => 'Berikan detail jadwal aktif yang ingin diperbarui.']);
                 }
+                $newStartTime = $updates['start_time'] ?? $active->start_time;
                 $timeChanged = ($updates['day_of_week'] ?? $active->day_of_week) !== $active->day_of_week
-                    || substr($updates['start_time'] ?? $active->start_time, 0, 5) !== substr($active->start_time, 0, 5)
+                    || ($newStartTime !== null ? substr($newStartTime, 0, 5) : null) !== ($active->start_time !== null ? substr($active->start_time, 0, 5) : null)
                     || (int) ($updates['duration_minutes'] ?? $active->duration_minutes) !== $active->duration_minutes;
                 if ($timeChanged) {
                     $scheduleUpdates['is_completed'] = false;
@@ -831,7 +837,7 @@ class ActivityToolHandler
                     'active_schedule_id' => $active->id,
                     'status' => 'active',
                     'day_of_week' => $active->day_of_week,
-                    'start_time' => substr($active->start_time, 0, 5),
+                    'start_time' => $active->start_time !== null ? substr($active->start_time, 0, 5) : null,
                     'waktu_indonesian' => $this->scheduleValidation->formatIndonesianTimeLabel($active->start_time),
                     'activity_category' => $active->category,
                     'focus_area' => $active->focus_area,
@@ -844,7 +850,7 @@ class ActivityToolHandler
                 'recommendation_id' => $recommendation->id,
                 'status' => 'pending',
                 'day_of_week' => $recommendation->day_of_week,
-                'start_time' => substr($recommendation->start_time, 0, 5),
+                'start_time' => $recommendation->start_time !== null ? substr($recommendation->start_time, 0, 5) : null,
                 'waktu_indonesian' => $this->scheduleValidation->formatIndonesianTimeLabel($recommendation->start_time),
                 'activity_category' => $recommendation->activity_category,
                 'focus_area' => $recommendation->focus_area,

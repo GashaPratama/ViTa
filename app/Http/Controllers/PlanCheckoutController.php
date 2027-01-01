@@ -67,6 +67,12 @@ class PlanCheckoutController extends Controller
 
     public function pay(Request $request, string $invoice): RedirectResponse
     {
+        abort_unless(
+            config('vita.allow_simulated_checkout') === true,
+            403,
+            'Simulasi pembayaran checkout tidak diaktifkan pada lingkungan ini.',
+        );
+
         $validated = $request->validate([
             'payment_method' => ['required', 'string', Rule::in(PaymentTransaction::ALLOWED_METHODS)],
         ]);

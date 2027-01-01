@@ -153,6 +153,9 @@ class TeamController extends Controller
 
         foreach ($team->members as $member) {
             $memberUser = $member->user;
+            if ($memberUser === null) {
+                continue;
+            }
             $fatigue = $fatigueScoreService->calculateForUser($memberUser)['score'];
             $fatigueScores[] = $fatigue;
             if ($fatigue >= 70) {
@@ -161,8 +164,12 @@ class TeamController extends Controller
 
             $profile = $memberUser->healthProfile;
             $workDays = $profile?->effectiveWorkDays() ?? HealthProfile::DEFAULT_WORK_DAYS;
-            $screenStart = $profile ? $this->minutesAfterMidnight($profile->screen_start) : null;
-            $screenEnd = $profile ? $this->minutesAfterMidnight($profile->screen_end) : null;
+            $screenStart = ($profile !== null && $profile->screen_start !== null)
+                ? $this->minutesAfterMidnight($profile->screen_start)
+                : null;
+            $screenEnd = ($profile !== null && $profile->screen_end !== null)
+                ? $this->minutesAfterMidnight($profile->screen_end)
+                : null;
 
             $memberFocusMinutes = 0;
             foreach ($memberUser->activeSchedules as $schedule) {
@@ -326,7 +333,7 @@ class TeamController extends Controller
             $team->update(['owner_id' => $member->user_id]);
         });
 
-        return back()->with('status', $member->user->name.' kini menjadi Team Lead.');
+        return back()->with('status', ($member->user?->name ?? 'Anggota').' kini menjadi Team Lead.');
     }
 
     public function removeMember(Request $request, Team $team, TeamMember $member): RedirectResponse
@@ -392,9 +399,9 @@ class TeamController extends Controller
             return true;
         }
 
-        if ($screenStart !== null && $screenEnd !== null) {
+        if ($schedule->start_time !== null && $screenStart !== null && $screenEnd !== null) {
             $startMinutes = $this->minutesAfterMidnight($schedule->start_time);
-            $endMinutes = $startMinutes + $schedule->duration_minutes;
+            $endMinutes = $startMinutes + ($schedule->duration_minutes ?? 60);
             if ($startMinutes < $screenStart || $endMinutes > $screenEnd) {
                 return true;
             }

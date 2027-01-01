@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Aktivitas Harian')
+@section('meta_description', 'Kelola jadwal kerja, blok fokus, dan tugas prioritas harianmu di VITA dengan perlindungan Burnout Shield agar tetap produktif tanpa kelelahan.')
 
 @section('content')
     @php

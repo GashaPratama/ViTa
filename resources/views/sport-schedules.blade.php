@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Jadwal Olahraga')
+@section('meta_description', 'Atur sesi olahraga dan pemulihan fisik mingguan di VITA, pantau progres kebugaran, dan ekspor jadwal langsung ke kalender (.ics).')
 
 @section('content')
     @php
