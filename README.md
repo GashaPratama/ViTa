@@ -192,8 +192,9 @@ Berikut contoh alur kolaborasi **Manusia + Agen AI** di VITA yang memperlihatkan
 Untuk keperluan pengujian *smoke test* juri pada *live deployment*:
 
 - **URL:** [https://vitaagent.online](https://vitaagent.online)
-- **Email:** `[ISI_EMAIL_AKUN_DEMO_DUMMY]`
-- **Password:** `[ISI_PASSWORD_AKUN_DEMO]`
+- **Email:** `demo@vitaagent.online`
+- **Password:** `Demo123@`
+
 
 > **Catatan:** Akun demo di atas berisi data sintetis (*dummy*) berupa profil kesehatan, contoh jadwal aktivitas/olahraga, dan tim kerja sehingga dapat langsung digunakan untuk menguji alur ViBOT, Burnout Shield, Pusat Persetujuan, dan analitik tim tanpa perlu registrasi ulang.
 
